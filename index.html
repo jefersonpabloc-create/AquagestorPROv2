@@ -4972,12 +4972,15 @@ function liberarTanque(numTanque) {
     let lotes = loadData("lotes");
     let loteIndex = -1;
     let tanqueIndex = -1;
+    // Mirar o povoamento ativo deste tanque (o número se repete entre ciclos)
     for (let i = 0; i < lotes.length; i++) {
-        let idx = lotes[i].tanques.findIndex(t => t.num === numTanque);
-        if (idx !== -1) {
-            loteIndex = i;
-            tanqueIndex = idx;
-            break;
+        let idx = (lotes[i].tanques||[]).findIndex(t => t.num === numTanque && !t.despescado && (t.qtdPeixes||0) > 0);
+        if (idx !== -1) { loteIndex = i; tanqueIndex = idx; break; }
+    }
+    if (loteIndex === -1) {
+        for (let i = 0; i < lotes.length; i++) {
+            let idx = (lotes[i].tanques||[]).findIndex(t => t.num === numTanque && !t.despescado);
+            if (idx !== -1) { loteIndex = i; tanqueIndex = idx; break; }
         }
     }
     if (loteIndex === -1) { showMessage("Tanque não está ocupado", true); return; }
@@ -4986,14 +4989,19 @@ function liberarTanque(numTanque) {
     let peixesRemovidos = tanqueRemovido.qtdPeixes;
     showConfirm({
         title: '🎣 Despescar Tanque',
-        msg: `Despescar tanque ${numTanque}?\n\n${peixesRemovidos} peixes serão removidos do lote #${lote.id}.`,
+        msg: `Despescar tanque ${numTanque}?\n\nOs ${peixesRemovidos} peixes que ainda constam no lote #${lote.id} serão baixados como ajuste de contagem (peixe fantasma da estimativa).\n\nEles NÃO entram nos custos: custo/kg e conversão passam a usar só a quantidade real vendida.`,
         icon: '🎣', type: 'warn', okLabel: '🎣 Despescar',
         onConfirm: () => {
             // Preservar o tanque no lote para histórico, apenas marcar como despescado
             tanqueRemovido.despescado = true;
             tanqueRemovido.dataDespesca = new Date().toLocaleDateString('pt-BR');
             tanqueRemovido.qtdDespescada = peixesRemovidos;
+            // Ajuste de contagem: peixe fantasma da estimativa inicial.
+            // Fora de biomassa/custo/kg/CA — vale a quantidade real vendida.
+            tanqueRemovido.qtdFantasmaAjuste = peixesRemovidos;
+            tanqueRemovido.motivoDespesca = 'ajuste_contagem';
             tanqueRemovido.qtdPeixes = 0;
+            tanqueRemovido.ultimaBiomassa = 0;
             lote.qtdTotal = lote.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
             // Se não há mais tanques ativos, encerrar o lote
             let ativos = lote.tanques.filter(t => !t.despescado);
@@ -5002,7 +5010,7 @@ function liberarTanque(numTanque) {
                 lote.dataEncerramento = new Date().toLocaleDateString('pt-BR');
                 showMessage(`✅ Lote #${lote.id} encerrado. Histórico preservado.`);
             } else {
-                showMessage(`✅ Tanque ${numTanque} despescado. Histórico preservado no lote.`);
+                showMessage(`✅ Tanque ${numTanque} despescado. ${peixesRemovidos} peixe(s) fantasma baixados do custo — vale a quantidade real.`);
             }
             saveData("lotes", lotes);
             renderLotes();

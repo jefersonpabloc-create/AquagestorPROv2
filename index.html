@@ -1955,7 +1955,7 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   .card:hover, .kpi-card:hover, .mod-card:hover, .list-item:hover { transform: none !important; }
 }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 
@@ -2463,6 +2463,10 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         <button class="config-save-btn" style="margin-top:8px;background:linear-gradient(135deg,var(--teal),#0f766e);" onclick="fecharConfiguracoes();document.getElementById('csvRestoreInput').click()">
           📥 Restaurar de CSV
         </button>
+        <button class="config-save-btn" style="margin-top:6px;background:linear-gradient(135deg,#0369a1,#075985);" onclick="fecharConfiguracoes();document.getElementById('jsonRestoreInput').click()">
+          📥 Restaurar backup completo JSON
+        </button>
+        <small>O JSON é o backup completo. Os CSVs são parciais e servem para consulta/importação simples.</small>
       </div>
     </div>
 
@@ -2517,6 +2521,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
     <div id="menu">
         <!-- backup/restore inputs ocultos -->
         <input type="file" id="csvRestoreInput" multiple accept=".csv" style="display:none" onchange="restaurarBackupCSV(this.files)">
+        <input type="file" id="jsonRestoreInput" accept=".json,application/json" style="display:none" onchange="restaurarBackupJSON(this.files)">
         <div class="bk-progress" id="bkProgress" style="display:none"><div class="bk-progress-bar" id="bkProgressBar"></div></div>
 
         <!-- ══ TOGGLE MÓDULOS ══ -->
@@ -2796,6 +2801,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
                     <div class="field"><label>Qtd. total de peixes *</label><input type="number" id="lqtd" placeholder="ex: 10000" oninput="atualizarDistribuicaoLote()"></div>
                     <div class="field"><label>Peso médio alevino (g)</label><input type="number" id="lpesoMedioAlevino" placeholder="ex: 5" step="0.1" oninput="atualizarTipoRacaoLote()"></div>
                     <div class="field"><label>Valor total alevinos (R$)</label><input type="number" id="lvalor" placeholder="ex: 1200.00" step="0.01"></div>
+                <div class="field"><label>Pagamento dos alevinos sai de</label><select id="lorigemPagamento"><option value="banco">🏦 Conta Bancária</option><option value="caixa">💵 Dinheiro em Caixa</option><option value="outro">📋 Outro (não afeta saldo)</option></select></div>
                     <div class="field"><label>Data de estocagem</label><input type="date" id="ldataEstocagem"></div>
                     <div class="field"><label>Fornecedor</label><input type="text" id="lfornecedor" placeholder="Nome do fornecedor"></div>
                     <div class="field"><label>Cidade de origem</label><input type="text" id="lcidadeOrigem" placeholder="Ex: Patos de Minas"></div>
@@ -2832,6 +2838,8 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         </div>
         <div class="card">
             <select id="bioTanque" style="height:60px"></select>
+            <div class="field" style="margin-top:8px;"><label>📅 Data da biometria (pode ser retroativa)</label>
+            <input type="date" id="bioData"></div>
             <div id="bioInfoLote" class="card" style="background:rgba(59,158,255,.06); margin-top:8px; font-size:0.85rem;">
                 Selecione um tanque ocupado para ver as informações
             </div>
@@ -3145,6 +3153,12 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
                     <select id="crFormaPagamento" onchange="toggleCrDataPagamento()">
                         <option value="vista">À vista (pago agora)</option>
                         <option value="prazo">A prazo (pagar depois)</option>
+                    </select>
+                    <label style="margin-top:6px;">Sai de onde (à vista)?</label>
+                    <select id="crOrigemPagamento">
+                        <option value="banco">🏦 Conta Bancária</option>
+                        <option value="caixa">💵 Dinheiro em Caixa</option>
+                        <option value="outro">📋 Outro (não afeta saldo)</option>
                     </select>
                 </div>
                 <div id="crBoxDataPagamento" style="display:none;">
@@ -3560,6 +3574,13 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
       <div class="field"><label>Observação (opcional)</label>
         <input type="text" id="plRetObs" placeholder="ex: Retirada mensal, adiantamento...">
       </div>
+      <div class="field"><label>Sai de onde?</label>
+        <select id="plRetOrigem">
+          <option value="banco">🏦 Conta Bancária</option>
+          <option value="caixa">💵 Dinheiro em Caixa</option>
+          <option value="outro">📋 Outro (não afeta saldo)</option>
+        </select>
+      </div>
       <button onclick="registrarRetiradaProLabore()" class="btn-full" style="background:linear-gradient(135deg,#059669,#0891b2);color:#fff;margin-top:4px;">💸 Registrar Retirada</button>
     </div>
 
@@ -3774,6 +3795,8 @@ function _chartDisponivel(idCanvas) {
 }
 window._chartDisponivel = _chartDisponivel;
 
+function _novoId(){ return Date.now()*1000 + Math.floor(Math.random()*1000); }
+window._novoId=_novoId;
 function escHtml(s) {
   return String(s == null ? '' : s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -3985,7 +4008,11 @@ function excluirPiscicultura(id) {
         icon: '🗑️', type: 'danger', okLabel: '🗑️ Excluir Tudo',
         onConfirm: () => {
             let prefix = id + '__';
-            Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => localStorage.removeItem(k));
+            Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => {
+                localStorage.removeItem(k);
+                if (typeof _dataCache !== 'undefined') delete _dataCache[k];
+                if (typeof _sbQueueSave === 'function') _sbQueueSave(k, null); // ETAPA 1: apagar também da nuvem
+            });
             setPisciculturasLista(lista.filter(p => p.id !== id));
             if (getPiscAtiva() === id) trocarParaPiscicultura('default');
             else renderGerenciadorPisciculturas();
@@ -4000,19 +4027,22 @@ function resetarDadosPiscicultura() {
     let pisc = lista.find(p => p.id === ativa) || { nome: 'Principal' };
     showConfirm({
         title: '⛔ Resetar Piscicultura',
-        msg: `Isso vai apagar TODOS os dados de "${pisc.nome}":\n• Tanques, Lotes, Biometrias\n• Estoque de ração e Compras\n• Colaboradores e Tratos\n\nEsta ação é COMPLETAMENTE IRREVERSÍVEL!`,
+        msg: `Isso vai apagar TODOS os dados de "${pisc.nome}":\n• Tanques, Lotes, Biometrias\n• Estoque de ração e Compras\n• Colaboradores e Tratos\n• Vendas, Despesas, Dívidas, Capital e Pró-labore\n\nEsta ação é COMPLETAMENTE IRREVERSÍVEL!`,
         icon: '☢️', type: 'danger', okLabel: '⚠️ Resetar Tudo',
         onConfirm: () => {
             let prefix = ativa === 'default' ? '' : ativa + '__';
             let keysParaRemover = ['tanques','lotes','estoqueRacao','colab','adiantamentos','modelosRacao',
                 'historicoMortalidade','historicoDiasAlimentacao','alimentacaoSuspensa',
-                'historicoClassificacoes','ultimaDataReset','horariosTratos'];
-            keysParaRemover.forEach(k => localStorage.removeItem(prefix + k));
-            Object.keys(localStorage).filter(k => k.startsWith(prefix + 'tratos_')).forEach(k => localStorage.removeItem(k));
-            if (ativa === 'default') {
-                keysParaRemover.forEach(k => localStorage.removeItem(k));
-                Object.keys(localStorage).filter(k => k.startsWith('tratos_')).forEach(k => localStorage.removeItem(k));
-            }
+                'historicoClassificacoes','ultimaDataReset','horariosTratos','vendas','despesas',
+                'dividas','ativos_fixos','capitalAtual','configAlimentacao','pesoCoposPorTipo',
+                'retiradas_prolabore','retiradas_prolabore_' + ativa];
+            const _apagarChave = (fullKey) => {
+                localStorage.removeItem(fullKey);
+                if (typeof _dataCache !== 'undefined') delete _dataCache[fullKey];
+                if (typeof _sbQueueSave === 'function') _sbQueueSave(fullKey, null); // ETAPA 1
+            };
+            keysParaRemover.forEach(k => _apagarChave(prefix + k));
+            Object.keys(localStorage).filter(k => k.startsWith(prefix + 'tratos_')).forEach(_apagarChave);
             fecharGerenciadorPisciculturas();
             horariosTratos = [];
             seedExemplo();
@@ -4228,7 +4258,7 @@ function showMessage(msg, tipo) {
     if (!t) t = 'success';
     var icons = { success:'✅', error:'❌', warning:'⚠️', info:'ℹ️' };
     var icon = icons[t] || '✅';
-    toast.innerHTML = `<span>${icon}</span><span>${msgLinha}</span>`;
+    toast.innerHTML = `<span>${icon}</span><span>${escHtml(msgLinha)}</span>`;
     toast.className = 'message ' + t;
     toast.classList.add('show');
     clearTimeout(toast._timer);
@@ -4383,7 +4413,7 @@ function addTanque() {
     if(!num || isNaN(vol) || vol <= 0) { showMessage("Preencha número e volume", true); return; }
     let tanques = loadData("tanques");
     if(tanques.some(t => t.num === num)) { showMessage("Tanque já existe!", true); return; }
-    tanques.push({ id: Date.now(), num, vol, malha, material });
+    tanques.push({ id: _novoId(), num, vol, malha, material });
     saveData("tanques", tanques);
     renderTanques();
     document.getElementById("tnum").value = "";
@@ -4416,7 +4446,7 @@ function addMultiplosTanques() {
         let numAtual = proximo + i;
         let nome = `${prefixo}${numAtual.toString().padStart(2, '0')}`;
         if(tanquesExistentes.some(t => t.num === nome)) continue;
-        novos.push({ id: Date.now() + i, num: nome, vol: volume, malha, material });
+        novos.push({ id: _novoId() + i, num: nome, vol: volume, malha, material });
         nomes.push(nome);
     }
     if(!novos.length) { showMessage("Nenhum tanque criado (duplicados)", true); return; }
@@ -4801,8 +4831,7 @@ function _renderTanquesSync() {
         if (info) {
             qtdPeixes = info.qtdPeixes || 0;
             let ultimaBio = info.lote && info.lote.biometrias && info.lote.biometrias.length
-                ? info.lote.biometrias.slice().reverse().find(b => b.tanque === t.num) ||
-                  info.lote.biometrias[info.lote.biometrias.length - 1]
+                ? info.lote.biometrias.slice().reverse().find(b => b.tanque === t.num && b.origem !== 'venda') || null
                 : null;
             pesoMedio = ultimaBio ? ultimaBio.pesoMedio : (info.lote ? (info.lote.pesoMedioAlevino || 0) : 0);
             // GPD teórico (tabela) — usado para calcular a ração recomendada
@@ -5168,7 +5197,7 @@ function addLote() {
         let despesas = loadData('despesas') || [];
         let dataDesp = dataEstocagem || new Date().toISOString().slice(0, 10);
         despesas.push({
-            id: Date.now(),
+            id: _novoId(),
             cat: 'alevinos',
             data: dataDesp,
             desc: `🎣 Alevinos — Lote #${novoId} · ${qtd.toLocaleString('pt-BR')} peixes${fornecedor ? ' · ' + fornecedor : ''}`,
@@ -5176,11 +5205,13 @@ function addLote() {
             tanque: tanquesSel.join(', '),
             tipo: 'variavel',
             pago: 'pago',
+            origem: document.getElementById('lorigemPagamento')?.value || 'banco',
             loteRef: novoId,
             dataISO: new Date(dataDesp + 'T12:00:00').toISOString(),
             autoGerado: true
         });
         saveData('despesas', despesas);
+        ajustarCapitalAutomatico('saida', valorTotal, document.getElementById('lorigemPagamento')?.value || 'banco', 'Alevinos lote #'+novoId);
         showMessage(`✅ Lote #${novoId} registrado! 🎣 Despesa de alevinos (${fmtR$(valorTotal)}) lançada automaticamente.`);
     } else {
         let distTexto = tanquesSel.map(t=>`${t}: ${distrib[t].toLocaleString('pt-BR')} peixes`).join(' | ');
@@ -5901,11 +5932,9 @@ function calcularRacaoPorTanque() {
     for (let lote of lotes) {
         for (let tanque of lote.tanques) {
             if (_tanqueAtivo(tanque)) {
-                let ultimaBiometria = null;
-                if (lote.biometrias && lote.biometrias.length) {
-                    ultimaBiometria = lote.biometrias[lote.biometrias.length - 1];
-                }
-                let pesoMedio = ultimaBiometria ? ultimaBiometria.pesoMedio : (lote.pesoMedioAlevino || 5);
+                let ultimaBiometria = (lote.biometrias||[]).slice().reverse()
+                    .find(b => b.tanque === tanque.num && b.origem !== 'venda') || null;
+                let pesoMedio = tanque.ultimoPesoMedio || (ultimaBiometria ? ultimaBiometria.pesoMedio : (lote.pesoMedioAlevino || 5));
                 tanquesOcupados.push({ num: tanque.num, qtdPeixes: tanque.qtdPeixes, pesoMedio: pesoMedio, loteId: lote.id });
             }
         }
@@ -6587,7 +6616,7 @@ function preencherTodosTratos(tanqueNum) {
         let gpd = obterGPD(pesoMedio);
         let ca = getCAEfetiva(pesoMedio, caSelecionado);
         let ganhoBiomassaKg = (info.qtdPeixes * gpd) / 1000;
-        racaoDiaria = aplicarPisoRacao(ganhoBiomassaKg * ca, tanque.qtdPeixes, pesoMedio);
+        racaoDiaria = aplicarPisoRacao(ganhoBiomassaKg * ca, info.qtdPeixes, pesoMedio);
     }
     // Respeitar preferência de copos editada manualmente — válida apenas se
     // peso/qtd do tanque não mudaram desde o ajuste (biometria/venda invalida)
@@ -6729,53 +6758,91 @@ function fornecerDiaTodoParaTodosTanques() {
 }
 window.fornecerDiaTodoParaTodosTanques = fornecerDiaTodoParaTodosTanques;
 
-function _executarDiaTodo(numTratos) {
-    // Silencia as mensagens intermediárias de cada rodada; ao final mostra
-    // um resumo único com o que realmente foi fornecido.
-    const msgOriginal = window.showMessage;
+let _diaTodoRodando = false;
+async function _executarDiaTodo(numTratos) {
+    if (_diaTodoRodando) { showMessage('⏳ Já estou fornecendo os tratos, aguarda um instante…', true); return; }
+    _diaTodoRodando = true;
+    const btn = document.querySelector('button[onclick="fornecerDiaTodoParaTodosTanques()"]');
+    const btnHTML = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.style.opacity = '.65'; }
     const avisos = [];
-    window.showMessage = function(txt, erro) { if (erro) avisos.push(String(txt)); };
-
-    let rodadas = 0;
+    let tratosFeitos = 0, tanquesFeitos = 0, kgTotal = 0;
     try {
-        // Uma rodada por trato: a própria função pula quem já recebeu
-        for (let i = 0; i < numTratos; i++) {
-            fornecerUmTratoParaTodosTanques();
-            rodadas++;
+        const lotes = loadData("lotes") || [];
+        const estoque = (loadData("estoqueRacao") || []).map(i => ({ ...i }));
+        const suspensos = loadSuspensos();
+        const caSel = parseFloat(document.getElementById("caSelectRacao")?.value) || 1.4;
+        const hoje = new Date().toLocaleDateString();
+        const agoraISO = new Date().toISOString();
+
+        // Coletar tanques ativos com trato pendente
+        const alvos = [];
+        for (const lote of lotes) for (const tanque of (lote.tanques || [])) {
+            if (!_tanqueAtivo(tanque) || suspensos.includes(tanque.num)) continue;
+            let tratos = tLoad(tanque.num);
+            if (!tratos.length) tratos = horariosTratos.map(ht => ({ hora: ht.hora, tratado: false, kgFornecidos: 0 }));
+            if (tratos.some(t => !t.tratado)) alvos.push({ lote, tanque, tratos });
         }
+
+        // Processar em memória, em pedaços, devolvendo a tela entre eles
+        for (let a = 0; a < alvos.length; a++) {
+            const { lote, tanque, tratos } = alvos[a];
+            const pesoMedio = _pesoMedioExibidoTanque(lote, tanque);
+            const diaria = aplicarPisoRacao((tanque.qtdPeixes * obterGPD(pesoMedio)) / 1000 * getCAEfetiva(pesoMedio, caSel),
+                                            tanque.qtdPeixes, pesoMedio);
+            const pref = invalidarPreferenciaCoposSeMudou(tanque.num, pesoMedio, tanque.qtdPeixes);
+            const kgPorTrato = (pref && pref.kgPorTrato) ? pref.kgPorTrato : diaria / numTratos;
+            const tipoNec = tipoRacaoEfetivo(pesoMedio, lote, tanque);
+            if (!tanque.consumoDetalhado) tanque.consumoDetalhado = [];
+            let fezNeste = 0;
+            for (let i = 0; i < tratos.length; i++) {
+                if (tratos[i].tratado) continue;
+                const { indices } = buscarItensEstoqueCompativeis(estoque, tipoNec);
+                let restante = kgPorTrato;
+                const detalhes = [];
+                for (const idx of indices) {
+                    if (restante <= 0.001) break;
+                    const kg = Math.min(estoque[idx].kgTotal, restante);
+                    if (kg <= 0) continue;
+                    detalhes.push({ data: agoraISO, tipo: estoque[idx].pellet, tipoIdeal: tipoNec,
+                        marca: estoque[idx].marca || 'Sem marca', kg,
+                        valorPorKg: estoque[idx].valorKg || 0,
+                        custoTotal: kg * (estoque[idx].valorKg || 0), trato: i + 1 });
+                    estoque[idx].kgTotal -= kg; restante -= kg;
+                }
+                if (restante > 0.01) { // sem estoque compatível: desfaz este trato
+                    detalhes.forEach(d => { const it = estoque.find(e => e.pellet === d.tipo && (e.marca||'Sem marca') === d.marca); if (it) it.kgTotal += d.kg; });
+                    avisos.push(`Tanque ${tanque.num}: sem estoque de ${tipoNec}`);
+                    break;
+                }
+                detalhes.forEach(d => tanque.consumoDetalhado.push(d));
+                tanque.consumoRacao = (tanque.consumoRacao || 0) + kgPorTrato;
+                tratos[i] = { ...tratos[i], tratado: true, kgFornecidos: kgPorTrato,
+                              registradoEm: new Date().toLocaleString(), dataFornecido: hoje };
+                fezNeste++; tratosFeitos++; kgTotal += kgPorTrato;
+            }
+            if (fezNeste) { tanquesFeitos++; tSave(tanque.num, tratos); }
+            if (btn && a % 4 === 3) {
+                btn.innerHTML = `<span style="font-size:1.5rem;">⏳</span><span>Fornecendo… ${a+1}/${alvos.length} tanques</span>`;
+                await new Promise(r => setTimeout(r, 0)); // respira: tela não trava
+            }
+        }
+
+        // Salvar UMA vez cada coisa + renderizar UMA vez
+        saveData("estoqueRacao", estoque.filter(i => i.kgTotal > 0.001));
+        saveData("lotes", lotes);
+        renderEstoqueRacao(); renderConsumoDiario(); renderTratosTanques();
+        renderLotes(); atualizarDashboard();
+        if (typeof _syncTimer !== 'undefined') clearTimeout(_syncTimer);
+        if (typeof _flushSyncQueue === 'function') _flushSyncQueue();
+        showMessage(`✅ Dia fornecido! ${tratosFeitos} trato(s) em ${tanquesFeitos} tanque(s) · ${fmtBR(kgTotal,1)} kg no total`);
+        if (avisos.length) setTimeout(() => showMessage('⚠️ ' + [...new Set(avisos)].slice(0,3).join(' · '), true), 1200);
     } catch(e) {
-        console.warn('[Dia todo]', e.message);
+        console.warn('[Dia todo]', e);
+        showMessage('❌ Erro ao fornecer: ' + e.message, true);
     } finally {
-        window.showMessage = msgOriginal;
-    }
-
-    // Resumo real, lido dos tratos efetivamente marcados hoje
-    const hoje = new Date().toLocaleDateString();
-    const lotes = loadData("lotes") || [];
-    let kgHoje = 0, tanquesHoje = 0, tratosHoje = 0;
-    for (const lote of lotes) {
-        for (const tanque of (lote.tanques || [])) {
-            if (!_tanqueAtivo(tanque)) continue;
-            const tratos = tLoad(tanque.num) || [];
-            const feitos = tratos.filter(t => t.tratado && t.dataFornecido === hoje);
-            if (!feitos.length) continue;
-            tanquesHoje++;
-            tratosHoje += feitos.length;
-            kgHoje += feitos.reduce((s,t) => s + (t.kgFornecidos || 0), 0);
-        }
-    }
-
-    renderEstoqueRacao(); renderConsumoDiario(); renderTratosTanques();
-    renderLotes(); atualizarDashboard();
-
-    // Envio imediato: é um lançamento grande e o app costuma ser fechado logo após
-    if (typeof _syncTimer !== 'undefined') clearTimeout(_syncTimer);
-    if (typeof _flushSyncQueue === 'function') _flushSyncQueue();
-
-    showMessage(`✅ Dia fornecido! ${tratosHoje} trato(s) em ${tanquesHoje} tanque(s) · ${fmtBR(kgHoje,1)} kg no total`);
-    if (avisos.length) {
-        const unicos = [...new Set(avisos)].slice(0,3);
-        setTimeout(() => showMessage('⚠️ ' + unicos.join(' · '), true), 1200);
+        _diaTodoRodando = false;
+        if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = btnHTML; }
     }
 }
 
@@ -6877,7 +6944,7 @@ function fornecerUmTratoParaTodosTanques() {
         tSave(t.num, tratos);
         let info = getInfoTanqueOcupado(t.num);
         if (info) {
-            let lotesData = loadData("lotes");
+            let lotesData = lotes; // mesma referência em memória — salva 1x no fim
             let lote = lotesData.find(l => l.id === info.loteId);
             if (lote) {
                 let tanque = _acharTanqueNoLote(lote, t.num);
@@ -6911,12 +6978,12 @@ function fornecerUmTratoParaTodosTanques() {
                         restParaDet -= kgD;
                     }
                 }
-                saveData("lotes", lotesData);
             }
         }
         totalFornecido += kgPorTrato;
         tanquesProcessados++;
     }
+    saveData("lotes", lotes);
     saveData("estoqueRacao", estoqueAtual.filter(item => item.kgTotal > 0));
     renderEstoqueRacao();
     renderConsumoDiario();
@@ -7136,7 +7203,7 @@ function _devolverRacaoAoEstoque(estoque, tanque, kgTotal, tratoIndexOneBased, l
             item.kgTotal += kgRestante;
         } else {
             estoque.push({
-                id: Date.now() + Math.random(),
+                id: _novoId() + Math.random(),
                 marca: marcaFallback || 'Estorno',
                 pb: registros.length > 0 ? (registros[0].pb || 32) : 32,
                 pellet: tipoFallback,
@@ -7466,7 +7533,7 @@ function _registrarNoHistoricoDia(quando, loteId, tanqueNum, kg) {
         reg.totalConsumo = reg.consumos.reduce((s, x) => s + (x.consumo || 0), 0);
         reg.tanquesAlimentados = reg.consumos.length;
     } else {
-        reg = { id: Date.now(), data: quando.toLocaleString(), dataCompleta: quando.toISOString(),
+        reg = { id: _novoId(), data: quando.toLocaleString(), dataCompleta: quando.toISOString(),
                 totalConsumo: kg, tanquesAlimentados: 1,
                 consumos: [{ tanque: tanqueNum, loteId: loteId, consumo: kg }], retroativo: true };
         const pos = hist.findIndex(r => r && r.dataCompleta && new Date(r.dataCompleta) < quando);   // lista do mais novo p/ o mais antigo
@@ -7817,7 +7884,7 @@ function _finalizarDiaPendente() {
 
     const historico = loadData("historicoDiasAlimentacao") || [];
     historico.unshift({
-        id: Date.now(),
+        id: _novoId(),
         data: info.data,
         dataCompleta: new Date().toISOString(),
         totalConsumo: info.consumo,
@@ -8185,6 +8252,9 @@ function calcularMediaAmostras() {
         if (lote.biometrias[i].tanque === tanqueNum && lote.biometrias[i].origem !== 'venda') { bioAnterior = lote.biometrias[i]; break; }
     }
 
+    let _bioDataVal = document.getElementById('bioData')?.value || '';
+    let _dataBio = _bioDataVal ? new Date(_bioDataVal + 'T12:00:00') : new Date();
+    if (isNaN(_dataBio) || _dataBio > new Date(Date.now() + 86400000)) { showMessage('❌ Data da biometria inválida', true); return; }
     // ── Calcular GPD Real e CA Real ───────────────────────────────────────
     let gpdReal = null, caReal = null;
     let densidadeKgM3 = null;
@@ -8193,21 +8263,38 @@ function calcularMediaAmostras() {
     if (bioAnterior) {
         // Dias entre biometrias
         let dataBioAnterior = new Date(bioAnterior.dataISO || bioAnterior.data);
-        let dataBioAtual    = new Date();
+        let dataBioAtual    = _dataBio;
         let diasEntreBioCalc = Math.max(1, Math.round((dataBioAtual - dataBioAnterior) / 86400000));
 
         // GPD Real (g/dia)
         gpdReal = (pesoMedioGramas - (bioAnterior.pesoMedio || 0)) / diasEntreBioCalc;
 
-        // Consumo de ração no período (tanque específico)
+        // Ração do período pelas datas do consumoDetalhado (sem cópias
+        // de transferência); fallback: diferença do acumulado.
         let tanqueLoteObj = _acharTanqueNoLote(lote, tanqueNum);
-        let consumoAcumAnterior = bioAnterior.consumoRacaoAcum || 0;
-        let consumoAcumAtual   = tanqueLoteObj ? (tanqueLoteObj.consumoRacao || 0) : 0;
-        let racaoPeriodo = Math.max(0, consumoAcumAtual - consumoAcumAnterior);
-
-        // CA Real
+        let racaoPeriodo = 0;
+        for (const cd of (tanqueLoteObj?.consumoDetalhado || [])) {
+            if (_consumoEhTransferencia(cd)) continue;
+            const dcd = cd.data ? new Date(String(cd.data).slice(0,10) + 'T12:00:00') : null;
+            if (dcd && dcd > dataBioAnterior && dcd <= dataBioAtual) racaoPeriodo += cd.kg || 0;
+        }
+        if (racaoPeriodo === 0) {
+            let consumoAcumAnterior = bioAnterior.consumoRacaoAcum || 0;
+            let consumoAcumAtual   = tanqueLoteObj ? (tanqueLoteObj.consumoRacao || 0) : 0;
+            racaoPeriodo = Math.max(0, consumoAcumAtual - consumoAcumAnterior);
+        }
+        // Ganho inclui kg vendidos entre as biometrias (senão venda
+        // parcial fazia a CA parecer péssima).
+        let kgVendidosPeriodo = 0;
+        for (const v of loadVendas()) {
+            const dv = v.data ? new Date(v.data + 'T12:00:00') : null;
+            if (!dv || dv <= dataBioAnterior || dv > dataBioAtual) continue;
+            if (Array.isArray(v.origens)&&v.origens.length)
+                kgVendidosPeriodo += v.origens.filter(o=>o.loteId===lote.id&&o.tanque===tanqueNum).reduce((a,o)=>a+(+o.kg||0),0);
+            else if (v.loteId===lote.id && v.tanqueOrigem===tanqueNum) kgVendidosPeriodo += v.kgVendidos||0;
+        }
         let biomassaAnterior = bioAnterior.biomassa || 0;
-        let ganhoBiomassaPeriodo = biomassa - biomassaAnterior;
+        let ganhoBiomassaPeriodo = biomassa - biomassaAnterior + kgVendidosPeriodo;
         if (ganhoBiomassaPeriodo > 0.1 && racaoPeriodo > 0) {
             caReal = racaoPeriodo / ganhoBiomassaPeriodo;
         }
@@ -8242,13 +8329,13 @@ function calcularMediaAmostras() {
     let diasEntreBioFinal = null;
     if (bioAnterior) {
         let _da = new Date(bioAnterior.dataISO || bioAnterior.data);
-        diasEntreBioFinal = Math.max(1, Math.round((new Date() - _da) / 86400000));
+        diasEntreBioFinal = Math.max(1, Math.round((_dataBio - _da) / 86400000));
     }
 
     // ── Montar objeto da biometria ────────────────────────────────────────
     let novaBio = {
-        data: new Date().toLocaleString('pt-BR'),
-        dataISO: new Date().toISOString(),
+        data: _dataBio.toLocaleString('pt-BR'),
+        dataISO: _dataBio.toISOString(),
         tanque: tanqueNum,
         pesoMedio: pesoMedioGramas,
         biomassa: biomassa,
@@ -8271,12 +8358,14 @@ function calcularMediaAmostras() {
         oxigenio: oxigenio
     };
     lote.biometrias.push(novaBio);
+    lote.biometrias.sort((a,b)=>new Date(a.dataISO||a.data)-new Date(b.dataISO||b.data));
 
-    // ── Atualizar tanque no lote ──────────────────────────────────────────
-    if (tanqueLoteRef) {
+    // ── Atualizar tanque só se esta é a biometria mais recente ─────────
+    let _ehMaisRecente = !bioAnterior || _dataBio >= new Date(bioAnterior.dataISO || bioAnterior.data);
+    if (tanqueLoteRef && _ehMaisRecente) {
         tanqueLoteRef.ultimoPesoMedio = pesoMedioGramas;
         tanqueLoteRef.ultimaBiomassa = biomassa;
-        tanqueLoteRef.ultimaBiometriaData = new Date().toLocaleString();
+        tanqueLoteRef.ultimaBiometriaData = _dataBio.toLocaleString('pt-BR');
     }
     let biomassaTotalLote = 0;
     for (let t of lote.tanques) {
@@ -8288,7 +8377,8 @@ function calcularMediaAmostras() {
 
     // ── Atualizar tratos ──────────────────────────────────────────────────
     let ganhoBiomassaKg = (info.qtdPeixes * gpdTeorico) / 1000;
-    let novaRacaoDiaria = ganhoBiomassaKg * caTeorico;
+    // Mesmo piso de biomassa usado na tela de tratos (peixe grande).
+    let novaRacaoDiaria = aplicarPisoRacao(ganhoBiomassaKg * caTeorico, info.qtdPeixes, pesoMedioGramas);
     let tratos = tLoad(tanqueNum);
     if (tratos.length > 0 && horariosTratos.length > 0) {
         let novoKgPorTrato = novaRacaoDiaria / horariosTratos.length;
@@ -8339,7 +8429,7 @@ function adicionarModeloRacao() {
         showMessage("❌ Modelo já existe para esta marca e pellet", true);
         return;
     }
-    modelos.push({ id: Date.now(), marca, pellet, proteina, pesoSaco });
+    modelos.push({ id: _novoId(), marca, pellet, proteina, pesoSaco });
     saveData("modelosRacao", modelos);
     renderModelosRacao();
     document.getElementById("novaMarcaModelo").value = "";
@@ -8494,7 +8584,7 @@ function finalizarCarrada() {
         let valorItem = i.valor * i.qtd;
         valorTotalCompra += valorItem;
         descItens.push(`${i.marca||'Ração'} ${i.pellet||''} ${i.qtd}x${i.peso}kg`);
-        estoque.push({ id: Date.now() + Math.random() * 1000 + itensAdicionados, marca: i.marca, pb: i.pb, pellet: i.pellet, kgTotal: kgTotal, valorKg: custoKg, data: new Date().toLocaleDateString(), quantidadeSacos: i.qtd, pesoPorSaco: i.peso });
+        estoque.push({ id: _novoId() + Math.random() * 1000 + itensAdicionados, marca: i.marca, pb: i.pb, pellet: i.pellet, kgTotal: kgTotal, valorKg: custoKg, data: new Date().toLocaleDateString(), quantidadeSacos: i.qtd, pesoPorSaco: i.peso });
         itensAdicionados++;
     }
     valorTotalCompra += frete;
@@ -8513,7 +8603,7 @@ function finalizarCarrada() {
         // duas vezes, e não antes da hora.
         const dividas = loadDividas();
         dividas.push({
-            id: Date.now(),
+            id: _novoId(),
             fornecedor: 'Fornecedor de Ração',
             categoria: 'racao',
             valorTotal: valorTotalCompra,
@@ -8535,7 +8625,7 @@ function finalizarCarrada() {
         // no DRE por competência, mas sem contar como saída de caixa ainda.
         let despesas = loadData('despesas') || [];
         despesas.push({
-            id: Date.now() + 1,
+            id: _novoId() + 1,
             cat: 'racao',
             data: hoje,
             desc: descCompleta + ` (a prazo · vence ${new Date(dataPag+'T12:00:00').toLocaleDateString('pt-BR')})`,
@@ -8553,7 +8643,7 @@ function finalizarCarrada() {
         // ── À VISTA: comportamento de sempre — debita na hora
         let despesas = loadData('despesas') || [];
         despesas.push({
-            id: Date.now(),
+            id: _novoId(),
             cat: 'racao',
             data: hoje,
             desc: descCompleta,
@@ -8561,10 +8651,12 @@ function finalizarCarrada() {
             tanque: '',
             tipo: 'variavel',
             pago: 'pago',
+            origem: document.getElementById('crOrigemPagamento')?.value || 'banco',
             dataISO: new Date(hoje + 'T12:00:00').toISOString(),
             autoGerado: true
         });
         saveData('despesas', despesas);
+        ajustarCapitalAutomatico('saida', valorTotalCompra, document.getElementById('crOrigemPagamento')?.value || 'banco', 'Compra de ração');
     }
 
     itensCarrada = [];
@@ -8598,7 +8690,7 @@ function renderEstoqueRacao() {
     estoque = estoque.map((item, idx) => {
         if (!item.id || isNaN(Number(item.id)) || String(item.id).includes('[object')) {
             changed = true;
-            return { ...item, id: Date.now() + idx + Math.floor(Math.random()*1000) };
+            return { ...item, id: _novoId() + idx + Math.floor(Math.random()*1000) };
         }
         return item;
     });
@@ -8829,7 +8921,7 @@ function confirmarAjusteEstoque(itemId) {
         let custoAdicional = absDiff * (item.valorKg || 0);
         let despesas = loadDespesas();
         despesas.push({
-            id: Date.now(),
+            id: _novoId(),
             cat: 'racao',
             data,
             desc: `⚖️ Ajuste de Inventário — ${descItem}${obs ? ' · ' + obs : ''} (+${absDiff.toFixed(2)} kg)`,
@@ -8847,7 +8939,7 @@ function confirmarAjusteEstoque(itemId) {
         // Perda: apenas registrar como observação — custo já foi contabilizado na compra
         let despesas = loadDespesas();
         despesas.push({
-            id: Date.now(),
+            id: _novoId(),
             cat: 'racao',
             data,
             desc: `⚖️ Perda de Inventário — ${descItem}${obs ? ' · ' + obs : ''} (−${absDiff.toFixed(2)} kg · já contabilizado)`,
@@ -8881,7 +8973,7 @@ function addColaborador() {
     let valor = parseFloat(document.getElementById("cvalor").value);
     if(!nome || isNaN(valor) || valor <= 0) { showMessage("Nome e valor válidos", true); return; }
     let colabs = loadData("colab"); 
-    colabs.push({ id: Date.now(), nome, tipo, valorBase: valor }); 
+    colabs.push({ id: _novoId(), nome, tipo, valorBase: valor }); 
     saveData("colab", colabs); 
     renderColab(); 
     document.getElementById("cnome").value = "";
@@ -10614,7 +10706,7 @@ function atualizarDashboard() {
     let consumoHoje = 0;
     for (let l of lotes) {
         for (let t of l.tanques) {
-            if (t.qtdPeixes <= 0) continue;
+            if (t.qtdPeixes <= 0 || t.despescado) continue;
             let tratos = tLoad(t.num);
             for (let tr of tratos) {
                 if (tr.tratado) consumoHoje += tr.kgFornecidos || 0;
@@ -10784,6 +10876,8 @@ function _marcarTarefaRealizada(head) {
 }
 
 function seedExemplo() {
+    // ETAPA 1: nunca criar dados fictícios numa conta real. Só com demonstração explícita.
+    try { if (localStorage.getItem('__aquagestor_demo__') !== '1') return; } catch(e) { return; }
     if(loadData("tanques").length === 0) saveData("tanques", [
         { id: 1001, num: "T01", vol: 50, malha: "Fina 5mm", material: "Geomembrana" },
         { id: 1002, num: "T02", vol: 80, malha: "Média 10mm", material: "PVC" }
@@ -10842,10 +10936,10 @@ let classesClassificacao = []; // [{label, emoji, pesoMin, pesoMax, descricao, t
 
 function initClassesDefault() {
     classesClassificacao = [
-        { id: 1, label: "P",  emoji: "🟡", descricao: "Pequeno",      pesoMin: 0,   pesoMax: 100,  qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: Date.now()+1, num: "", capMax: 0 }] },
-        { id: 2, label: "M",  emoji: "🟠", descricao: "Médio",        pesoMin: 100, pesoMax: 300,  qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: Date.now()+2, num: "", capMax: 0 }] },
-        { id: 3, label: "G",  emoji: "🟢", descricao: "Grande",       pesoMin: 300, pesoMax: 600,  qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: Date.now()+3, num: "", capMax: 0 }] },
-        { id: 4, label: "GG", emoji: "🔵", descricao: "Muito Grande", pesoMin: 600, pesoMax: 99999, qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: Date.now()+4, num: "", capMax: 0 }] }
+        { id: 1, label: "P",  emoji: "🟡", descricao: "Pequeno",      pesoMin: 0,   pesoMax: 100,  qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: _novoId()+1, num: "", capMax: 0 }] },
+        { id: 2, label: "M",  emoji: "🟠", descricao: "Médio",        pesoMin: 100, pesoMax: 300,  qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: _novoId()+2, num: "", capMax: 0 }] },
+        { id: 3, label: "G",  emoji: "🟢", descricao: "Grande",       pesoMin: 300, pesoMax: 600,  qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: _novoId()+3, num: "", capMax: 0 }] },
+        { id: 4, label: "GG", emoji: "🔵", descricao: "Muito Grande", pesoMin: 600, pesoMax: 99999, qtdPeixes: 0, pesoMedioReal: 0, tanquesDestino: [{ id: _novoId()+4, num: "", capMax: 0 }] }
     ];
 }
 
@@ -10860,7 +10954,7 @@ function adicionarClasse() {
     let ultimo = classesClassificacao[classesClassificacao.length - 1];
     let tamPadrao = TAMANHOS_PADRAO[classesClassificacao.length] || { label: "GG", emoji: "🔵", descricao: "Muito Grande" };
     classesClassificacao.push({
-        id: Date.now() + Math.random(),
+        id: _novoId() + Math.random(),
         label: tamPadrao.label,
         emoji: tamPadrao.emoji,
         descricao: tamPadrao.descricao,
@@ -10868,7 +10962,7 @@ function adicionarClasse() {
         pesoMax: 99999,
         qtdPeixes: 0,
         pesoMedioReal: 0,
-        tanquesDestino: [{ id: Date.now() + Math.random(), num: "", capMax: 0 }]
+        tanquesDestino: [{ id: _novoId() + Math.random(), num: "", capMax: 0 }]
     });
     renderClassesContainer();
 }
@@ -10882,7 +10976,7 @@ function adicionarTanqueNaClasse(classId) {
     let cl = classesClassificacao.find(c => c.id === classId);
     if (!cl) return;
     if (cl.tanquesDestino.length >= 6) { showMessage("Máximo 6 tanques por tamanho", true); return; }
-    cl.tanquesDestino.push({ id: Date.now() + Math.random(), num: "", capMax: 0 });
+    cl.tanquesDestino.push({ id: _novoId() + Math.random(), num: "", capMax: 0 });
     renderClassesContainer();
 }
 
@@ -11316,6 +11410,9 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             // ── Custo proporcional: transferir do lote matriz para o lote híbrido ──
             // Proporção baseada na quantidade de peixes transferidos vs total de origem
             let proporcaoCusto = totalOrigem > 0 ? aloc.qtdPeixes / totalOrigem : 0;
+            // Alevinos são do lote inteiro: proporção sobre todos os
+            // peixes do lote, não só dos tanques de origem.
+            let proporcaoAlevinos = aloc.qtdPeixes / Math.max(totalOrigem, loteOrigem.qtdTotal || 0, 1);
             let consumoRacaoTransferido = consumoRacaoOrigemTotal * proporcaoCusto;   // em KG
             // Custo em R$ da ração que acompanha os peixes
             let custoRacaoTransferidoRS = consumoDetalhOrigemTotal.reduce(
@@ -11323,7 +11420,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             // Os peixes também carregam o que se pagou por eles como alevinos.
             // Sem isso, o lote origem perde esse custo (já é descontado lá) e o
             // destino recebe peixes "de graça" — o custo simplesmente sumia.
-            let custoAlevinosTransferido = (loteOrigem.valorAlevinos || 0) * proporcaoCusto;
+            let custoAlevinosTransferido = (loteOrigem.valorAlevinos || 0) * proporcaoAlevinos;
 
             // Registrar histórico da transferência no lote origem (apenas para auditoria)
             loteOrigem.consumoRacaoTransferido = (loteOrigem.consumoRacaoTransferido || 0) + consumoRacaoTransferido;
@@ -11521,7 +11618,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
     // ── 4. Histórico ─────────────────────────────────────────────────────
     let historico = loadData("historicoClassificacoes") || [];
     historico.unshift({
-        id: Date.now(),
+        id: _novoId(),
         data: dataAgora,
         tipo: "classificacao_tamanho",
         origens: origens,
@@ -11939,15 +12036,19 @@ function calcularPesoMedioPonderadoLote(lote) {
 
 // ── Biomassa vendida real (kg de peixe vivo saído) ───────────────────────
 // Usa v.kgVendidos que é gravado diretamente na venda — mais preciso que qtd×peso
+function _kgVendaDoLote(v,loteId){
+    if (Array.isArray(v.origens)&&v.origens.length)
+        return v.origens.filter(o=>o.loteId===loteId).reduce((a,o)=>a+(+o.kg||0),0);
+    return v.loteId===loteId ? (+v.kgVendidos||0) : 0; }
+function _qtdVendaDoLote(v,loteId){
+    if (Array.isArray(v.origens)&&v.origens.length)
+        return v.origens.filter(o=>o.loteId===loteId).reduce((a,o)=>a+(+o.qtdPeixes||0),0);
+    return v.loteId===loteId ? (+v.qtdPeixes||0) : 0; }
+window._kgVendaDoLote=_kgVendaDoLote;
 function calcularKgVendidosLote(loteId) {
     let vendas = loadVendas();
     let kgTotal = 0;
-    for (let v of vendas) {
-        if (v.loteId === loteId) {
-            // kgVendidos = kg de peixe vivo saído do tanque (já calculado no registrarVenda)
-            kgTotal += v.kgVendidos || 0;
-        }
-    }
+    for (let v of vendas) kgTotal += _kgVendaDoLote(v, loteId);
     return kgTotal;
 }
 
@@ -11958,14 +12059,9 @@ function calcularBiomassaVendidaLote(loteId) {
     let vendas = loadVendas();
     let biomassaVendida = 0;
     for (let venda of vendas) {
-        if (venda.loteId === loteId) {
-            if (venda.kgVendidos > 0) {
-                biomassaVendida += venda.kgVendidos;
-            } else {
-                // Legado: estimativa por qtd × peso
-                biomassaVendida += (venda.qtdPeixes || 0) * (venda.pesoMedio || 0) / 1000;
-            }
-        }
+        const kg = _kgVendaDoLote(venda, loteId);
+        if (kg > 0) biomassaVendida += kg;
+        else if (venda.loteId === loteId) biomassaVendida += (venda.qtdPeixes || 0) * (venda.pesoMedio || 0) / 1000;
     }
     return biomassaVendida;
 }
@@ -11984,13 +12080,10 @@ function calcularBiomassaTotalLote(lote) {
         for (let tanque of lote.tanques) {
             if (tanque.despescado) continue; // proteção extra: nunca contar tanque despescado
             if (_tanqueAtivo(tanque)) {
-                if (tanque.ultimaBiomassa) {
-                    biomassaTotal += tanque.ultimaBiomassa;
-                } else {
-                    // BUG FIX: guard against null/0 peso
-                    let pesoMedio = tanque.ultimoPesoMedio || pesoBase;
-                    biomassaTotal += (pesoMedio / 1000) * tanque.qtdPeixes;
-                }
+                // Biomassa sempre derivada de qtd × peso médio atual:
+                // ultimaBiomassa salva dessincronizava após venda/edição.
+                let pesoMedio = tanque.ultimoPesoMedio || pesoBase;
+                biomassaTotal += (pesoMedio / 1000) * (tanque.qtdPeixes || 0);
             }
         }
     }
@@ -12008,24 +12101,7 @@ function _valorMedioKgEstoque() {
     }
     if (totalKg > 0) return totalValor / totalKg;
 
-    // Sem estoque valorado — tentar histórico de compras nas despesas
-    try {
-        const desp = loadData('despesas') || [];
-        const compras = desp.filter(d => d.cat === 'racao' && d.valor > 0);
-        if (compras.length > 0) {
-            // Estimar kg comprado: assumindo ~R$3/kg como estimativa para calcular kg
-            // Mais importante: pegar o valor médio por kg das compras onde temos dados
-            const totalValorCompras = compras.reduce((s,d)=>s+(d.valor||0),0);
-            // Não temos o kg das compras diretamente, mas temos o valor total
-            // Usar este valor dividido por uma estimativa de quantidade
-            // Se há entradas no estoque (sem preço), usar a quantidade lá
-            const kgEstoque = (loadData('estoqueRacao')||[]).reduce((s,i)=>s+(i.kgTotal||0),0);
-            if (kgEstoque > 0 && totalValorCompras > 0) {
-                return totalValorCompras / kgEstoque; // preço médio estimado
-            }
-        }
-    } catch(e) {}
-
+    // Sem estoque valorado não há preço real conhecido.
     // Último recurso: R$ 3,00/kg (preço médio de mercado para ração tilápia)
     // Marcado como estimado para que o usuário saiba que não é dado real
     return 3.00;
@@ -12352,8 +12428,11 @@ function calcularCustoPorKGLote(lote, opcoes) {
     // opcoes = { periodoInicio: Date|null, periodoFim: Date|null }
     // Se periodoInicio/periodoFim forem fornecidos, filtrar custos e vendas pelo período.
     // Caso contrário, usar todos os dados acumulados (comportamento original).
-    const pInicio = opcoes && opcoes.periodoInicio ? new Date(opcoes.periodoInicio) : null;
-    const pFim    = opcoes && opcoes.periodoFim    ? new Date(opcoes.periodoFim)    : null;
+    // Custo/kg é do CICLO do lote: custo acumulado ÷ biomassa produzida
+    // (estoque + vendido). Filtrar custo por período e dividir pela
+    // biomassa total subestimava o custo/kg — por isso o período é
+    // ignorado aqui (quem quer custo do período usa o DRE/fluxo).
+    const pInicio = null, pFim = null;
 
     // ── 1. Custo de alevinos ──────────────────────────────────────────────────
     let custoAlevinos = lote.valorAlevinos || 0;
@@ -12433,16 +12512,7 @@ function calcularCustoPorKGLote(lote, opcoes) {
     let biomassaEstoque = calcularBiomassaTotalLote(lote);
     let vendas = loadVendas();
     let kgVendidosLote = 0;
-    for (let v of vendas) {
-        if (v.loteId !== lote.id) continue;
-        // Filtrar por período se necessário
-        if (pInicio && pFim) {
-            let dvd = v.dataISO ? new Date(v.dataISO) : (v.data ? new Date(v.data + 'T12:00:00') : null);
-            if (dvd && (dvd < pInicio || dvd > pFim)) continue;
-        }
-        // kgVendidos já representa kg de peixe vivo saído do tanque para todos os tipos
-        kgVendidosLote += v.kgVendidos || 0;
-    }
+    for (let v of vendas) kgVendidosLote += _kgVendaDoLote(v, lote.id);
     let biomassaTotal = biomassaEstoque + kgVendidosLote;
 
     if (biomassaTotal > 0) {
@@ -12463,33 +12533,29 @@ function calcularCustoPorKGLote(lote, opcoes) {
 // Calcular CA (Conversão Alimentar) do Lote
 
 // ── Calcular CA Global (todos os lotes) ────────────────────────────────────
+function _caComponentesLote(lote) {
+    // Consumo que pertence a este lote: ração dada aqui + a que veio com
+    // peixes transferidos − a que saiu com peixes transferidos.
+    let consumo = calcularConsumoRacaoLote(lote);
+    consumo += (lote.transferenciasRecebidas||[]).reduce((a,tr)=>a+(tr.kgTransferido!=null?tr.kgTransferido:(tr.custoTransferido||0)),0);
+    consumo -= (lote.transferenciasEnviadas||[]).reduce((a,tr)=>a+(tr.kgTransferido!=null?tr.kgTransferido:(tr.custoTransferido||0)),0);
+    // Ganho: biomassa produzida aqui = estoque + vendido + enviado
+    // − biomassa inicial − biomassa que já chegou pronta por transferência.
+    let ganho = calcularBiomassaTotalLote(lote) + calcularKgVendidosLote(lote.id)
+        + (lote.transferenciasEnviadas||[]).reduce((a,tr)=>a+(tr.biomassaKg||0),0)
+        - (lote.biomassaInicial||0)
+        - (lote.transferenciasRecebidas||[]).reduce((a,tr)=>a+(tr.biomassaKg||0),0);
+    return { consumo: Math.max(0,consumo), ganho };
+}
 function calcularCAGlobal() {
     let lotes = loadData("lotes") || [];
-    let consumoTotalGlobal = 0;
-    let ganhoTotalGlobal = 0;
-
-    for (let lote of lotes) {
-        consumoTotalGlobal += calcularConsumoRacaoLote(lote);
-        let biomassaEstoque = calcularBiomassaTotalLote(lote);
-        let biomassaVendida = calcularKgVendidosLote(lote.id);   // usa kgVendidos real
-        let biomassaInicial = lote.biomassaInicial || 0;
-        // Ganho real = (estoque atual + vendido) − biomassa que já existia ao entrar
-        let ganho = (biomassaEstoque + biomassaVendida) - biomassaInicial;
-        ganhoTotalGlobal += Math.max(0, ganho);
-    }
-
-    return ganhoTotalGlobal > 0 ? consumoTotalGlobal / ganhoTotalGlobal : 0;
+    let consumo=0, ganho=0;
+    for (let lote of lotes) { const c=_caComponentesLote(lote); consumo+=c.consumo; ganho+=Math.max(0,c.ganho); }
+    return ganho > 0 ? consumo / ganho : 0;
 }
-
 function calcularCALote(lote) {
-    let consumoRacao  = calcularConsumoRacaoLote(lote);
-    let biomassaInicial = lote.biomassaInicial || 0;
-    let biomassaAtual = calcularBiomassaTotalLote(lote);
-    let biomassaVendida = calcularKgVendidosLote(lote.id);   // kg reais de peixe vivo vendido
-    // Ganho real = (estoque atual + vendido) − biomassa inicial dos alevinos
-    let ganhoBiomassa = (biomassaAtual + biomassaVendida) - biomassaInicial;
-
-    return ganhoBiomassa > 0 ? consumoRacao / ganhoBiomassa : 0;
+    const c = _caComponentesLote(lote);
+    return c.ganho > 0 ? c.consumo / c.ganho : 0;
 }
 
 // Calcular custo por kg de um tanque específico
@@ -12503,12 +12569,22 @@ function calcularCustoTanque(lote, tanqueNum, opcoes) {
 
     let consumoRacao = tanque.consumoRacao || 0;
     let pesoMedio = tanque.ultimoPesoMedio || lote.pesoMedioAlevino || 0;
-    let biomassaEstoque = tanque.ultimaBiomassa || ((pesoMedio / 1000) * (tanque.qtdPeixes || tanque.qtdDespescada || 0));
+    let biomassaEstoque = (pesoMedio / 1000) * (tanque.qtdPeixes || 0);
 
     // ── Custo proporcional de alevinos ────────────────────────────────────
-    let qtdRef = tanque.qtdPeixes > 0 ? tanque.qtdPeixes : (tanque.qtdDespescada || 0);
-    let qtdTotalLote = lote.qtdTotal > 0 ? lote.qtdTotal : 1;
-    let proporcaoPeixes = qtdRef / qtdTotalLote;
+    // Proporção pelos peixes PRODUZIDOS no tanque (atuais + vendidos +
+    // mortalidade), não só os que restam — senão tanque já vendido
+    // perdia sua parte do custo de alevinos.
+    let _vendasTq = loadVendas();
+    let _qtdVendTq = 0;
+    for (let v of _vendasTq) {
+        if (Array.isArray(v.origens)&&v.origens.length)
+            _qtdVendTq += v.origens.filter(o=>o.loteId===lote.id&&o.tanque===tanqueNum).reduce((a,o)=>a+(+o.qtdPeixes||0),0);
+        else if (v.loteId===lote.id && v.tanqueOrigem===tanqueNum) _qtdVendTq += v.qtdPeixes||0;
+    }
+    let qtdRef = (tanque.qtdPeixes||0) + _qtdVendTq + (tanque.mortalidade||0);
+    let qtdTotalLote = Math.max(lote.qtdTotal||0, qtdRef, 1);
+    let proporcaoPeixes = Math.min(1, qtdRef / qtdTotalLote);
     let custoAlevinosProporcional = (lote.valorAlevinos || 0) * proporcaoPeixes;
     // Se filtro de período: excluir alevinos comprados fora do período
     if (pInicio && pFim && lote.dataEstocagem) {
@@ -12518,47 +12594,33 @@ function calcularCustoTanque(lote, tanqueNum, opcoes) {
 
     // ── Custo de ração do tanque ──────────────────────────────────────────
     let custoRacaoTanque = 0;
-    let consumoRealDetalhado = (tanque.consumoDetalhado || []).filter(c => {
-        if (c.origem && c.origem.startsWith('Transferido via classificação')) return false;
-        if (pInicio && pFim) {
-            let dt = c.data ? new Date(c.data) : null;
-            if (dt && (dt < pInicio || dt > pFim)) return false;
-        }
-        return true;
-    });
+    // Inclui a ração que veio com os peixes (transferência): ela faz
+    // parte do custo deste tanque. Período ignorado (custo do ciclo).
+    let consumoRealDetalhado = (tanque.consumoDetalhado || []).slice();
     if (consumoRealDetalhado.length > 0) {
         let kgDetalhado = 0;
         for (let c of consumoRealDetalhado) {
             custoRacaoTanque += c.custoTotal || 0;
             kgDetalhado += c.kg || 0;
         }
-        // Residual legado (só sem filtro de período, pois não temos data nos legados)
-        if (!pInicio) {
-            let kgTransferido = (tanque.consumoDetalhado || [])
-                .filter(c => c.origem && c.origem.startsWith('Transferido via classificação'))
-                .reduce((s, c) => s + (c.kg || 0), 0);
-            let consumoRacaoReal = Math.max(0, consumoRacao - kgTransferido);
-            let kgResidual = consumoRacaoReal - kgDetalhado;
-            if (kgResidual > 0.1) custoRacaoTanque += kgResidual * _valorMedioKgEstoque();
-        }
-    } else if (consumoRacao > 0 && !pInicio) {
+        let kgResidual = Math.max(0, consumoRacao - kgDetalhado);
+        if (kgResidual > 0.1) custoRacaoTanque += kgResidual * _valorMedioKgEstoque();
+    } else if (consumoRacao > 0) {
         custoRacaoTanque = consumoRacao * _valorMedioKgEstoque();
     }
 
     // ── Biomassa total = estoque + kg vendidos deste tanque ───────────────
+    // Só vendas DESTE lote neste tanque (número de tanque se repete
+    // entre ciclos — misturar ciclos distorcia o custo/kg).
     let kgVendidosTanque = 0;
-    let vendas = loadVendas();
-    for (let v of vendas) {
-        if (v.tanqueOrigem !== tanqueNum) continue;
-        if (pInicio && pFim) {
-            let dvd = v.dataISO ? new Date(v.dataISO) : (v.data ? new Date(v.data + 'T12:00:00') : null);
-            if (dvd && (dvd < pInicio || dvd > pFim)) continue;
-        }
-        kgVendidosTanque += v.kgVendidos || 0;
+    for (let v of loadVendas()) {
+        if (Array.isArray(v.origens)&&v.origens.length)
+            kgVendidosTanque += v.origens.filter(o=>o.loteId===lote.id&&o.tanque===tanqueNum).reduce((a,o)=>a+(+o.kg||0),0);
+        else if (v.loteId===lote.id && v.tanqueOrigem===tanqueNum) kgVendidosTanque += v.kgVendidos||0;
     }
     let biomassaTotal = biomassaEstoque + kgVendidosTanque;
 
-    let custoTotal = custoAlevinosProporcional + custoRacaoTanque;
+    let custoTotal = custoAlevinosProporcional + _alevinosRecebidosRS(lote) * proporcaoPeixes + custoRacaoTanque;
     let custoPorKg = biomassaTotal > 0 ? custoTotal / biomassaTotal : 0;
 
     return {
@@ -12633,7 +12695,7 @@ function concluirDiaAlimentacao() {
     // Registrar no histórico de dias
     let historicoDias = loadData("historicoDiasAlimentacao") || [];
     historicoDias.unshift({
-        id: Date.now(),
+        id: _novoId(),
         data: new Date().toLocaleString(),
         dataCompleta: new Date().toISOString(),
         totalConsumo: totalConsumoDia,
@@ -13316,7 +13378,9 @@ function toggleCampoValorPago() {
 // ── Formatar número com vírgula ou ponto ───────────────────────────────
 function formatarNumeroReal(valor) {
     if (valor === undefined || valor === null) return 0;
-    let str = String(valor).replace(/[^\d,.-]/g, '').replace(',', '.');
+    let str = String(valor).replace(/[^\d,.-]/g, '');
+    if (str.includes(',') && str.includes('.')) str = str.replace(/\./g, '').replace(',', '.');
+    else if (str.includes(',')) str = str.replace(',', '.');
     let num = parseFloat(str);
     return isNaN(num) ? 0 : num;
 }
@@ -13529,9 +13593,18 @@ function _calcularVendaAutoImpl() {
     let lotes = loadData('lotes') || [];
     let tankSel = document.getElementById('vTanque')?.value;
     let custoPorKgProd = 0;
-    if (tankSel) lotes.forEach(l => l.tanques?.forEach(t => {
-        if (t.num === tankSel) custoPorKgProd = (typeof calcularCustoPorKGLote==='function' ? calcularCustoPorKGLote(l).custoPorKg : 0) || 0;
-    }));
+    if (typeof _multiTanqueAtivo !== 'undefined' && _multiTanqueAtivo && typeof _lerOrigensMultiTanque === 'function') {
+        const origensPrev = _consolidarOrigensVenda(_lerOrigensMultiTanque());
+        let kgPrev = 0, custoPrev = 0;
+        origensPrev.forEach(o => {
+            const r = _resolverOrigemAtiva(lotes, o.tanque, o.loteId, o.tid);
+            if (r) { kgPrev += o.kg || 0; custoPrev += (o.kg || 0) * _custoKgLoteSeguro(r.lote); }
+        });
+        custoPorKgProd = kgPrev > 0 ? custoPrev / kgPrev : 0;
+    } else if (tankSel) {
+        const r = _resolverOrigemAtiva(lotes, tankSel, null, null);
+        if (r) custoPorKgProd = _custoKgLoteSeguro(r.lote);
+    }
 
     if (tipo === 'vivo') {
         let pm  = formatarNumeroReal(document.getElementById('vPesoMedio')?.value);
@@ -13641,7 +13714,7 @@ function addLinhaMultiTanque() {
     const ocupados = [];
     (loadData('lotes') || []).forEach(l => (l.tanques || []).forEach(t => {
         if (!t.despescado && (t.qtdPeixes || 0) > 0)
-            ocupados.push({ num: t.num, loteId: l.id, qtd: t.qtdPeixes,
+            ocupados.push({ num: t.num, loteId: l.id, tid: _tidTanque(l, t), qtd: t.qtdPeixes,
                             peso: _pesoMedioExibidoTanque(l, t) });
     }));
     ocupados.sort(_cmpTanque);
@@ -13653,7 +13726,7 @@ function addLinhaMultiTanque() {
     div.innerHTML =
       `<select class="mt-tanque" onchange="atualizarResumoMultiTanque()" style="flex:2;height:40px;font-size:.78rem;">
          <option value="">-- tanque --</option>
-         ${ocupados.map(o => `<option value="${escHtml(o.num)}" data-lote="${o.loteId}" data-peso="${o.peso}" data-qtd="${o.qtd}">
+         ${ocupados.map(o => `<option value="${escHtml(o.num)}" data-lote="${o.loteId}" data-tid="${escHtml(o.tid)}" data-peso="${o.peso}" data-qtd="${o.qtd}">
              ${escHtml(o.num)} (${o.qtd} pçs · ${Math.round(o.peso)}g)</option>`).join('')}
        </select>
        <input type="text" inputmode="decimal" class="mt-kg" placeholder="kg"
@@ -13678,9 +13751,10 @@ function _lerOrigensMultiTanque() {
         const qtdDisp = parseInt(op.getAttribute('data-qtd')) || 0;
         // Peixes retirados = kg vendidos ÷ peso médio DAQUELE tanque
         let qtdPeixes = peso > 0 ? Math.round(kg / (peso / 1000)) : 0;
-        if (qtdPeixes > qtdDisp) qtdPeixes = qtdDisp;   // nunca tirar mais do que há
+        // ETAPA 2: não truncar silenciosamente; a validação bloqueia excesso.
         origens.push({ tanque: sel.value, loteId: parseInt(op.getAttribute('data-lote')),
-                       kg, qtdPeixes, pesoMedio: peso, qtdDisponivel: qtdDisp });
+                       tid: op.getAttribute('data-tid') || '', kg, qtdPeixes,
+                       pesoMedio: peso, qtdDisponivel: qtdDisp });
     });
     return origens;
 }
@@ -13689,15 +13763,17 @@ window._lerOrigensMultiTanque = _lerOrigensMultiTanque;
 function atualizarResumoMultiTanque() {
     const div = document.getElementById('multiTanqueResumo');
     if (!div) return;
-    const origens = _lerOrigensMultiTanque();
+    const origens = _consolidarOrigensVenda(_lerOrigensMultiTanque());
     if (!origens.length) { div.innerHTML = '<span style="color:var(--text3)">Informe os kg de cada tanque.</span>'; return; }
     const totalKg = origens.reduce((s,o) => s + o.kg, 0);
     const totalPc = origens.reduce((s,o) => s + o.qtdPeixes, 0);
     const excedeu = origens.filter(o => o.qtdPeixes >= o.qtdDisponivel && o.qtdDisponivel > 0);
+    const acimaEstoque = origens.filter(o => o.qtdPeixes > o.qtdDisponivel);
     div.innerHTML =
       `<strong style="color:var(--blue)">Total: ${fmtBR(totalKg,1)} kg · ~${totalPc} peixes</strong>` +
       origens.map(o => `<div style="margin-top:2px;">• ${escHtml(o.tanque)}: ${fmtBR(o.kg,1)}kg ≈ ${o.qtdPeixes} pçs (${Math.round(o.pesoMedio)}g)</div>`).join('') +
-      (excedeu.length ? `<div style="color:var(--amber);margin-top:4px;">⚠️ ${excedeu.map(o=>o.tanque).join(', ')} ficará(ão) vazio(s)</div>` : '');
+      (acimaEstoque.length ? `<div style="color:var(--red);margin-top:4px;">⛔ Acima do estoque: ${acimaEstoque.map(o=>escHtml(o.tanque)+' ('+o.qtdPeixes+' > '+o.qtdDisponivel+' peixes)').join(', ')}</div>` :
+       (excedeu.length ? `<div style="color:var(--amber);margin-top:4px;">⚠️ ${excedeu.map(o=>escHtml(o.tanque)).join(', ')} ficará(ão) vazio(s)</div>` : ''));
 }
 window.atualizarResumoMultiTanque = atualizarResumoMultiTanque;
 
@@ -13729,6 +13805,61 @@ document.addEventListener('focusout', function (e) {
 window._agendarCalcVenda = _agendarCalcVenda;
 window._flushCalcVenda = _flushCalcVenda;
 
+
+// ── ETAPA 2: identidade e validação das origens de venda ───────────────
+function _custoKgLoteSeguro(lote) {
+    try { return (typeof calcularCustoPorKGLote === 'function' ? calcularCustoPorKGLote(lote).custoPorKg : 0) || 0; }
+    catch(e) { return 0; }
+}
+function _resolverOrigemAtiva(lotes, tanque, loteId, tid) {
+    const candidatos = [];
+    (lotes || []).forEach(lote => {
+        if (loteId !== null && loteId !== undefined && loteId !== '' && String(lote.id) !== String(loteId)) return;
+        (lote.tanques || []).forEach(t => {
+            if (t.num !== tanque || !_tanqueAtivo(t)) return;
+            if (tid && _tidTanque(lote, t) !== tid) return;
+            candidatos.push({ lote, tanqueObj: t });
+        });
+    });
+    if (!candidatos.length) return null;
+    candidatos.sort((a,b) => (b.tanqueObj.qtdPeixes||0) - (a.tanqueObj.qtdPeixes||0));
+    return candidatos[0];
+}
+function _consolidarOrigensVenda(origens) {
+    const mapa = new Map();
+    (origens || []).forEach(o => {
+        const chave = String(o.loteId ?? '') + '|' + String(o.tid || '') + '|' + String(o.tanque || '');
+        if (!mapa.has(chave)) mapa.set(chave, { ...o });
+        else {
+            const atual = mapa.get(chave);
+            atual.kg = (atual.kg || 0) + (o.kg || 0);
+            atual.qtdPeixes = (atual.qtdPeixes || 0) + (o.qtdPeixes || 0);
+            atual.pesoMedio = atual.qtdPeixes > 0 ? (atual.kg / atual.qtdPeixes * 1000) : (o.pesoMedio || atual.pesoMedio || 0);
+        }
+    });
+    return [...mapa.values()];
+}
+function _validarOrigensVenda(origens, lotes) {
+    for (const o of origens) {
+        const resolvida = _resolverOrigemAtiva(lotes, o.tanque, o.loteId, o.tid);
+        if (!resolvida) return `Tanque ${o.tanque} não tem peixes ativos neste lote. Confira a origem da venda.`;
+        o.loteId = resolvida.lote.id;
+        o.tid = _tidTanque(resolvida.lote, resolvida.tanqueObj);
+        o.qtdDisponivel = resolvida.tanqueObj.qtdPeixes || 0;
+        if (!(o.qtdPeixes > 0)) return `Informe a quantidade de peixes (ou o peso médio) da venda do tanque ${o.tanque}.`;
+        if (o.qtdPeixes > o.qtdDisponivel) {
+            return `Venda maior que o estoque do tanque ${o.tanque}: ${o.qtdPeixes} peixes informados/estimados, mas há ${o.qtdDisponivel}. Confira kg, peso médio e quantidade.`;
+        }
+        if (!(o.pesoMedio > 0) && o.kg > 0 && o.qtdPeixes > 0) o.pesoMedio = o.kg / o.qtdPeixes * 1000;
+        o.custoPorKg = _custoKgLoteSeguro(resolvida.lote);
+        o.custoTotal = (o.kg || 0) * o.custoPorKg;
+    }
+    return null;
+}
+function _idUnicoNumerico() {
+    return Date.now() * 1000 + Math.floor(Math.random() * 1000);
+}
+
 function registrarVenda() {
     _flushCalcVenda();
     let cliente  = (document.getElementById('vCliente')?.value || '').trim();
@@ -13747,7 +13878,11 @@ function registrarVenda() {
     // Sem isso a venda era registrada mas nenhum tanque tinha a baixa aplicada,
     // deixando o plantel inflado silenciosamente.
     // Origens: uma linha por tanque. No modo simples é sempre uma só.
-    let _origens = _multiTanqueAtivo ? _lerOrigensMultiTanque() : [];
+    if (_multiTanqueAtivo && tipoProduto !== 'vivo') {
+        showMessage('⚠️ Venda de vários tanques é para peixe vivo. Para filé/saco, desative essa opção e selecione um tanque.', true);
+        return;
+    }
+    let _origens = _multiTanqueAtivo ? _consolidarOrigensVenda(_lerOrigensMultiTanque()) : [];
     if (!tanque && !_origens.length && tipoProduto !== 'saco') {
         showMessage('⚠️ Selecione o tanque de onde saíram os peixes', true);
         return;
@@ -13757,22 +13892,9 @@ function registrarVenda() {
         return;
     }
 
-    // Calcular custo por kg (apenas para vivo e filé)
     let lotes = loadData('lotes') || [];
     let custoPorKgProd = 0;
     let loteId = null;
-    if (tanque && tipoProduto !== 'saco') {
-        lotes.forEach(l => {
-            l.tanques?.forEach(t => {
-                if (t.num === tanque) {
-                    loteId = l.id;
-                    if (typeof calcularCustoPorKGLote === 'function') {
-                        custoPorKgProd = calcularCustoPorKGLote(l).custoPorKg || 0;
-                    }
-                }
-            });
-        });
-    }
 
     let kgVivo = 0, qtdPeixes = 0, valorTotal = 0, kgProdutoBruto = 0, valorKgUnit = 0;
     let categoria = 'grade';
@@ -13783,6 +13905,11 @@ function registrarVenda() {
         kgVivo = formatarNumeroReal(document.getElementById('vKg')?.value);
         valorKgUnit = formatarNumeroReal(document.getElementById('vValorKg')?.value);
         qtdPeixes = parseInt(document.getElementById('vQtdPeixes')?.value) || 0;
+        if (_origens.length) {
+            kgVivo = _origens.reduce((s,o) => s + (o.kg || 0), 0);
+            qtdPeixes = _origens.reduce((s,o) => s + (o.qtdPeixes || 0), 0);
+            pm = qtdPeixes > 0 ? kgVivo / qtdPeixes * 1000 : 0;
+        }
         if (kgVivo <= 0) { showMessage('Informe os kg vendidos', true); return; }
         if (valorKgUnit <= 0) { showMessage('Informe o valor por kg', true); return; }
         if (qtdPeixes === 0 && pm > 0) qtdPeixes = Math.round(kgVivo / (pm / 1000));
@@ -13825,29 +13952,36 @@ function registrarVenda() {
         categoria = 'Saco';
     }
 
-    let custoTotal = kgVivo * custoPorKgProd;
+    if (tipoProduto === 'vivo' || tipoProduto === 'file') {
+        if (!(qtdPeixes > 0)) { showMessage('Informe a quantidade de peixes ou o peso médio para dar baixa no tanque.', true); return; }
+        if (!_origens.length) {
+            _origens = [{ tanque, loteId: null, tid: '', kg: kgVivo, qtdPeixes, pesoMedio: pm > 0 ? pm : (kgVivo / qtdPeixes * 1000) }];
+        }
+        const erroOrigem = _validarOrigensVenda(_origens, lotes);
+        if (erroOrigem) { showMessage('⛔ ' + erroOrigem, true); return; }
+        loteId = _origens.length === 1 ? _origens[0].loteId : null;
+        custoPorKgProd = kgVivo > 0 ? _origens.reduce((s,o) => s + (o.custoTotal || 0), 0) / kgVivo : 0;
+    }
+    let custoTotal = (tipoProduto === 'saco') ? 0 : _origens.reduce((s,o) => s + (o.custoTotal || 0), 0);
     let lucroEstimado = valorTotal - custoTotal;
     let valorPagoInput = formatarNumeroReal(document.getElementById('vValorPago')?.value);
+    if (pago === 'parcial' && (valorPagoInput <= 0 || valorPagoInput > valorTotal)) {
+        showMessage('⛔ Valor pago parcial deve ser maior que zero e não pode passar do total da venda.', true); return;
+    }
     let valorPago = pago === 'pago' ? valorTotal : (pago === 'parcial' ? valorPagoInput : 0);
 
     // ── Baixa nos tanques de origem (vivo e filé) ────────────────────────
     // Uma venda pode sair de VÁRIOS tanques. Cada um recebe a baixa dos seus
     // próprios peixes, usando o peso médio daquele tanque — não uma média
     // geral, que distorceria tanques com peixes de tamanhos diferentes.
-    if (!_origens.length && tanque && qtdPeixes > 0) {
-        _origens = [{ tanque, loteId: null, kg: kgVivo, qtdPeixes,
-                      pesoMedio: pm > 0 ? pm : 0 }];
-    }
-
     if (_origens.length && (tipoProduto === 'vivo' || tipoProduto === 'file')) {
         let lotesAtualizado = lotes.map(l => {
-            const doLote = _origens.filter(o =>
-                (l.tanques || []).some(t => t.num === o.tanque && _tanqueAtivo(t)));
+            const doLote = _origens.filter(o => String(o.loteId) === String(l.id));
             if (!doLote.length) return l;
 
             let loteAtualizado = { ...l };
             loteAtualizado.tanques = l.tanques.map(t => {
-                const org = doLote.find(o => o.tanque === t.num);
+                const org = doLote.find(o => o.tanque === t.num && (!o.tid || _tidTanque(l, t) === o.tid));
                 if (!org || t.despescado || !(t.qtdPeixes > 0)) return t;
                 const novaQtd = Math.max(0, (t.qtdPeixes || 0) - org.qtdPeixes);
                 const pmT = org.pesoMedio > 0 ? org.pesoMedio : (t.ultimoPesoMedio || 0);
@@ -13861,7 +13995,7 @@ function registrarVenda() {
                 if (!(pmT > 0)) return;
                 const tAt = _acharTanqueNoLote(loteAtualizado, org.tanque);
                 loteAtualizado.biometrias.push({
-                    id: Date.now() + i, data, dataISO: new Date(data + 'T12:00:00').toISOString(),
+                    id: _idUnicoNumerico() + i, data, dataISO: new Date(data + 'T12:00:00').toISOString(),
                     tanque: org.tanque, loteId: loteAtualizado.id, pesoMedio: pmT,
                     qtdPeixes: tAt ? tAt.qtdPeixes : 0,
                     biomassa:  tAt ? tAt.ultimaBiomassa : 0,
@@ -13877,21 +14011,24 @@ function registrarVenda() {
 
         // Perguntar sobre cada tanque que ficou vazio, um de cada vez
         const zerados = _origens
-            .map(o => lotesAtualizado.flatMap(l => l.tanques)
-                        .find(t => t.num === o.tanque && (t.qtdPeixes||0) === 0 && !t.despescado))
+            .map(o => {
+                const loteZ = lotesAtualizado.find(l => String(l.id) === String(o.loteId));
+                const tZ = loteZ ? (loteZ.tanques || []).find(t => t.num === o.tanque && (!o.tid || _tidTanque(loteZ, t) === o.tid)) : null;
+                return (tZ && (tZ.qtdPeixes||0) === 0 && !tZ.despescado) ? tZ : null;
+            })
             .filter(Boolean);
         zerados.forEach((t, i) => setTimeout(() => _modalConfirmarTanqueVazio(t.num), 600 + i*400));
     }
 
     let vendas = loadVendas();
     let venda = {
-        id: Date.now(),
+        id: _idUnicoNumerico(),
         tipoProduto,
         data, cliente, telefone, cidade,
         // tanqueOrigem: mantido para compatibilidade com vendas antigas.
         // origens[]: detalhe por tanque, usado na baixa e no estorno.
         tanqueOrigem: (_origens.length === 1 ? _origens[0].tanque : (tanque || (_origens[0] && _origens[0].tanque) || '')),
-        origens: _origens.map(o => ({ tanque:o.tanque, kg:o.kg, qtdPeixes:o.qtdPeixes, pesoMedio:o.pesoMedio })),
+        origens: _origens.map(o => ({ tanque:o.tanque, loteId:o.loteId ?? null, tid:o.tid || '', kg:o.kg, qtdPeixes:o.qtdPeixes, pesoMedio:o.pesoMedio, custoPorKg:o.custoPorKg || 0, custoTotal:o.custoTotal || 0 })),
         multiTanque: _origens.length > 1,
         loteId,
         categoria, pesoMedio: pm, qtdPeixes, kgVendidos: kgVivo,
@@ -14180,8 +14317,9 @@ function marcarVendaParcialComValor(id) {
         type: 'warn',
         okLabel: '✔ Confirmar',
         onConfirm: () => {
-            let valor = parseFloat(prompt(`Quanto foi pago agora? (já pago: ${fmtR$(jaFoi)}, falta: ${fmtR$(Math.max(0,falta))})`) || '0');
+            let valor = formatarNumeroReal(prompt(`Quanto foi pago agora? (já pago: ${fmtR$(jaFoi)}, falta: ${fmtR$(Math.max(0,falta))})`) || '0');
             if (isNaN(valor) || valor <= 0) { showMessage('Valor inválido', true); return; }
+            if (valor > Math.max(0, falta) + 0.005) { showMessage('⛔ Valor maior que o saldo da venda (' + fmtR$(Math.max(0,falta)) + ').', true); return; }
             v.valorPago = (v.valorPago || 0) + valor;
             let origemVenda = (v.formaPagamento === 'Dinheiro') ? 'caixa' : 'banco';
             ajustarCapitalAutomatico('entrada', valor, origemVenda, 'Venda parcial: ' + v.cliente);
@@ -14217,32 +14355,62 @@ function excluirVenda(id) {
             // (sem o campo origens) caem no formato de tanque único.
             if (venda && (venda.tipoProduto === 'vivo' || venda.tipoProduto === 'file' || !venda.tipoProduto)) {
                 let devolucoes = Array.isArray(venda.origens) && venda.origens.length
-                    ? venda.origens.map(o => ({ tanque:o.tanque, qtd:o.qtdPeixes||0,
+                    ? venda.origens.map(o => ({ tanque:o.tanque, loteId:(o.loteId ?? venda.loteId ?? null),
+                                                tid:o.tid || '', qtd:o.qtdPeixes||0,
                                                 kg:o.kg||0, pesoMedio:o.pesoMedio||0 }))
                     : (venda.tanqueOrigem
-                        ? [{ tanque: venda.tanqueOrigem, qtd: venda.qtdPeixes||0,
-                             kg: venda.kgVendidos||0, pesoMedio: venda.pesoMedio||0 }]
+                        ? [{ tanque: venda.tanqueOrigem, loteId:(venda.loteId ?? null), tid:'',
+                             qtd: venda.qtdPeixes||0, kg: venda.kgVendidos||0, pesoMedio: venda.pesoMedio||0 }]
                         : []);
 
                 if (devolucoes.length) {
                     let lotes = loadData('lotes') || [];
+                    // ETAPA 2: resolver cada devolução para UM lote/tanque.
+                    // Vendas novas trazem loteId/tid. Vendas antigas sem lote:
+                    // preferir tanque despescado por venda total, depois ativo,
+                    // depois o lote mais recente — nunca todos os ciclos.
+                    devolucoes.forEach(dev => {
+                        if (dev.loteId !== null && dev.loteId !== undefined && dev.loteId !== '') return;
+                        const candidatos = [];
+                        lotes.forEach(l => (l.tanques || []).forEach(t => {
+                            if (t.num !== dev.tanque) return;
+                            if (dev.tid && _tidTanque(l,t) !== dev.tid) return;
+                            let prioridade = 3;
+                            if (t.despescado && t.motivoDespesca === 'venda_total') prioridade = 0;
+                            else if (_tanqueAtivo(t)) prioridade = 1;
+                            else if (!t.despescado) prioridade = 2;
+                            candidatos.push({ loteId:l.id, tid:_tidTanque(l,t), prioridade });
+                        }));
+                        candidatos.sort((a,b) => a.prioridade - b.prioridade || Number(b.loteId||0) - Number(a.loteId||0));
+                        if (candidatos.length) { dev.loteId = candidatos[0].loteId; dev.tid = candidatos[0].tid; }
+                    });
+
                     let loteAtualizado = lotes.map(l => {
+                        const doLote = devolucoes.filter(d => String(d.loteId) === String(l.id));
+                        if (!doLote.length) return l;
                         let novo = { ...l };
                         let mexeu = false;
                         novo.tanques = l.tanques.map(t => {
-                            const dev = devolucoes.find(d => d.tanque === t.num);
+                            const dev = doLote.find(d => d.tanque === t.num && (!d.tid || _tidTanque(l,t) === d.tid));
                             if (!dev) return t;
                             mexeu = true;
                             const novaQtd = (t.qtdPeixes || 0) + dev.qtd;
                             const pm = t.ultimoPesoMedio || dev.pesoMedio || 0;
                             const novaBio = pm > 0 ? (novaQtd * pm / 1000)
                                                    : (t.ultimaBiomassa || 0) + dev.kg;
-                            // Reativa o tanque se ele havia sido despescado por esta venda
                             const reativa = (t.despescado && t.motivoDespesca === 'venda_total')
                                 ? { despescado: false, motivoDespesca: null } : {};
                             return { ...t, ...reativa, qtdPeixes: novaQtd,
                                      ultimaBiomassa: parseFloat(novaBio.toFixed(2)) };
                         });
+                        // Remover a biometria automática criada por esta venda
+                        if (Array.isArray(novo.biometrias)) {
+                            novo.biometrias = novo.biometrias.filter(b => {
+                                if (b.origem !== 'venda' || b.data !== venda.data) return true;
+                                return !doLote.some(d => d.tanque === b.tanque &&
+                                    String(b.observacao || '').includes(d.qtd + ' peixes'));
+                            });
+                        }
                         if (mexeu) novo.qtdTotal = novo.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
                         return novo;
                     });
@@ -14937,7 +15105,7 @@ function registrarDespesa() {
 
     let despesas = loadDespesas();
     let novaDespesa = {
-        id: Date.now(), cat, data, desc, valor, tanque: tank, tipo, pago, origem,
+        id: _novoId(), cat, data, desc, valor, tanque: tank, tipo, pago, origem,
         dataISO: new Date(data + 'T12:00:00').toISOString()
     };
     if (cat === 'mao_de_obra') {
@@ -15050,6 +15218,8 @@ function excluirDespesa(id) {
     let despesas = loadDespesas();
     let despesaRemovida = despesas.find(d => d.id === id);
     saveDespesas(despesas.filter(d => d.id !== id));
+    if (despesaRemovida && _despesaPaga(despesaRemovida) && despesaRemovida.origem)
+        ajustarCapitalAutomatico('entrada', despesaRemovida.valor, despesaRemovida.origem, 'Estorno despesa: '+(despesaRemovida.desc||''));
 
     // Se a despesa excluída era um Pró-labore, remover o espelho na tela dedicada também
     if (despesaRemovida && despesaRemovida.cat === 'prolabore') {
@@ -15300,6 +15470,24 @@ function _resolverPeriodoOpcoes() {
     return { periodoInicio: inicio, periodoFim: new Date() };
 }
 
+// ── Etapa 3: definições financeiras únicas ─────────────────────────────
+function _valorRecebidoVenda(v){ if(!v) return 0; const t=+v.valorTotal||0;
+  if(v.pago==='pago') return t; if(v.pago==='parcial') return Math.min(t,Math.max(0,+v.valorPago||0)); return 0; }
+function _valorAReceberVenda(v){ return Math.max(0,(+v?.valorTotal||0)-_valorRecebidoVenda(v)); }
+function _despesaPaga(d){ return !!d && d.pago!=='pendente'; }
+function _saldoCapitalReal(){ try{ const c=loadCapital(); if(c&&(c.caixa!==undefined||c.banco!==undefined)) return (+c.caixa||0)+(+c.banco||0); }catch(e){} return null; }
+function _ultimos12Meses(){ const a=[],h=new Date(); for(let i=11;i>=0;i--){const d=new Date(h.getFullYear(),h.getMonth()-i,1);
+  a.push({ano:d.getFullYear(),mes:d.getMonth(),rotulo:d.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('.','')});} return a; }
+function _idxMes12(dataStr,meses){ const d=_parseDateDRE(dataStr); if(!d) return -1;
+  return meses.findIndex(m=>m.ano===d.getFullYear()&&m.mes===d.getMonth()); }
+function _jurosParcela(d,p){ if(p&&p.juros!==undefined&&p.juros!==null) return +p.juros||0;
+  const n=Math.max(1,_parcelasArr(d).length||d.nparcelas||1);
+  const principal=Math.max(0,(+d.valorTotal||0)-(+d.entrada||0))/n;
+  return Math.max(0,(+p?.valor||0)-principal); }
+function _saldoDivida(d){ const ps=_parcelasArr(d); if(ps.length) return ps.filter(x=>!x.paga).reduce((a,x)=>a+(+x.valor||0),0);
+  return Math.max(0,+d.saldo||0); }
+window._valorRecebidoVenda=_valorRecebidoVenda; window._valorAReceberVenda=_valorAReceberVenda;
+
 function renderDashboardFinanceiro() {
     let todasVendas   = loadVendas();
     let todasDespesas = loadDespesas();
@@ -15317,55 +15505,31 @@ function renderDashboardFinanceiro() {
     }
 
     let totalReceita  = vendas.reduce((s,v) => s+(v.valorTotal||0), 0);
-    let totalRecPago  = vendas.filter(v=>v.pago==='pago').reduce((s,v) => s+(v.valorTotal||0), 0);
-    let totalPendente = vendas.filter(v=>v.pago==='pendente').reduce((s,v) => s+(v.valorTotal||0), 0);
+    let totalRecPago  = vendas.reduce((s,v) => s+_valorRecebidoVenda(v), 0);
+    let totalPendente = vendas.reduce((s,v) => s+_valorAReceberVenda(v), 0);
     let totalKg       = vendas.reduce((s,v) => s+(v.kgVendidos||0), 0);
     let ticket        = vendas.length > 0 ? totalReceita / vendas.length : 0;
     let precoPorKg    = totalKg > 0 ? totalReceita / totalKg : 0;
 
-    // ── Custos por categoria — MESMA METODOLOGIA DO DRE, para que Dashboard
-    // e DRE sempre concordem sobre o mesmo período ("Mês", "Trimestre" etc.):
-    // Ração = custo do CONSUMO real no período (consumoDetalhado dos tratos),
-    // não das compras registradas como despesa (que podem ter ocorrido em
-    // mês anterior ao consumo). Alevinos = lote.valorAlevinos filtrado pela
-    // data de estocagem, com fallback para despesas cat='alevinos'.
-    let _lotesDash = loadData('lotes') || [];
-    let _optsDash = typeof _resolverPeriodoOpcoes === 'function' ? _resolverPeriodoOpcoes() : {};
-    let totalRacaoDesp = 0, totalAlevDesp = 0;
-    for (let l of _lotesDash) {
-        let _lc = calcularCustoPorKGLote(l, _optsDash);
-        totalRacaoDesp += _lc.custoRacao    || 0;
-        totalAlevDesp  += _lc.custoAlevinos || 0;
-    }
-    // Fallback: sem consumoDetalhado no período, usar despesas de ração do período
-    if (totalRacaoDesp === 0) {
-        totalRacaoDesp = despesas.filter(d=>d.cat==='racao').reduce((s,d)=>s+(d.valor||0), 0);
-    }
-    if (totalAlevDesp === 0) {
-        totalAlevDesp = despesas.filter(d=>d.cat==='alevinos').reduce((s,d)=>s+(d.valor||0), 0);
-    }
-    let totalMaoObraDesp= despesas.filter(d=>d.cat==='mao_de_obra')
-                                  .reduce((s,d)=>s+(d.valor||0), 0);
-    let totalOutrosDesp = despesas.filter(d=>
-        d.cat!=='racao' && d.cat!=='alevinos' &&
-        d.cat!=='mao_de_obra' && d.cat!=='prolabore'
-    ).reduce((s,d)=>s+(d.valor||0), 0);
-    let totalProLaboreDesp = despesas.filter(d=>d.cat==='prolabore')
-                                     .reduce((s,d)=>s+(d.valor||0), 0);
-
-    let totalDesp = totalRacaoDesp + totalAlevDesp + totalMaoObraDesp
-                  + totalOutrosDesp + totalProLaboreDesp;
-    // ── Lucro consistente com Despesas Totais: receita menos os MESMOS custos
-    // mostrados no card ao lado — elimina a divergência entre "Lucro Líquido"
-    // e "Despesas Totais" que antes usavam bases de cálculo diferentes
-    // (uma acumulada/COGS por venda, outra filtrada por período).
-    let totalLucro    = totalReceita - totalDesp;
-    let margem        = totalReceita > 0 ? totalLucro / totalReceita * 100 : 0;
-    // saldoCaixa usa despesas reais (cash out), não estimativas
-    let totalDespCaixa = despesas.reduce((s,d)=>s+(d.valor||0), 0);
+    // ── Custos na MESMA base do DRE: CMV = custo de produção das vendas
+    // do período (ração+alevinos já embutidos no custo/kg da venda), mais
+    // mão de obra, outras despesas e pró-labore do período. Compras de
+    // ração/alevinos NÃO entram de novo (viraram estoque/custo da venda).
+    let totalCMV = vendas.reduce((s,v)=>s+(+v.custoTotal||0),0);
+    let totalMaoObraDesp = despesas.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
+    let totalOutrosDesp = despesas.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat))
+                                  .reduce((s,d)=>s+(d.valor||0),0);
+    let totalProLaboreDesp = despesas.filter(d=>d.cat==='prolabore').reduce((s,d)=>s+(d.valor||0),0);
+    let _funPct = (typeof getConfig==='function' ? +getConfig('funruralPctPadrao')||0 : 0);
+    let totalFunrural = totalReceita * _funPct / 100;
+    let totalDesp = totalCMV + totalMaoObraDesp + totalOutrosDesp + totalProLaboreDesp + totalFunrural;
+    let totalLucro = totalReceita - totalDesp;
+    let margem = totalReceita > 0 ? totalLucro / totalReceita * 100 : 0;
+    let totalDespCaixa = despesas.filter(_despesaPaga).reduce((s,d)=>s+(d.valor||0),0);
 
     let set = (id, val) => { let el = document.getElementById(id); if(el) el.textContent = val; };
-    let saldoCaixa = totalRecPago - totalDespCaixa;
+    let _capReal = _saldoCapitalReal();
+    let saldoCaixa = _capReal!==null ? _capReal : (totalRecPago - totalDespCaixa);
 
     set('fKpiReceita',   fmtR$(totalReceita));
     set('fKpiDespesa',   fmtR$(totalDesp));
@@ -15377,9 +15541,9 @@ function renderDashboardFinanceiro() {
     set('fKpiPendente',  fmtR$(totalPendente));
     set('fKpiSaldoCaixa', fmtR$(saldoCaixa));
     set('fKpiReceitaSub',`${vendas.length} venda(s) | ${fmtR$(totalRecPago)} recebido`);
-    set('fKpiDespesaSub',`🌾 Ração: ${fmtR$(totalRacaoDesp)} · 🎣 Alev: ${fmtR$(totalAlevDesp)} · 👷 MO: ${fmtR$(totalMaoObraDesp)} · 💵 Pró-lab: ${fmtR$(totalProLaboreDesp)} · ⚙️ Outros: ${fmtR$(totalOutrosDesp)}`);
+    set('fKpiDespesaSub',`📦 CMV vendas: ${fmtR$(totalCMV)} · 👷 MO: ${fmtR$(totalMaoObraDesp)} · 💵 Pró-lab: ${fmtR$(totalProLaboreDesp)} · ⚙️ Outros: ${fmtR$(totalOutrosDesp)}${totalFunrural>0?' · 🏛️ FUNRURAL est.: '+fmtR$(totalFunrural):''}`);
     set('fKpiLucroSub',  `Margem: ${fmtPct(margem)}`);
-    set('fKpiSaldoCaixaSub', `Recebido: ${fmtR$(totalRecPago)} − Gastos: ${fmtR$(totalDespCaixa)}`);
+    set('fKpiSaldoCaixaSub', _capReal!==null ? `Caixa+banco (Capital) · período: recebido ${fmtR$(totalRecPago)} − gastos pagos ${fmtR$(totalDespCaixa)}` : `Recebido: ${fmtR$(totalRecPago)} − Gastos pagos: ${fmtR$(totalDespCaixa)}`);
 
     // Alertas
     gerarAlertasFinanceiros(totalReceita, totalDesp, totalLucro, margem, totalPendente);
@@ -15400,7 +15564,7 @@ function renderDashboardFinanceiro() {
     let drDiv = document.getElementById('dashFinanceiroRapido');
     if (drDiv && (totalReceita > 0 || totalDesp > 0)) {
         let dividas = loadDividas ? loadDividas() : [];
-        let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
+        let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+_saldoDivida(d),0);
         let hoje2 = new Date();
         let parcelasMesAtual = 0;
         dividas.forEach(d => { if(d.quitada) return; _parcelasArr(d).forEach(p => {
@@ -15435,23 +15599,14 @@ function renderGraficoReceita(vendas) {
     destroyChart('receita');
     let cvs = document.getElementById('graficoReceita');
     if (!cvs) return;
-    let meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-    let dados = Array(12).fill(0);
-    vendas.forEach(v => {
-        let m = new Date(v.data+'T12:00:00').getMonth();
-        dados[m] += v.valorTotal || 0;
-    });
-    _charts['receita'] = _chartSVG(cvs, {
-        type: 'bar',
-        data: { labels: meses, datasets: [{
-            label: 'Receita (R$)', data: dados,
-            backgroundColor: dados.map(v => v > 0 ? 'rgba(34,197,94,.5)' : 'rgba(244,63,94,.4)'),
-            borderColor: dados.map(v => v > 0 ? 'var(--green)' : 'rgba(99,142,199,.3)'),
-            borderWidth:2, borderRadius:6
-        }]},
-        options: { responsive:true, plugins:{legend:{display:false}},
-            scales:{ y:{ ticks:{ callback: v => 'R$'+v.toLocaleString('pt-BR') }, beginAtZero:true } } }
-    });
+    let meses = _ultimos12Meses(); let dados = Array(12).fill(0);
+    vendas.forEach(v => { let i=_idxMes12(v.data||v.dataISO,meses); if(i>=0) dados[i]+=v.valorTotal||0; });
+    _charts['receita'] = _chartSVG(cvs,{type:'bar',data:{labels:meses.map(m=>m.rotulo),datasets:[{
+        label:'Receita (R$)',data:dados,
+        backgroundColor:dados.map(v=>v>0?'rgba(34,197,94,.5)':'rgba(244,63,94,.4)'),
+        borderColor:dados.map(v=>v>0?'var(--green)':'rgba(99,142,199,.3)'),borderWidth:2,borderRadius:6}]},
+        options:{responsive:true,plugins:{legend:{display:false}},
+        scales:{y:{ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')},beginAtZero:true}}}});
 }
 
 // ── Gráfico por Categoria ─────────────────────────────────────────────
@@ -15478,29 +15633,18 @@ function renderGraficoCategorias(vendas) {
 // ── Gráfico Lucro x Despesas ──────────────────────────────────────────
 function renderGraficoLucroDespesas(vendas, despesas) {
     destroyChart('lucrodesp');
-    let cvs = document.getElementById('graficoLucroDespesas');
-    if (!cvs) return;
-    let meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-    let receitas = Array(12).fill(0), despArr = Array(12).fill(0), lucros = Array(12).fill(0);
-    vendas.forEach(v => {
-        let m = new Date(v.data+'T12:00:00').getMonth();
-        receitas[m] += v.valorTotal||0;
-        lucros[m]   += v.lucroEstimado||0;
-    });
-    despesas.forEach(d => {
-        let m = new Date(d.data+'T12:00:00').getMonth();
-        despArr[m] += d.valor||0;
-    });
-    _charts['lucrodesp'] = _chartSVG(cvs, {
-        type:'line',
-        data:{ labels:meses, datasets:[
-            { label:'Receita', data:receitas, borderColor:'#15803d', backgroundColor:'#dcfce755', fill:true, tension:.3, borderWidth:2 },
-            { label:'Despesas', data:despArr, borderColor:'#c2410c', backgroundColor:'#fee2e255', fill:true, tension:.3, borderWidth:2 },
-            { label:'Lucro', data:lucros, borderColor:'#0a7ea4', backgroundColor:'transparent', tension:.3, borderWidth:2, borderDash:[5,3] }
-        ]},
-        options:{ responsive:true, plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:12}}},
-            scales:{ y:{ ticks:{ callback:v=>'R$'+v.toLocaleString('pt-BR') }, beginAtZero:true } } }
-    });
+    let cvs=document.getElementById('graficoLucroDespesas'); if(!cvs) return;
+    let meses=_ultimos12Meses();
+    let receitas=Array(12).fill(0),despArr=Array(12).fill(0),resultado=Array(12).fill(0);
+    vendas.forEach(v=>{let i=_idxMes12(v.data||v.dataISO,meses); if(i>=0) receitas[i]+=_valorRecebidoVenda(v);});
+    despesas.filter(_despesaPaga).forEach(d=>{let i=_idxMes12(d.data||d.dataISO,meses); if(i>=0) despArr[i]+=d.valor||0;});
+    for(let i=0;i<12;i++) resultado[i]=receitas[i]-despArr[i];
+    _charts['lucrodesp']=_chartSVG(cvs,{type:'line',data:{labels:meses.map(m=>m.rotulo),datasets:[
+        {label:'Recebido',data:receitas,borderColor:'#15803d',backgroundColor:'#dcfce755',fill:true,tension:.3,borderWidth:2},
+        {label:'Despesas pagas',data:despArr,borderColor:'#c2410c',backgroundColor:'#fee2e255',fill:true,tension:.3,borderWidth:2},
+        {label:'Resultado de caixa',data:resultado,borderColor:'#0a7ea4',backgroundColor:'transparent',tension:.3,borderWidth:2,borderDash:[5,3]}]},
+        options:{responsive:true,plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:12}}},
+        scales:{y:{ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')},beginAtZero:false}}}});
 }
 
 // ── Gráfico Despesas por Categoria ────────────────────────────────────
@@ -15538,26 +15682,29 @@ function renderFluxoCaixa() {
 
     // Entradas: só vendas pagas (dinheiro que realmente entrou)
     // Saídas: todas as despesas — o caixa sai na compra, não no consumo
-    let entradasAll = vendas.filter(v => v.pago === 'pago')
-        .map(v => ({ data:v.data, dataISO:v.dataISO, desc:`💰 Venda — ${escHtml(v.cliente||'')}`,
-                     valor: v.valorTotal||0, tipo:'entrada' }));
-    let saidasAll = despesas.map(d => ({ data:d.data, dataISO:d.dataISO,
+    let entradasAll = vendas.filter(v => _valorRecebidoVenda(v) > 0)
+        .map(v => ({ data:v.data, dataISO:v.dataISO, desc:`💰 Venda${v.pago==='parcial'?' (parcial)':''} — ${escHtml(v.cliente||'')}`,
+                     valor: _valorRecebidoVenda(v), tipo:'entrada' }));
+    let saidasAll = despesas.filter(_despesaPaga).map(d => ({ data:d.data, dataISO:d.dataISO,
         desc:`${ICONES_DESP[d.cat]||'💸'} ${escHtml(d.desc||'')}`, valor:-(d.valor||0),
         tipo:'saida', cat:d.cat }));
 
     // Ordem CRONOLÓGICA (antigo → novo) para calcular o saldo acumulado correto
-    let cronologico = [...entradasAll, ...saidasAll].filter(x => {
+    // Saldo acumulado desde o início; o filtro de mês (ano atual) só
+    // recorta a exibição/totais, sem zerar o saldo de abertura.
+    let todos = [...entradasAll, ...saidasAll]
+        .sort((a,b) => new Date(a.dataISO||a.data+'T12:00:00') - new Date(b.dataISO||b.data+'T12:00:00'));
+    let _acumTodos = 0; todos.forEach(t=>{_acumTodos+=t.valor; t._saldo=_acumTodos;});
+    let cronologico = todos.filter(x => {
         if (!mes) return true;
-        let m = new Date((x.data||'2026-01-01')+'T12:00:00').getMonth()+1;
-        return String(m) === mes;
-    }).sort((a,b) => new Date(a.dataISO||a.data+'T12:00:00') - new Date(b.dataISO||b.data+'T12:00:00'));
+        let d = _parseDateDRE(x.data||x.dataISO); if(!d) return false;
+        return String(d.getMonth()+1) === mes && d.getFullYear() === new Date().getFullYear();
+    });
 
     let div = document.getElementById('extratoFluxo');
     if (!div) return;
 
     // Totais e saldo corrente de cada movimento
-    let acum = 0;
-    cronologico.forEach(t => { acum += t.valor; t._saldo = acum; });
 
     let totalEntradas = cronologico.filter(t=>t.tipo==='entrada').reduce((s,t)=>s+t.valor,0);
     let totalSaidas   = Math.abs(cronologico.filter(t=>t.tipo==='saida').reduce((s,t)=>s+t.valor,0));
@@ -15660,33 +15807,31 @@ function calcularProLabore() {
     let mesesReserva = parseFloat(document.getElementById('plMesesReserva')?.value) || 2;
     let pctSeguro    = parseFloat(document.getElementById('plPctSeguro')?.value)    || 30;
 
-    let totalReceita = vendas.filter(v=>v.pago==='pago').reduce((s,v)=>s+(v.valorTotal||0),0);
-    let totalDesp    = despesas.reduce((s,d)=>s+(d.valor||0),0);
-    let saldoCaixa   = totalReceita - totalDesp;
+    let totalReceita = vendas.reduce((s,v)=>s+_valorRecebidoVenda(v),0);
+    let totalDesp    = despesas.filter(_despesaPaga).reduce((s,d)=>s+(d.valor||0),0);
+    let _capPL = _saldoCapitalReal();
+    let saldoCaixa   = _capPL!==null ? _capPL : (totalReceita - totalDesp);
 
     // Custo mensal médio
-    let despPorMes = {};
-    despesas.forEach(d => {
-        let m = new Date((d.data||'2026-01-01')+'T12:00:00').getMonth();
-        despPorMes[m] = (despPorMes[m]||0) + (d.valor||0);
+    // Custo mensal: despesas pagas (sem pró-labore) dos últimos 6 meses,
+    // agrupadas por ano-mês — janeiro de anos diferentes não se somam.
+    let despPorMes = {}; let _limite6 = new Date(hoje.getFullYear(), hoje.getMonth()-5, 1);
+    despesas.filter(d=>_despesaPaga(d)&&d.cat!=='prolabore').forEach(d => {
+        let dt = _parseDateDRE(d.data||d.dataISO); if(!dt||dt<_limite6) return;
+        let k = dt.getFullYear()+'-'+dt.getMonth();
+        despPorMes[k] = (despPorMes[k]||0) + (d.valor||0);
     });
-    let mesesComDesp     = Object.keys(despPorMes).length || 1;
+    let mesesComDesp     = Math.max(1, Math.min(6, Object.keys(despPorMes).length));
     let custoMensalMedio = Object.values(despPorMes).reduce((s,v)=>s+v,0) / mesesComDesp;
 
     // Parcelas futuras (próximos 3 meses) — da versão Inteligente
     let parcelasFuturas = 0;
-    for (let i = 0; i < 3; i++) {
-        let dt = new Date(hoje.getFullYear(), hoje.getMonth()+i, 1);
-        dividas.forEach(d => {
-            if (d.quitada) return;
-            _parcelasArr(d).forEach(p => {
-                if (p.paga) return;
-                let pdt = new Date(p.vencimento+'T12:00:00');
-                if (pdt.getMonth()===dt.getMonth() && pdt.getFullYear()===dt.getFullYear())
-                    parcelasFuturas += p.valor;
-            });
-        });
-    }
+    let _fim3 = new Date(hoje.getFullYear(), hoje.getMonth()+3, 0, 23, 59);
+    dividas.forEach(d => { if (d.quitada) return;
+        _parcelasArr(d).forEach(p => { if (p.paga) return;
+            let pdt = new Date(p.vencimento+'T12:00:00');
+            if (pdt <= _fim3) parcelasFuturas += p.valor; // inclui atrasadas
+        }); });
 
     let reservaMinima        = custoMensalMedio * mesesReserva + parcelasFuturas;
     let disponivelParaRetirada = Math.max(0, saldoCaixa - reservaMinima);
@@ -15694,7 +15839,8 @@ function calcularProLabore() {
 
     // Ativos operacionais — preço médio APENAS de peixe vivo (evita distorção por filé/saco)
     let vendasVivoPL = vendas.filter(v => !v.tipoProduto || v.tipoProduto === 'vivo');
-    let precoMedioKg = vendasVivoPL.length > 0 ? vendasVivoPL.reduce((s,v)=>s+(v.valorKg||0),0)/vendasVivoPL.length : 10;
+    let _kgVivoPL = vendasVivoPL.reduce((s,v)=>s+(+v.kgVendidos||0),0);
+    let precoMedioKg = _kgVivoPL>0 ? vendasVivoPL.reduce((s,v)=>s+(+v.valorTotal||0),0)/_kgVivoPL : 10; // ponderado por kg
     let biomassaTotal = lotes.reduce((s,l)=>s+(l.tanques||[]).filter(t=>!t.despescado).reduce((s2,t)=>s2+(t.ultimaBiomassa||0),0),0);
     let valBiomassa  = biomassaTotal * precoMedioKg;
     let valEstoque   = estoque.reduce((s,e)=>s+(e.kgTotal||0)*(e.valorKg||0),0);
@@ -15848,7 +15994,7 @@ function relVendas() {
     const vendas = _relFiltrar(loadVendas());
     const total = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
     const kg    = vendas.reduce((s,v)=>s+(v.kgVendidos||0),0);
-    const pago  = vendas.filter(v=>v.pago==='pago').reduce((s,v)=>s+(v.valorTotal||0),0);
+    const pago  = vendas.reduce((s,v)=>s+_valorRecebidoVenda(v),0);
     const pend  = total - pago;
 
     let h = relCabecalho('🛒','Relatório de Vendas', _REL_PERIODOS[_relPeriodo]);
@@ -15911,18 +16057,13 @@ function relLucratividade() {
     const lotes  = loadData('lotes')||[];
     const receita = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
 
-    // Custos pela MESMA metodologia do DRE (coerência entre telas)
-    let cRacao = 0;
-    for (const l of lotes) for (const t of (l.tanques||[])) for (const cd of (t.consumoDetalhado||[]))
-        if (_relNoPeriodo(cd.data) && !_consumoEhTransferencia(cd)) cRacao += cd.custoTotal||0;
-    if (!cRacao) cRacao = desp.filter(d=>d.cat==='racao').reduce((s,d)=>s+(d.valor||0),0);
-
-    let cAlev = lotes.reduce((s,l)=>(l.valorAlevinos>0 && _relNoPeriodo(l.dataEstocagem))?s+l.valorAlevinos:s,0);
-    if (!cAlev) cAlev = desp.filter(d=>d.cat==='alevinos').reduce((s,d)=>s+(d.valor||0),0);
+    // Mesma base do DRE: CMV das vendas do período
+    const cCMV = vendas.reduce((s,v)=>s+(+v.custoTotal||0),0);
 
     const cMO = desp.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
-    const cOut= desp.filter(d=>!['racao','alevinos','mao_de_obra'].includes(d.cat)).reduce((s,d)=>s+(d.valor||0),0);
-    const cTot = cRacao+cAlev+cMO+cOut;
+    const cOut= desp.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat)).reduce((s,d)=>s+(d.valor||0),0);
+    const cPL = desp.filter(d=>d.cat==='prolabore').reduce((s,d)=>s+(d.valor||0),0);
+    const cTot = cCMV+cMO+cOut+cPL;
     const lucro = receita-cTot, margem = receita>0?lucro/receita*100:0;
 
     let h = relCabecalho('💹','Lucratividade', _REL_PERIODOS[_relPeriodo]+' · mesma base do DRE');
@@ -15933,8 +16074,8 @@ function relLucratividade() {
         { label:'Margem', valor: fmtPct(margem),
           cor: margem>=20?'var(--green)':margem>=0?'var(--amber)':'var(--red)' }
     ]);
-    const comps = [['🌾 Ração',cRacao,'#f59e0b'],['🐟 Alevinos',cAlev,'#3b82f6'],
-                   ['👷 Mão de obra',cMO,'#a78bfa'],['📋 Outras',cOut,'#ef4444']].filter(x=>x[1]>0);
+    const comps = [['📦 CMV vendas',cCMV,'#f59e0b'],['👷 Mão de obra',cMO,'#a78bfa'],
+                   ['💵 Pró-labore',cPL,'#22c55e'],['📋 Outras',cOut,'#ef4444']].filter(x=>x[1]>0);
     if (comps.length) {
         h += relSecao('Composição dos custos', relRoscaSVG(
             comps.map(x => ({ rotulo:x[0], valor:+x[1].toFixed(2), cor:x[2] })),
@@ -16015,11 +16156,8 @@ function renderDRE() {
     const dividas  = typeof loadDividas === 'function' ? loadDividas() : [];
 
     const receitaBruta = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
-    const catsCMV = new Set(['racao','alevinos','mao_de_obra']);
     const _pSel = (document.getElementById('drePeriodo')||{}).value||'all';
     const _aD = new Date(), _anoD = _aD.getFullYear(), _mesD = _aD.getMonth();
-
-    // Função auxiliar: verifica se uma data cai no período selecionado
     function _noPerDRE(dc) {
         if (_pSel === 'all') return true;
         if (!dc || isNaN(dc)) return false;
@@ -16028,76 +16166,42 @@ function renderDRE() {
         if (_pSel === 'trim') return dc.getFullYear()===_anoD && Math.floor(dc.getMonth()/3)===Math.floor(_mesD/3);
         return false;
     }
-
-    // RAÇÃO: custo do consumo real (consumoDetalhado dos tratos), filtrado por período
-    // É o CMV correto — o que foi realmente consumido, não o que foi comprado
-    const _lotes = loadData('lotes') || [];
-    let cmvRacao = 0;
-    for (const l of _lotes) {
-        for (const t of (l.tanques || [])) {
-            for (const c of (t.consumoDetalhado || [])) {
-                // Ignorar cópias contábeis de transferência entre lotes:
-                // o gasto real já está registrado no lote de origem.
-                if (_consumoEhTransferencia(c)) continue;
-                if (_noPerDRE(_parseDateDRE(c.data))) cmvRacao += c.custoTotal || 0;
-            }
-        }
-    }
-    // Fallback legado: se consumoDetalhado sem custos, usar despesas de ração
-    if (cmvRacao === 0) {
-        cmvRacao = despesas.filter(d=>d.cat==='racao').reduce((s,d)=>s+(d.valor||0),0);
-    }
-
-    // ALEVINOS: valorAlevinos do lote (período via dataEstocagem) é a fonte
-    // primária. A despesa cat='alevinos' é criada AUTOMATICAMENTE junto com
-    // o lote (mesma origem/valor) — somar as duas SEMPRE duplicava o custo.
-    // Usar fallback mutuamente exclusivo: só recorrer às despesas quando
-    // não houver lote.valorAlevinos no período (lotes legados sem o campo).
-    const cmvAlevinosLote = _lotes.reduce((s,l) => {
-        const val = l.valorAlevinos || 0; if (val <= 0) return s;
-        return _noPerDRE(_parseDateDRE(l.dataEstocagem)) ? s + val : s;
-    }, 0);
-    let cmvAlevinos = cmvAlevinosLote;
-    if (cmvAlevinos === 0) {
-        cmvAlevinos = despesas.filter(d=>d.cat==='alevinos').reduce((s,d)=>s+(d.valor||0),0);
-    }
-
-    // MÃO DE OBRA: despesas do período filtradas (pagamentos reais)
+    // CMV = custo de produção das vendas do período (competência casada
+    // com a receita). Ração consumida/alevinos estocados viram estoque em
+    // crescimento, não despesa do mês da compra.
+    const cmv = vendas.reduce((s,v)=>s+(+v.custoTotal||0),0);
     const cmvMaoObra = despesas.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
-    const cmv        = cmvRacao + cmvAlevinos + cmvMaoObra;
-    const lucroBruto = receitaBruta - cmv;
-
+    const lucroBruto = receitaBruta - cmv - cmvMaoObra;
     const labCat = { combustivel:'⛽ Combustível', manutencao:'🔧 Manutenção',
                      energia:'💡 Energia', medicamentos:'💊 Medicamentos',
                      frete:'🚛 Frete', equipamentos:'⚙️ Equipamentos',
-                     casa:'🏠 Casa/Estrutura', outros:'📝 Outros',
-                     prolabore:'💵 Pró-labore' };
-
-    // Despesas operacionais: tudo que não é CMV (ração, alevinos, mão de obra)
+                     casa:'🏠 Casa/Estrutura', outros:'📝 Outros' };
     const despOpGrupos = {};
-    despesas.filter(d=>!catsCMV.has(d.cat)).forEach(d=>{
+    despesas.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat)).forEach(d=>{
         const c=d.cat||'outros'; despOpGrupos[c]=(despOpGrupos[c]||0)+(d.valor||0);
     });
     const totalDespOp = Object.values(despOpGrupos).reduce((s,v)=>s+v,0);
-    const ebit = lucroBruto - totalDespOp;
-
-    // Juros filtrados pelo período do seletor DRE (reutiliza _pSel calculado acima)
-    const periodoSel = _pSel;
-    const agoraDRE = _aD;
+    // Depreciação do período (ativos fixos) entra antes do EBIT;
+    // EBITDA = EBIT + depreciação.
+    let depreciacao = 0;
+    try { const _mesesPer = _pSel==='mes'?1:_pSel==='trim'?3:_pSel==='ano'?12:null;
+        (typeof loadAtivos==='function'?loadAtivos():[]).forEach(a=>{
+            const dep = calcularDepreciacaoAtivo(a);
+            depreciacao += _mesesPer===null ? Math.min(dep.depMensal*dep.mesesUso,(+a.valorAquisicao||0)-(+a.valorResidual||0))
+                                            : dep.depMensal*_mesesPer; });
+    } catch(e) {}
+    const ebitda = lucroBruto - totalDespOp;
+    const ebit = ebitda - depreciacao;
+    const periodoSel = _pSel; const agoraDRE = _aD;
     let jurosDividas = 0;
-    dividas.forEach(d => {
-        _parcelasArr(d).filter(p => p.paga).forEach(p => {
-            if (periodoSel === 'all') { jurosDividas += p.juros || 0; return; }
-            let dt = p.dataPagamento ? new Date(p.dataPagamento + 'T12:00:00') : null;
-            if (!dt || isNaN(dt)) return;
-            const ok = periodoSel === 'mes'  ? (dt.getFullYear()===agoraDRE.getFullYear() && dt.getMonth()===agoraDRE.getMonth()) :
-                       periodoSel === 'ano'  ? dt.getFullYear()===agoraDRE.getFullYear() :
-                       periodoSel === 'trim' ? (dt.getFullYear()===agoraDRE.getFullYear() && Math.floor(dt.getMonth()/3)===Math.floor(agoraDRE.getMonth()/3)) : true;
-            if (ok) jurosDividas += p.juros || 0;
-        });
-    });
-
-    const lucroLiquido = ebit - jurosDividas;
+    dividas.forEach(d => { _parcelasArr(d).filter(p=>p.paga).forEach(p=>{
+        if (periodoSel!=='all') { let dt=p.dataPagamento?new Date(p.dataPagamento+'T12:00:00'):null;
+            if(!dt||isNaN(dt)||!_noPerDRE(dt)) return; }
+        jurosDividas += _jurosParcela(d,p); }); });
+    const _funPctDRE = (typeof getConfig==='function' ? +getConfig('funruralPctPadrao')||0 : 0);
+    const funrural = receitaBruta * _funPctDRE / 100;
+    const prolaboreDRE = despesas.filter(d=>d.cat==='prolabore').reduce((s,d)=>s+(d.valor||0),0);
+    const lucroLiquido = ebit - jurosDividas - funrural - prolaboreDRE;
 
     const pct = v => receitaBruta>0 ? (Math.abs(v)/receitaBruta*100).toFixed(1)+'%' : '—';
     const cv  = v => v>=0 ? 'var(--green)' : 'var(--red)';
@@ -16124,7 +16228,7 @@ function renderDRE() {
 
     const mb  = receitaBruta>0 ? lucroBruto/receitaBruta*100 : 0;
     const ml  = receitaBruta>0 ? lucroLiquido/receitaBruta*100 : 0;
-    const pcmv= receitaBruta>0 ? cmv/receitaBruta*100 : 0;
+    const pcmv= receitaBruta>0 ? (cmv+cmvMaoObra)/receitaBruta*100 : 0;
 
     const periodoLabel = { all:'Acumulado Total', mes:'Mês Atual', trim:'Trimestre Atual', ano:'Ano Atual' }[periodoSel] || 'Acumulado';
 
@@ -16142,13 +16246,16 @@ function renderDRE() {
         </tr></thead>
         <tbody>
           ${lin('💰','Receita Bruta de Vendas',receitaBruta,true,0,'var(--green)')}
-          ${lin('🌾','(-) Ração',-cmvRacao,false,1)}
-          ${lin('🎣','(-) Alevinos',-cmvAlevinos,false,1)}
+          ${lin('📦','(-) CMV — custo de produção das vendas',-cmv,false,1)}
           ${lin('👷','(-) Mão de obra direta',-cmvMaoObra,false,1)}
           ${lin('📦','(=) Lucro Bruto',lucroBruto,true)}
           ${despOpLinhas}
+          ${lin('📈','(=) EBITDA',ebitda,true)}
+          ${depreciacao>0?lin('🏭','(-) Depreciação',-depreciacao,false,1):''}
           ${lin('📊','(=) EBIT — Resultado Operacional',ebit,true)}
           ${jurosDividas>0?lin('💳','(-) Juros financeiros',-jurosDividas,false,1):''}
+          ${funrural>0?lin('🏛️','(-) FUNRURAL estimado ('+_funPctDRE+'%)',-funrural,false,1):''}
+          ${prolaboreDRE>0?lin('💵','(-) Pró-labore',-prolaboreDRE,false,1):''}
           ${lin('✅','(=) Lucro Líquido',lucroLiquido,true,0,lucroLiquido>=0?'var(--purple,#a78bfa)':'var(--red)')}
         </tbody>
       </table>
@@ -16156,7 +16263,7 @@ function renderDRE() {
     <div class="fin-kpi-grid" style="margin-bottom:8px;">
       <div class="fin-kpi ${mb>=30?'verde':mb>=15?'amber':'vermelho'}"><div class="fin-kpi-val">${mb.toFixed(1)}%</div><div class="fin-kpi-lbl">📦 Margem Bruta</div></div>
       <div class="fin-kpi ${ml>=20?'verde':ml>=10?'amber':'vermelho'}"><div class="fin-kpi-val">${ml.toFixed(1)}%</div><div class="fin-kpi-lbl">✅ Margem Líquida</div></div>
-      <div class="fin-kpi azul"><div class="fin-kpi-val">${fmtR$(ebit)}</div><div class="fin-kpi-lbl">📈 EBITDA</div></div>
+      <div class="fin-kpi azul"><div class="fin-kpi-val">${fmtR$(ebitda)}</div><div class="fin-kpi-lbl">📈 EBITDA</div></div>
       <div class="fin-kpi ${pcmv<60?'verde':pcmv<80?'amber':'vermelho'}"><div class="fin-kpi-val">${receitaBruta>0?pcmv.toFixed(1)+'%':'—'}</div><div class="fin-kpi-lbl">📦 CMV / Receita</div></div>
     </div>
     ${receitaBruta===0&&cmv===0?'<div class="card" style="text-align:center;color:var(--text3);padding:20px;">📭 Nenhum dado no período selecionado.</div>':''}`;
@@ -16165,22 +16272,39 @@ function renderDRE() {
 function exportarDREExcel() {
     const per  = (document.getElementById('drePeriodo')||{}).value||'all';
     const noms = {all:'Acumulado',mes:'MesAtual',trim:'Trimestre',ano:'AnoAtual'};
-    const v    = _filtrarPorPeriodo(loadVendas(),'dataISO');
-    const d    = _filtrarPorPeriodo(loadDespesas(),'dataISO');
-    const rec  = v.reduce((s,x)=>s+(x.valorTotal||0),0);
-    const catsCMV = new Set(['racao','alevinos','mao_de_obra']);
-    const cmv  = d.filter(x=>catsCMV.has(x.cat)).reduce((s,x)=>s+(x.valor||0),0);
-    const dop  = d.filter(x=>!catsCMV.has(x.cat)).reduce((s,x)=>s+(x.valor||0),0);
-    const lb = rec-cmv, ebit = lb-dop;
-    const p  = x => rec>0?(x/rec*100).toFixed(1)+'%':'—';
-    const rows = [['DRE AquaGestor PRO','',''],['Período',noms[per],''],['Conta','Valor (R$)','AV%'],
-        ['Receita Bruta',rec.toFixed(2),'100%'],['(-) CMV',cmv.toFixed(2),p(cmv)],
-        ['(=) Lucro Bruto',lb.toFixed(2),p(lb)],['(-) Desp. Operacionais',dop.toFixed(2),p(dop)],
-        ['(=) Lucro Líquido',ebit.toFixed(2),p(ebit)]];
-    const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
-    a.download = `DRE_${noms[per]}_${new Date().toISOString().slice(0,10)}.csv`;
+    const v = _filtrarPorPeriodo(loadVendas(),'dataISO');
+    const d = _filtrarPorPeriodo(loadDespesas(),'dataISO');
+    const rec = v.reduce((s,x)=>s+(x.valorTotal||0),0);
+    const cmv = v.reduce((s,x)=>s+(+x.custoTotal||0),0);
+    const mo  = d.filter(x=>x.cat==='mao_de_obra').reduce((s,x)=>s+(x.valor||0),0);
+    const dop = d.filter(x=>!['racao','alevinos','mao_de_obra','prolabore'].includes(x.cat)).reduce((s,x)=>s+(x.valor||0),0);
+    const pl  = d.filter(x=>x.cat==='prolabore').reduce((s,x)=>s+(x.valor||0),0);
+    const fun = rec * ((typeof getConfig==='function'?+getConfig('funruralPctPadrao')||0:0)/100);
+    let juros=0; (typeof loadDividas==='function'?loadDividas():[]).forEach(dv=>{
+        _parcelasArr(dv).filter(p=>p.paga).forEach(p=>{
+            if(per!=='all'){ const dt=p.dataPagamento?new Date(p.dataPagamento+'T12:00:00'):null;
+                if(!dt||isNaN(dt)) return; const h=new Date();
+                const ok=per==='mes'?(dt.getFullYear()===h.getFullYear()&&dt.getMonth()===h.getMonth()):
+                         per==='ano'?dt.getFullYear()===h.getFullYear():
+                         (dt.getFullYear()===h.getFullYear()&&Math.floor(dt.getMonth()/3)===Math.floor(h.getMonth()/3));
+                if(!ok) return; }
+            juros+=_jurosParcela(dv,p); }); });
+    let dep=0; try{ const mp=per==='mes'?1:per==='trim'?3:per==='ano'?12:null;
+        (typeof loadAtivos==='function'?loadAtivos():[]).forEach(a=>{const dd=calcularDepreciacaoAtivo(a);
+            dep+=mp===null?Math.min(dd.depMensal*dd.mesesUso,(+a.valorAquisicao||0)-(+a.valorResidual||0)):dd.depMensal*mp;}); }catch(e){}
+    const lb=rec-cmv-mo, ebitda=lb-dop, ebit=ebitda-dep, ll=ebit-juros-fun-pl;
+    const p=x=>rec>0?(x/rec*100).toFixed(1)+'%':'—';
+    const rows=[['DRE AquaGestor PRO','',''],['Período',noms[per],''],['Conta','Valor (R$)','AV%'],
+        ['Receita Bruta',rec.toFixed(2),'100%'],['(-) CMV (custo das vendas)',cmv.toFixed(2),p(cmv)],
+        ['(-) Mão de obra direta',mo.toFixed(2),p(mo)],['(=) Lucro Bruto',lb.toFixed(2),p(lb)],
+        ['(-) Desp. Operacionais',dop.toFixed(2),p(dop)],['(=) EBITDA',ebitda.toFixed(2),p(ebitda)],
+        ['(-) Depreciação',dep.toFixed(2),p(dep)],['(=) EBIT',ebit.toFixed(2),p(ebit)],
+        ['(-) Juros financeiros',juros.toFixed(2),p(juros)],['(-) FUNRURAL estimado',fun.toFixed(2),p(fun)],
+        ['(-) Pró-labore',pl.toFixed(2),p(pl)],['(=) Lucro Líquido',ll.toFixed(2),p(ll)]];
+    const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
+    a.download=`DRE_${noms[per]}_${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
     if (typeof showMessage==='function') showMessage('📥 DRE exportado!');
 }
@@ -16225,7 +16349,7 @@ function cadastrarAtivo() {
     if(!data) {showMessage('❌ Informe a data',true);return;}
     if(!vu)   {showMessage('❌ Informe a vida útil',true);return;}
     const ativos=loadAtivos();
-    ativos.push({id:Date.now(),nome,categoria:cat,valorAquisicao:va,dataAquisicao:data,vidaUtilAnos:vu,valorResidual:vr,dataISO:new Date().toISOString()});
+    ativos.push({id:_novoId(),nome,categoria:cat,valorAquisicao:va,dataAquisicao:data,vidaUtilAnos:vu,valorResidual:vr,dataISO:new Date().toISOString()});
     saveAtivos(ativos);
     ['atNome','atValorAq','atDataAq','atVidaUtil','atResidual'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
     const p=document.getElementById('atDepPreview');if(p)p.style.display='none';
@@ -16299,19 +16423,22 @@ function registrarRetiradaProLabore() {
     let piscAtual = getPisciculturaAtual ? getPisciculturaAtual() : null;
     let key = 'retiradas_prolabore' + (piscAtual ? '_' + piscAtual.id : '');
     let retiradas = loadData(key) || [];
-    retiradas.push({ id: Date.now(), data, valor, resp, obs });
+    let origemPL = document.getElementById('plRetOrigem')?.value || 'banco';
+    let _plId = Date.now();
+    retiradas.push({ id: _plId, data, valor, resp, obs, origem: origemPL });
     saveData(key, retiradas);
     // Registrar também como despesa financeira (saída de caixa)
     let despesas = loadData('despesas') || [];
     despesas.push({
-        id: 'pl_' + Date.now(),
+        id: 'pl_' + _plId,
         cat: 'prolabore',
         desc: 'Pró-labore' + (resp !== 'Não informado' ? ' — ' + resp : '') + (obs ? ' (' + obs + ')' : ''),
-        valor,
-        data,
+        valor, data, pago: 'pago', origem: origemPL,
+        dataISO: new Date(data + 'T12:00:00').toISOString(),
         auto: false
     });
     saveData('despesas', despesas);
+    ajustarCapitalAutomatico('saida', valor, origemPL, 'Pró-labore: ' + resp);
     document.getElementById('plRetValor').value = '';
     document.getElementById('plRetResp').value = '';
     document.getElementById('plRetObs').value = '';
@@ -16351,8 +16478,11 @@ function renderHistoricoProLabore() {
 function excluirRetiradaProLabore(id) {
     let piscAtual = getPisciculturaAtual ? getPisciculturaAtual() : null;
     let key = 'retiradas_prolabore' + (piscAtual ? '_' + piscAtual.id : '');
+    let _retRemovida = (loadData(key) || []).find(r => r.id === id);
     let retiradas = (loadData(key) || []).filter(r => r.id !== id);
     saveData(key, retiradas);
+    if (_retRemovida && _retRemovida.origem)
+        ajustarCapitalAutomatico('entrada', _retRemovida.valor, _retRemovida.origem, 'Estorno pró-labore');
     // Remover despesa correspondente — cobre tanto o formato antigo ('pl_<id>',
     // criado pela tela de Pró-labore) quanto o id numérico puro (criado quando
     // a retirada é lançada direto pela tela de Despesas, categoria Pró-labore)
@@ -16440,8 +16570,8 @@ function ajustarCapitalAutomatico(tipo, valor, origem, desc) {
         if (origem === 'caixa') caixa += valor;
         if (origem === 'banco') banco  += valor;
     } else if (tipo === 'saida') {
-        if (origem === 'caixa') caixa = Math.max(0, caixa - valor);
-        if (origem === 'banco') banco  = Math.max(0, banco  - valor);
+        if (origem === 'caixa') caixa -= valor; // saldo negativo aparece (não esconder)
+        if (origem === 'banco') banco  -= valor;
     }
     cap.caixa = parseFloat(caixa.toFixed(2));
     cap.banco  = parseFloat(banco.toFixed(2));
@@ -16539,7 +16669,11 @@ function registrarDivida() {
     if (vTotal <= 0) { showMessage('❌ Informe o valor total', true); return; }
 
     let saldo = vTotal - entrada;
-    if (vParcela <= 0) vParcela = saldo / nparcelas;
+    if (saldo < 0) { showMessage('❌ Entrada maior que o valor total', true); return; }
+    if (nparcelas < 1) nparcelas = 1;
+    let _parcelaManual = vParcela > 0;
+    if (!_parcelaManual) { const _i = juros/100;
+        vParcela = _i>0 ? saldo*_i/(1-Math.pow(1+_i,-nparcelas)) : saldo/nparcelas; }
 
     // Gerar parcelas
     let parcelas = [];
@@ -16547,26 +16681,30 @@ function registrarDivida() {
     for (let i = 0; i < nparcelas; i++) {
         let dt = new Date(dtBase);
         dt.setMonth(dt.getMonth() + i);
-        let vParcelaJuros = vParcela;
-        if (juros > 0) vParcelaJuros = vParcela * Math.pow(1 + juros/100, i);
+        const _principalParc = saldo / nparcelas;
         parcelas.push({
             num: i + 1, vencimento: dt.toISOString().slice(0, 10),
-            valor: parseFloat(vParcelaJuros.toFixed(2)), paga: false, dataPagamento: null
+            valor: parseFloat(vParcela.toFixed(2)),
+            principal: parseFloat(_principalParc.toFixed(2)),
+            juros: parseFloat(Math.max(0, vParcela - _principalParc).toFixed(2)),
+            paga: false, dataPagamento: null
         });
     }
 
     let dividas = loadDividas();
     let destino = document.getElementById('dvDestino')?.value || 'banco';
     dividas.push({
-        id: Date.now(), fornecedor, categoria, valorTotal: vTotal,
-        entrada, saldo, juros, nparcelas, valorParcela: vParcela,
+        id: _novoId(), fornecedor, categoria, valorTotal: vTotal,
+        entrada, saldo: parseFloat(parcelas.reduce((a,x)=>a+x.valor,0).toFixed(2)), juros, nparcelas, valorParcela: vParcela,
         parcelas, obs, dataCadastro: new Date().toISOString(), quitada: false,
         destino
     });
     saveDividas(dividas);
 
-    // Dinheiro do empréstimo entra no caixa/banco
-    ajustarCapitalAutomatico('entrada', vTotal - entrada, destino, `Empréstimo: ${fornecedor}`);
+    // Só dívida em dinheiro credita caixa/banco; compra a prazo de
+    // fornecedor não é dinheiro entrando.
+    if (['emprestimo','custeio_rural','financiamento','cartao'].includes(categoria))
+        ajustarCapitalAutomatico('entrada', vTotal - entrada, destino, `Empréstimo: ${fornecedor}`);
 
     toggleFormDivida();
     ['dvFornecedor','dvValorTotal','dvEntrada','dvJuros','dvVencimento','dvParcelas','dvValorParcela','dvObs']
@@ -16601,12 +16739,11 @@ function _confirmarPagParcela(dividaId, parcelaNum, origem) {
     let d = dividas.find(x => x.id === dividaId);
     if (!d) return;
     let p = _parcelasArr(d).find(x => x.num === parcelaNum);
-    if (!p) return;
+    if (!p || p.paga) return;
     p.paga = true;
     p.dataPagamento = new Date().toISOString().slice(0,10);
     p.origemPagamento = origem;
-    let pagas = _parcelasArr(d).filter(x => x.paga).reduce((s,x) => s + x.valor, 0);
-    d.saldo = Math.max(0, d.valorTotal - d.entrada - pagas);
+    d.saldo = parseFloat(_parcelasArr(d).filter(x=>!x.paga).reduce((s,x)=>s+x.valor,0).toFixed(2));
     if (_parcelasArr(d).every(x => x.paga)) d.quitada = true;
     saveDividas(dividas);
     ajustarCapitalAutomatico('saida', p.valor, origem, 'Parcela ' + parcelaNum + '/' + d.nparcelas + ' — ' + d.fornecedor);
@@ -16737,7 +16874,13 @@ window._confirmarTanqueVazio = _confirmarTanqueVazio;
 function excluirDivida(id) {
     showConfirm({ icon:'danger', title:'Excluir Dívida?', msg:'Esta ação não pode ser desfeita.',
         okLabel:'🗑️ Excluir', type:'danger',
-        onConfirm: () => { saveDividas(loadDividas().filter(d => d.id !== id)); renderModuloDividas(); showMessage('Dívida excluída'); }
+        onConfirm: () => { const _d = loadDividas().find(x=>x.id===id);
+            if (_d) { if (['emprestimo','custeio_rural','financiamento','cartao'].includes(_d.categoria) && _d.destino)
+                        ajustarCapitalAutomatico('saida', Math.max(0,(_d.valorTotal||0)-(_d.entrada||0)), _d.destino, 'Estorno dívida: '+(_d.fornecedor||''));
+                      _parcelasArr(_d).filter(x=>x.paga&&x.origemPagamento).forEach(x=>
+                        ajustarCapitalAutomatico('entrada', x.valor, x.origemPagamento, 'Estorno parcela dívida')); }
+            saveDividas(loadDividas().filter(d => d.id !== id)); renderModuloDividas();
+            if (typeof renderModuloDividas2==='function') renderModuloDividas2(); showMessage('Dívida excluída'); }
     });
 }
 
@@ -16758,7 +16901,7 @@ function renderModuloDividas() {
     let m7      = new Date(hoje); m7.setDate(m7.getDate() + 7);
 
     // KPIs
-    let dividaTotal   = dividas.filter(d=>!d.quitada).reduce((s,d) => s + (d.saldo||0), 0);
+    let dividaTotal   = dividas.filter(d=>!d.quitada).reduce((s,d) => s + _saldoDivida(d), 0);
     let parcelasAtras = 0, valAtrasado = 0, jurosTotal = 0;
     let parcelasMes   = 0, valMes = 0;
     let mesAtual      = hoje.getMonth(); let anoAtual = hoje.getFullYear();
@@ -16772,7 +16915,7 @@ function renderModuloDividas() {
             let dtM = dt.getMonth(); let dtA = dt.getFullYear();
             if (dtM === mesAtual && dtA === anoAtual) { parcelasMes++; valMes += p.valor; }
             if (dt < hoje) { parcelasAtras++; valAtrasado += p.valor; }
-            if (d.juros > 0) jAcum += p.valor * (d.juros / 100);
+            jAcum += _jurosParcela(d, p);
         });
         jurosTotal += jAcum;
     });
@@ -16990,33 +17133,39 @@ function registrarDivida2() {
     if (vTotal <= 0) { showMessage('❌ Informe o valor total', true); return; }
 
     let saldo = vTotal - entrada;
-    if (vParcela <= 0) vParcela = saldo / nparcelas;
+    if (saldo < 0) { showMessage('❌ Entrada maior que o valor total', true); return; }
+    if (nparcelas < 1) nparcelas = 1;
+    let _parcelaManual = vParcela > 0;
+    if (!_parcelaManual) { const _i = juros/100;
+        vParcela = _i>0 ? saldo*_i/(1-Math.pow(1+_i,-nparcelas)) : saldo/nparcelas; }
 
     let parcelas = [];
     let dtBase = vencimento ? new Date(vencimento + 'T12:00:00') : new Date();
     for (let i = 0; i < nparcelas; i++) {
         let dt = new Date(dtBase);
         dt.setMonth(dt.getMonth() + i);
-        let vParcelaJuros = vParcela;
-        if (juros > 0) vParcelaJuros = vParcela * Math.pow(1 + juros/100, i);
+        const _principalParc = saldo / nparcelas;
         parcelas.push({
             num: i + 1, vencimento: dt.toISOString().slice(0, 10),
-            valor: parseFloat(vParcelaJuros.toFixed(2)), paga: false, dataPagamento: null
+            valor: parseFloat(vParcela.toFixed(2)),
+            principal: parseFloat(_principalParc.toFixed(2)),
+            juros: parseFloat(Math.max(0, vParcela - _principalParc).toFixed(2)),
+            paga: false, dataPagamento: null
         });
     }
 
     let dividas = loadDividas();
     let destino2 = document.getElementById('dvDestino2')?.value || 'banco';
     dividas.push({
-        id: Date.now(), fornecedor, categoria, valorTotal: vTotal,
-        entrada, saldo, juros, nparcelas, valorParcela: vParcela,
+        id: _novoId(), fornecedor, categoria, valorTotal: vTotal,
+        entrada, saldo: parseFloat(parcelas.reduce((a,x)=>a+x.valor,0).toFixed(2)), juros, nparcelas, valorParcela: vParcela,
         parcelas, obs, dataCadastro: new Date().toISOString(), quitada: false,
         destino: destino2
     });
     saveDividas(dividas);
 
-    // Dinheiro do empréstimo entra no caixa/banco
-    ajustarCapitalAutomatico('entrada', vTotal - entrada, destino2, `Empréstimo: ${fornecedor}`);
+    if (['emprestimo','custeio_rural','financiamento','cartao'].includes(categoria))
+        ajustarCapitalAutomatico('entrada', vTotal - entrada, destino2, `Empréstimo: ${fornecedor}`);
 
     ['dvFornecedor2','dvValorTotal2','dvEntrada2','dvJuros2','dvVencimento2','dvParcelas2','dvValorParcela2','dvObs2']
         .forEach(id => { let el = document.getElementById(id); if(el) el.value = ''; });
@@ -17036,7 +17185,7 @@ function renderModuloDividas2() {
     let hoje    = new Date(); hoje.setHours(0,0,0,0);
     let m7      = new Date(hoje); m7.setDate(m7.getDate() + 7);
 
-    let dividaTotal   = dividas.filter(d=>!d.quitada).reduce((s,d) => s + (d.saldo||0), 0);
+    let dividaTotal   = dividas.filter(d=>!d.quitada).reduce((s,d) => s + _saldoDivida(d), 0);
     let parcelasAtras = 0, valAtrasado = 0, jurosTotal = 0;
     let parcelasMes   = 0, valMes = 0;
     let mesAtual = hoje.getMonth(), anoAtual = hoje.getFullYear();
@@ -17049,7 +17198,7 @@ function renderModuloDividas2() {
             let dt = new Date(p.vencimento + 'T12:00:00');
             if (dt.getMonth()===mesAtual && dt.getFullYear()===anoAtual) { parcelasMes++; valMes += p.valor; }
             if (dt < hoje) { parcelasAtras++; valAtrasado += p.valor; }
-            if (d.juros > 0) jAcum += p.valor * (d.juros / 100);
+            jAcum += _jurosParcela(d, p);
         });
         jurosTotal += jAcum;
     });
@@ -18653,7 +18802,7 @@ function _limparStoragePesado() {
                 const cons = {};
                 for (const c of antigos) {
                     const k = c.tipoIdeal || c.tipo || 'geral';
-                    if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, data:limite90d, consolidado:true };
+                    if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, consolidado:true, consolidadoAte:limite90d }; if ((c.data||'9999') < (cons[k].data||'9999')) cons[k].data = c.data;
                     cons[k].kg        += c.kg || 0;
                     cons[k].custoTotal += c.custoTotal || 0;
                 }
@@ -18681,10 +18830,17 @@ function _limparStoragePesado() {
 async function _limparStorageAgressivo() {
     const antes = _verificarStorageUso().usado;
 
-    // 1. Remover TODOS os _snapshot de classificação (não apenas os antigos)
+    // 1. Snapshots antigos (>14d); o mais recente fica (reversão possível)
     try {
         let hist = loadData('historicoClassificacoes') || [];
-        hist = hist.map(h => h._snapshot ? { ...h, _snapshot: null, _snapshotRemovido: true } : h);
+        const limite14d = Date.now() - 14 * 86400000;
+        let jaManteve = false;
+        hist = hist.map(h => {
+            if (!h._snapshot) return h;
+            const ts = new Date(h.data || h.dataClassificacao || 0).getTime();
+            if (!jaManteve && ts >= limite14d) { jaManteve = true; return h; }
+            return { ...h, _snapshot: null, _snapshotRemovido: true };
+        });
         saveData('historicoClassificacoes', hist);
     } catch(e) {}
 
@@ -18705,7 +18861,7 @@ async function _limparStorageAgressivo() {
                 const cons = {};
                 for (const c of antigos) {
                     const k = c.tipoIdeal || c.tipo || 'geral';
-                    if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, data:limite, consolidado:true };
+                    if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, consolidado:true, consolidadoAte:limite }; if ((c.data||'9999') < (cons[k].data||'9999')) cons[k].data = c.data;
                     cons[k].kg         += (c.kg||0);
                     cons[k].custoTotal += (c.custoTotal||0);
                 }
@@ -18886,7 +19042,7 @@ document.addEventListener('DOMContentLoaded', function() {
 function _iniciarApp(user) {
     // Limpar chaves órfãs/duplicadas do localStorage para liberar espaço
     try {
-        const _lsClean = ['null_', 'pisc_', '"pisc_'];
+        const _lsClean = ['null_', '"pisc_']; // ETAPA 1: pisc_<id>__ são dados válidos
         let removidas = 0;
         for (const k of Object.keys(localStorage)) {
             if (_lsClean.some(p => k.startsWith(p))) {
@@ -18910,6 +19066,8 @@ function _iniciarApp(user) {
     // Se enviássemos primeiro, uma alteração local pendente (de uma sessão
     // anterior) sobrescreveria dados mais recentes que já estão no servidor
     // — inclusive correções feitas por fora do app.
+    try { localStorage.setItem('__jaLogou__', user.id); } catch(e) {}
+    registrarLoginLog();
     syncFromSupabase(user.id).then(() => {
         // Descartar da fila itens que o servidor já superou: se o dado remoto
         // é mais novo que a alteração local pendente, a versão remota vence.
@@ -18982,7 +19140,26 @@ let _sbClient = null;
 // abertura do app, são restaurados e uma nova tentativa de envio é feita.
 const _SYNC_QUEUE_STORAGE_KEY = '__syncQueuePendente__';
 function _persistirSyncQueue() {
-    try { localStorage.setItem(_SYNC_QUEUE_STORAGE_KEY, JSON.stringify(_syncQueue)); } catch(e) {}
+    // Fila enxuta sempre que houver dado grande: o conteúdo já está no
+    // localStorage e é relido no envio. Duplicar lotes inteiros na fila
+    // a cada salvamento travava aparelhos modestos.
+    try {
+        const texto = JSON.stringify(_syncQueue);
+        if (texto.length > 200000) throw new Error('fila grande');
+        localStorage.setItem(_SYNC_QUEUE_STORAGE_KEY, texto);
+    } catch(e) {
+        // Sem espaço para duplicar os dados na fila: guardar só as chaves;
+        // o conteúdo é relido do localStorage na hora do envio.
+        try { localStorage.setItem(_SYNC_QUEUE_STORAGE_KEY, JSON.stringify(
+            _syncQueue.map(q=>({chave:q.chave, ts:q.ts, tentativas:q.tentativas||0,
+                                exclusao:q.dados===null, semDados:q.dados!==null})))); } catch(e2) {}
+    }
+}
+function _dadosDaOperacao(op) {
+    if (!op.semDados) return op.dados;
+    if (op.exclusao) return null;
+    try { const v = localStorage.getItem(op.chave); return v===null ? null : JSON.parse(v); }
+    catch(e) { return localStorage.getItem(op.chave); }
 }
 function _restaurarSyncQueue() {
     try {
@@ -19000,7 +19177,7 @@ window._sbQueueSave = function(chave, dados) {
     if (!_supabaseAtivo()) return;
     // Não sincronizar tokens de sessão nem chaves órfãs/temporárias
     if (chave.startsWith('sb-') || chave.startsWith('__ts__') ||
-        chave.startsWith('null_') || chave.startsWith('pisc_') ||
+        chave.startsWith('null_') ||
         chave.startsWith('"pisc_') || chave.startsWith('__aq_sessao') ||
         chave.startsWith('__aqua_') || chave.startsWith('aquagestor_session')) return;
     // Mostrar indicador imediato de "salvando" ao enfileirar
@@ -19012,7 +19189,7 @@ window._sbQueueSave = function(chave, dados) {
     }
     const idx = _syncQueue.findIndex(q => q.chave === chave);
     if (idx !== -1) _syncQueue.splice(idx, 1);
-    _syncQueue.push({ chave, dados, ts: new Date().toISOString() });
+    _syncQueue.push({ chave, dados, ts: new Date().toISOString(), tentativas: 0 });
     _persistirSyncQueue();
     clearTimeout(_syncTimer);
     _syncTimer = setTimeout(_flushSyncQueue, 3000);
@@ -19021,77 +19198,63 @@ window._sbQueueSave = function(chave, dados) {
 async function _flushSyncQueue() {
     if (!_supabaseAtivo() || _isSyncing || !_syncQueue.length) return;
     if (!navigator.onLine) { window.addEventListener('online', _flushSyncQueue, {once:true}); return; }
+    const uid = (typeof _sbUser !== 'undefined' && _sbUser) ? (_sbUser.uid||_sbUser.id||null) : null;
+    if (!uid || uid === 'local') { _showSyncStatus('💾 Salvo localmente (sem login)'); return; }
     _isSyncing = true;
     _showSyncStatus('⏳ Sincronizando…');
-    // FIX: user_id obrigatório para isolamento de dados por usuário
-    const uid = (typeof _sbUser !== 'undefined' && _sbUser) ? (_sbUser.uid||_sbUser.id||null) : null;
-    if (!uid || uid === 'local') {
-        _isSyncing = false;
-        _showSyncStatus('💾 Salvo localmente (sem login)');
-        return;
-    }
-    const batch = _syncQueue.splice(0, 20);
-    _persistirSyncQueue();
-    const failedOps = [];
+    // A fila NÃO é esvaziada antes do envio: item só sai após sucesso,
+    // então fechar o app no meio não perde pendência.
+    const batch = _syncQueue.filter(q => (q.tentativas||0) < 8).slice(0, 20);
+    let sucessos = 0, falhas = 0;
     try {
         const token = _sbSession?.access_token || _SB_KEY;
         for (const op of batch) {
+            const dados = _dadosDaOperacao(op);
+            const _ehExclusao = dados === null;
             try {
-                // FIX: tabela correta 'user_data' + campos corretos + user_id no body
-                // FIX 409: ?on_conflict=user_id,full_key informa ao PostgREST
-                // quais colunas usar para detectar conflito e fazer UPSERT
                 const res = await fetch(
-                    `${_SB_URL}/rest/v1/user_data?on_conflict=user_id,full_key`,
-                    {
-                        method:'POST',
-                        headers:{
-                            'Content-Type':'application/json',
-                            'apikey':_SB_KEY,
-                            'Authorization':`Bearer ${token}`,
-                            'Prefer':'resolution=merge-duplicates,return=minimal',
-                            'Content-Profile':'public'
-                        },
-                        body: JSON.stringify({
-                            user_id:    uid,
-                            full_key:   op.chave,
-                            data_value: op.dados,
-                            updated_at: new Date().toISOString()
-                        })
-                    }
-                );
-                // FIX: verificar resposta HTTP real — não mostrar sucesso em falha
-                if (!res.ok) {
-                    const errText = await res.text().catch(()=>'');
-                    console.warn(`[Sync] Falha ao salvar '${op.chave}': HTTP ${res.status}`, errText);
-                    failedOps.push(op);
+                    _ehExclusao
+                        ? `${_SB_URL}/rest/v1/user_data?user_id=eq.${encodeURIComponent(uid)}&full_key=eq.${encodeURIComponent(op.chave)}`
+                        : `${_SB_URL}/rest/v1/user_data?on_conflict=user_id,full_key`,
+                    { method: _ehExclusao ? 'DELETE' : 'POST',
+                      headers:{ 'Content-Type':'application/json','apikey':_SB_KEY,
+                                'Authorization':`Bearer ${token}`,
+                                'Prefer':'resolution=merge-duplicates,return=minimal',
+                                'Content-Profile':'public' },
+                      body: _ehExclusao ? undefined : JSON.stringify({
+                            user_id: uid, full_key: op.chave, data_value: dados,
+                            updated_at: op.ts || new Date().toISOString() }) });
+                if (res.ok) {
+                    sucessos++;
+                    const i = _syncQueue.findIndex(q => q.chave===op.chave && q.ts===op.ts);
+                    if (i !== -1) _syncQueue.splice(i,1);
+                    try { if (_ehExclusao) localStorage.removeItem('__ts__'+op.chave);
+                          else localStorage.setItem('__ts__'+op.chave, op.ts); } catch(e) {}
+                } else {
+                    falhas++; op.tentativas = (op.tentativas||0) + 1;
+                    console.warn(`[Sync] Falha '${op.chave}': HTTP ${res.status} (tentativa ${op.tentativas})`);
+                    if (res.status===401) break; // sessão expirada: não queimar tentativas
                 }
             } catch(reqErr) {
-                console.warn(`[Sync] Erro na requisição '${op.chave}':`, reqErr.message);
-                failedOps.push(op);
+                falhas++; op.tentativas = (op.tentativas||0) + 1;
+                console.warn(`[Sync] Erro '${op.chave}':`, reqErr.message);
             }
         }
-        if (failedOps.length === 0) {
-            _showSyncStatus('✅ Dados salvos na nuvem');
-            // Fila totalmente drenada neste lote — limpar persistência se não sobrou nada
-            if (_syncQueue.length === 0) { try { localStorage.removeItem(_SYNC_QUEUE_STORAGE_KEY); } catch(e) {} }
-        } else if (failedOps.length < batch.length) {
-            _syncQueue.unshift(...failedOps);
-            _persistirSyncQueue();
-            _showSyncStatus(`⚠️ ${batch.length - failedOps.length}/${batch.length} itens salvos`);
-        } else {
-            _syncQueue.unshift(...failedOps);
-            _persistirSyncQueue();
-            _showSyncStatus('⚠️ Falha na sincronização — tentando novamente');
-            setTimeout(_flushSyncQueue, 10000);
-        }
-    } catch(e) {
-        _syncQueue.unshift(...batch);
-        _persistirSyncQueue();
-        _showSyncStatus('⚠️ Offline — salvo localmente');
-        window.addEventListener('online', _flushSyncQueue, {once:true});
     } finally {
+        _persistirSyncQueue();
         _isSyncing = false;
-        if (_syncQueue.length > 0) setTimeout(_flushSyncQueue, 5000);
+        const restantes = _syncQueue.length;
+        const travados = _syncQueue.filter(q => (q.tentativas||0) >= 8).length;
+        if (restantes === 0) {
+            _showSyncStatus('✅ Dados salvos na nuvem');
+            try { localStorage.removeItem(_SYNC_QUEUE_STORAGE_KEY); } catch(e) {}
+        } else if (travados === restantes) {
+            _showSyncStatus('⚠️ ' + travados + ' item(ns) não sincronizaram após várias tentativas — verifique a conexão e toque em sincronizar');
+        } else {
+            _showSyncStatus(falhas ? `⚠️ ${sucessos} salvo(s), ${restantes} pendente(s) — tentando de novo` : '⏳ Sincronizando…');
+            const espera = Math.min(60000, 5000 * Math.pow(2, Math.min(4, falhas)));
+            setTimeout(_flushSyncQueue, espera);
+        }
     }
 }
 
@@ -19101,13 +19264,7 @@ async function forceRestoreFromSupabase() {
     const uid = _sbUser.id;
     _showSyncStatus('⏳ Restaurando da nuvem…');
     try {
-        const token = _sbSession?.access_token || _SB_KEY;
-        const res = await fetch(
-            `${_SB_URL}/rest/v1/user_data?user_id=eq.${uid}&select=full_key,data_value,updated_at`,
-            { headers:{ 'apikey':_SB_KEY, 'Authorization':`Bearer ${token}` } }
-        );
-        if (!res.ok) { showMessage('❌ Erro ao acessar nuvem: HTTP '+res.status, true); return; }
-        const rows = await res.json();
+        const rows = await _baixarUserData(uid);
         let importados = 0;
         if (Array.isArray(rows)) {
             for (const row of rows) {
@@ -19129,22 +19286,41 @@ async function forceRestoreFromSupabase() {
 }
 window.forceRestoreFromSupabase = forceRestoreFromSupabase;
 
+async function _baixarUserData(uid) {
+    const token = _sbSession?.access_token || _SB_KEY;
+    const rows = []; const PAG = 1000;
+    for (let offset = 0; ; offset += PAG) {
+        const res = await fetch(
+            `${_SB_URL}/rest/v1/user_data?user_id=eq.${uid}&select=full_key,data_value,updated_at&order=full_key.asc&limit=${PAG}&offset=${offset}`,
+            { headers:{ 'apikey':_SB_KEY, 'Authorization':`Bearer ${token}` } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const lote = await res.json();
+        if (!Array.isArray(lote) || !lote.length) break;
+        rows.push(...lote);
+        if (lote.length < PAG) break;
+    }
+    return rows;
+}
+function _mesclarComLocal(chave, remoto) {
+    // Edição local ainda não enviada não é sobrescrita: em listas com id,
+    // une os registros (local vence no mesmo id); senão mantém o local.
+    const pend = _syncQueue.find(q => q.chave === chave);
+    if (!pend) return remoto;
+    let local = null;
+    try { local = JSON.parse(localStorage.getItem(chave)); } catch(e) {}
+    if (Array.isArray(local) && Array.isArray(remoto) &&
+        local.every(x => x && typeof x==='object' && 'id' in x) &&
+        remoto.every(x => x && typeof x==='object' && 'id' in x)) {
+        const porId = new Map(remoto.map(x => [String(x.id), x]));
+        local.forEach(x => porId.set(String(x.id), x));
+        return [...porId.values()];
+    }
+    return local !== null ? local : remoto;
+}
 async function syncFromSupabase(uid) {
     if (!_supabaseAtivo() || uid === 'local' || !uid) return;
     try {
-        const token = _sbSession?.access_token || _SB_KEY;
-        // FIX: tabela correta 'user_data' + campo correto 'full_key'/'data_value'
-        // FIX: filtrar SEMPRE por user_id para não misturar dados de usuários
-        const res = await fetch(
-            `${_SB_URL}/rest/v1/user_data?user_id=eq.${uid}&select=full_key,data_value,updated_at&order=updated_at.desc`,
-            { headers:{ 'apikey':_SB_KEY, 'Authorization':`Bearer ${token}` } }
-        );
-        if (!res.ok) {
-            console.warn('[Sync] syncFromSupabase falhou: HTTP', res.status);
-            _showSyncStatus('⚠️ Sem acesso à nuvem — usando dados locais');
-            return;
-        }
-        const rows = await res.json();
+        const rows = await _baixarUserData(uid);
         let importados = 0;
         if (Array.isArray(rows)) {
             for (const row of rows) {
@@ -19153,7 +19329,7 @@ async function syncFromSupabase(uid) {
                     // Comparar como datas para evitar que correções manuais no banco sejam ignoradas
                     const remoteNewer = new Date(row.updated_at) > new Date(localTS);
                     if (remoteNewer) {
-                        localStorage.setItem(row.full_key, JSON.stringify(row.data_value));
+                        localStorage.setItem(row.full_key, JSON.stringify(_mesclarComLocal(row.full_key, row.data_value)));
                         localStorage.setItem('__ts__'+row.full_key, row.updated_at);
                         if (typeof _dataCache !== 'undefined') delete _dataCache[row.full_key];
                         importados++;
@@ -19213,18 +19389,68 @@ function _showSyncStatus(msg) {
         setTimeout(()=>{ el.style.display='none'; el.style.opacity='1'; }, 400);
     }, dur);
 }
-function registrarLoginLog() {}
+async function registrarLoginLog() {
+    try {
+        if (!_sbClient || !_sbUser?.uid || _sbUser.uid==='local') return;
+        await _sbClient.from('login_logs').insert({
+            user_id: _sbUser.uid, email: _sbUser.email || '',
+            user_agent: navigator.userAgent || '', login_success: true });
+    } catch(e) { /* tabela pode não existir ainda */ }
+}
 
 // ═══════════════════════════════════════════════════════════════
 // AUTH — Login, Cadastro, Logout
 // ═══════════════════════════════════════════════════════════════
+async function _verificarRecuperacaoSenha() {
+    const hash = window.location.hash || '';
+    if (!hash.includes('type=recovery') || !_sbClient) return false;
+    const params = new URLSearchParams(hash.slice(1));
+    const access = params.get('access_token'), refresh = params.get('refresh_token');
+    var ov = document.getElementById('authOverlay');
+    if (ov) ov.style.display = 'flex';
+    if (access && refresh) {
+        const { data, error } = await _sbClient.auth.setSession({ access_token: access, refresh_token: refresh });
+        if (!error && data.session) _sbSession = data.session;
+    }
+    authMsg('🔑 Defina sua nova senha:', 'ok');
+    if (!document.getElementById('authNovaSenhaBox')) {
+        var box = document.createElement('div');
+        box.id = 'authNovaSenhaBox';
+        box.innerHTML = '<input type="password" id="authNovaSenha" placeholder="Nova senha (mín. 6 caracteres)" '
+          + 'style="width:100%;padding:12px;margin-top:10px;border-radius:10px;box-sizing:border-box;">'
+          + '<button id="authBtnNovaSenha" style="width:100%;padding:12px;margin-top:8px;border-radius:10px;cursor:pointer;">Salvar nova senha e entrar</button>';
+        (document.getElementById('authMsg') || ov)?.after?.(box);
+        if (!box.parentNode && ov) ov.appendChild(box);
+        document.getElementById('authBtnNovaSenha').onclick = async function() {
+            var nova = document.getElementById('authNovaSenha').value || '';
+            if (nova.length < 6) { authMsg('Senha deve ter pelo menos 6 caracteres.', 'erro'); return; }
+            const { data, error } = await _sbClient.auth.updateUser({ password: nova });
+            if (error) { authMsg('❌ ' + escHtml(error.message), 'erro'); return; }
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+            authMsg('✅ Senha alterada! Entrando...', 'ok');
+            if (data.user && !_appReady) _iniciarApp(data.user);
+        };
+    }
+    return true;
+}
 async function _authInit() {
     if (!_sbClient) {
-        // SDK não carregou (offline/CDN bloqueado) — modo local
-        console.info('[AquaGestor] Modo offline — usando dados locais');
-        _iniciarApp({ id:'local', email:'local@aquagestor', user_metadata:{ nome:'Usuário Local' } });
+        // SDK não carregou: NÃO abrir os dados do aparelho sem login.
+        // Offline só com toque explícito do usuário.
+        var ov0 = document.getElementById('authOverlay');
+        if (ov0) ov0.style.display = 'flex';
+        authMsg('⚠️ Não foi possível carregar o login (sem internet?). Verifique a conexão e recarregue, ou use offline neste aparelho.', 'erro');
+        if (!document.getElementById('authBtnOffline')) {
+            var b = document.createElement('button');
+            b.id = 'authBtnOffline'; b.textContent = '📴 Usar offline neste aparelho';
+            b.style.cssText = 'margin-top:10px;padding:12px;width:100%;border-radius:10px;cursor:pointer;';
+            b.onclick = function(){ _iniciarApp({ id:'local', email:'local@aquagestor', user_metadata:{ nome:'Usuário Local' } }); };
+            (document.getElementById('authMsg') || ov0)?.after?.(b);
+            if (!b.parentNode && ov0) ov0.appendChild(b);
+        }
         return;
     }
+    if (await _verificarRecuperacaoSenha()) return;
     // Escutar mudanças de sessão PRIMEIRO (antes do getSession)
     // Assim capturamos qualquer evento que ocorra durante a inicialização
     _sbClient.auth.onAuthStateChange((event, session) => {
@@ -19324,7 +19550,7 @@ async function authFazerLogin() {
             } else if (error.message.toLowerCase().includes('fetch') || error.message.toLowerCase().includes('network')) {
                 authMsg('⚠️ Sem conexão com o servidor. Verifique sua internet e tente novamente.', 'erro');
             } else {
-                authMsg('❌ ' + error.message, 'erro');
+                authMsg('❌ ' + escHtml(error.message), 'erro');
             }
             return;
         }
@@ -19339,8 +19565,8 @@ async function authReenviarConfirmacao() {
     var email = (document.getElementById('authEmail')?.value||'').trim();
     if (!email || !_sbClient) return;
     const { error } = await _sbClient.auth.resend({ type: 'signup', email });
-    if (error) authMsg('❌ ' + error.message, 'erro');
-    else authMsg('✅ E-mail de confirmação reenviado para ' + email, 'ok');
+    if (error) authMsg('❌ ' + escHtml(error.message), 'erro');
+    else authMsg('✅ E-mail de confirmação reenviado para ' + escHtml(email), 'ok');
 }
 
 async function authFazerCadastro() {
@@ -19356,11 +19582,11 @@ async function authFazerCadastro() {
     authMsgClear();
     const { data, error } = await _sbClient.auth.signUp({ email, password: senha, options:{ data:{ nome } } });
     _authSetLoading('authBtnCad', false);
-    if (error) { authMsg('❌ ' + error.message, 'erro'); return; }
+    if (error) { authMsg('❌ ' + escHtml(error.message), 'erro'); return; }
     if (data.user && !data.session) {
         // Email confirmation exigida — guiar o usuário
         authMsg('📧 <strong>Verifique seu e-mail!</strong><br>'
-            + 'Enviamos um link de confirmação para <b>' + email + '</b>.<br>'
+            + 'Enviamos um link de confirmação para <b>' + escHtml(email) + '</b>.<br>'
             + 'Clique no link, depois volte aqui e faça login normalmente.<br>'
             + '<small style="opacity:.7">Não recebeu? Verifique o spam ou clique em Reenviar.</small>'
             , 'ok');
@@ -19377,13 +19603,34 @@ async function authEsqueceuSenha() {
     if (!email) { authMsg('Digite seu e-mail no campo acima.','erro'); return; }
     if (!_sbClient) return;
     const { error } = await _sbClient.auth.resetPasswordForEmail(email);
-    if (error) { authMsg('❌ ' + error.message,'erro'); }
-    else { authMsg('✅ Link de redefinição enviado para ' + email,'ok'); }
+    if (error) { authMsg('❌ ' + escHtml(error.message),'erro'); }
+    else { authMsg('✅ Link de redefinição enviado para ' + escHtml(email),'ok'); }
 }
 
 async function fazerLogout() {
-    if (_sbClient) await _sbClient.auth.signOut();
-    else window.location.reload();
+    const executar = async () => {
+        try { await _flushSyncQueue(); } catch(e) {}
+        // Limpar dados locais: outra conta neste aparelho não vê nem
+        // sincroniza os dados da conta anterior.
+        try {
+            Object.keys(localStorage).forEach(k => {
+                if (k !== '__config_app__') localStorage.removeItem(k);
+            });
+            if (typeof _dataCache !== 'undefined') Object.keys(_dataCache).forEach(k=>delete _dataCache[k]);
+            _syncQueue.length = 0;
+        } catch(e) {}
+        if (_sbClient) { try { await _sbClient.auth.signOut(); } catch(e) {} }
+        window.location.reload();
+    };
+    if (_syncQueue.length > 0 && typeof showConfirm === 'function') {
+        showConfirm({ title:'Sair da conta?', icon:'⏻', type:'warn', okLabel:'Sair mesmo assim',
+            msg:'Há ' + _syncQueue.length + ' item(ns) ainda não sincronizados. Ao sair, os dados locais deste aparelho serão apagados (a nuvem mantém o que já sincronizou). Faça backup antes se precisar.',
+            onConfirm: executar });
+    } else if (typeof showConfirm === 'function') {
+        showConfirm({ title:'Sair da conta?', icon:'⏻', type:'warn', okLabel:'Sair',
+            msg:'Os dados locais deste aparelho serão apagados. Seus dados sincronizados continuam na nuvem e voltam ao entrar de novo.',
+            onConfirm: executar });
+    } else executar();
 }
 
 window.authMostrarAba  = authMostrarAba;
@@ -19408,7 +19655,7 @@ window.forceSyncToSupabase = async function() {
         '__aq_sessao__', '__aq_sessao_sb__', '__aqua_session__', '__aqua_users__',
         '__aqugestor_users__', '__aqua_users__'
     ]);
-    const _skipPrefixes = ['null_', 'pisc_', '"pisc_'];
+    const _skipPrefixes = ['null_', '"pisc_', '__syncQueuePendente__', '__ts__'];
     let count = 0;
     for (const k of Object.keys(localStorage)) {
         // Pular chaves de sessão, tokens e prefixos órfãos
@@ -19484,72 +19731,201 @@ window.navTo = function(id) {
 
 // ── Helper: baixar arquivo ──────────────────────────────────────
 
-// ── Backup JSON completo — único arquivo, funciona no mobile ─────────────────
+// ── ETAPA 1: Backup JSON completo e restaurável ─────────────────────────
+// Exporta TODAS as chaves de dados do app (todas as pisciculturas), exceto
+// sessão/tokens, fila pendente e marcas de sincronização.
+function _chaveDeBackupValida(k) {
+    if (!k || typeof k !== 'string') return false;
+    const proibidas = ['aquagestor_session','__syncQueuePendente__','__aqua_users__','__aqugestor_users__'];
+    if (proibidas.includes(k)) return false;
+    if (k.startsWith('sb-') || k.startsWith('__ts__') || k.startsWith('__aq_sessao')) return false;
+    return true;
+}
 async function exportarBackupJSON() {
     try {
-        _showSyncStatus && _showSyncStatus('⏳ Gerando backup…');
-
-        // Coletar todos os dados relevantes
-        const dados = {
-            versao:     '2.0',
-            data:       new Date().toISOString(),
-            piscicultura: window.__piscPrefix__ || 'principal',
-            dados: {}
-        };
-
-        const chaves = [
-            'tanques','lotes','estoqueRacao','vendas',
-            'despesas','colaboradores','horariosTratos',
-            'configAlimentacao','biometrias','historicoClassificacoes',
-            'pisciculturas'
-        ];
-
-        for (const k of chaves) {
-            try {
-                const val = loadData(k);
-                if (val) dados.dados[k] = val;
-            } catch(e) {}
+        if (typeof _showSyncStatus === 'function') _showSyncStatus('⏳ Gerando backup completo…');
+        const chaves = {};
+        for (const k of Object.keys(localStorage).sort()) {
+            if (!_chaveDeBackupValida(k)) continue;
+            chaves[k] = localStorage.getItem(k); // texto original: restaura exatamente igual
         }
-
-        // Incluir tratos de todos os tanques
-        dados.tratos = {};
-        try {
-            const tanques = loadData('tanques') || [];
-            for (const t of tanques) {
-                const tr = loadData('tratos_' + t.num);
-                if (tr) dados.tratos[t.num] = tr;
-            }
-        } catch(e) {}
-
-        const json     = JSON.stringify(dados, null, 2);
-        const blob     = new Blob([json], { type: 'application/json' });
-        const ts       = new Date().toISOString().slice(0,10);
-        const nomeArq  = `AquaGestor_backup_${ts}.json`;
-
-        // Web Share API — funciona melhor no Android (escolhe onde salvar)
+        const dados = {
+            app: 'AquaGestor PRO',
+            tipo: 'backup-completo',
+            versao: '3.0',
+            data: new Date().toISOString(),
+            pisciculturaAtiva: (typeof getPiscAtiva === 'function' ? getPiscAtiva() : 'default'),
+            totalChaves: Object.keys(chaves).length,
+            chaves
+        };
+        const json = JSON.stringify(dados, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const ts = new Date().toISOString().slice(0,10);
+        const nomeArq = `AquaGestor_backup_completo_${ts}.json`;
         if (navigator.share && navigator.canShare &&
-            navigator.canShare({ files: [new File([blob], nomeArq)] })) {
-            await navigator.share({
-                files: [new File([blob], nomeArq, { type: 'application/json' })],
-                title: 'AquaGestor PRO — Backup',
-            });
-            _showSyncStatus && _showSyncStatus('✅ Backup compartilhado com sucesso!');
+            navigator.canShare({ files: [new File([blob], nomeArq, { type: 'application/json' })] })) {
+            await navigator.share({ files: [new File([blob], nomeArq, { type: 'application/json' })], title: 'AquaGestor PRO — Backup completo' });
+            if (typeof _showSyncStatus === 'function') _showSyncStatus('✅ Backup completo compartilhado!');
         } else {
-            // Fallback: download direto
             const url = URL.createObjectURL(blob);
-            const a   = document.createElement('a');
-            a.href     = url;
-            a.download = nomeArq;
-            document.body.appendChild(a);
-            a.click();
+            const a = document.createElement('a');
+            a.href = url; a.download = nomeArq;
+            document.body.appendChild(a); a.click();
             setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
-            _showSyncStatus && _showSyncStatus('✅ Backup salvo: ' + nomeArq);
+            if (typeof _showSyncStatus === 'function') _showSyncStatus('✅ Backup completo salvo: ' + nomeArq);
         }
     } catch(e) {
+        if (e && e.name === 'AbortError') return; // usuário cancelou o compartilhamento
         showMessage('Erro no backup: ' + e.message, true);
     }
 }
 window.exportarBackupJSON = exportarBackupJSON;
+
+window.restaurarBackupJSON = async function(files) {
+    const input = document.getElementById('jsonRestoreInput');
+    try {
+        if (!files || !files.length) return;
+        const texto = await files[0].text();
+        let backup;
+        try { backup = JSON.parse(texto); } catch(e) { showMessage('❌ Arquivo JSON inválido.', true); return; }
+
+        // Formato novo (3.0): chaves completas do armazenamento local
+        if (backup && backup.tipo === 'backup-completo' && backup.chaves && typeof backup.chaves === 'object') {
+            const entradas = Object.entries(backup.chaves).filter(([k,v]) => _chaveDeBackupValida(k) && typeof v === 'string');
+            if (!entradas.length) { showMessage('❌ Backup sem dados válidos.', true); return; }
+            const ok = confirm('⚠️ Restaurar backup completo?\n\n' +
+                entradas.length + ' conjuntos de dados serão gravados neste aparelho, substituindo os de mesmo nome.\n' +
+                'Faça antes um backup atual se quiser poder voltar atrás.\n\nContinuar?');
+            if (!ok) return;
+            let restauradas = 0;
+            for (const [k, v] of entradas) {
+                localStorage.setItem(k, v);
+                if (typeof _dataCache !== 'undefined') delete _dataCache[k];
+                if (typeof _sbQueueSave === 'function') {
+                    try { _sbQueueSave(k, JSON.parse(v)); } catch(e) { _sbQueueSave(k, v); }
+                }
+                restauradas++;
+            }
+            showMessage('✅ Backup restaurado: ' + restauradas + ' conjuntos. Recarregando…', 'success');
+            setTimeout(() => location.reload(), 1200);
+            return;
+        }
+
+        // Formato antigo (2.0): dados da piscicultura ativa, com nomes corrigidos
+        if (backup && backup.dados && typeof backup.dados === 'object') {
+            const ok = confirm('⚠️ Restaurar backup antigo (versão 2.0)?\n\nEle é parcial e substituirá os dados correspondentes da piscicultura ativa. Continuar?');
+            if (!ok) return;
+            const mapa = { colaboradores: 'colab' };
+            const ignorar = new Set(['biometrias','pisciculturas']);
+            let restauradas = 0;
+            for (const [k, v] of Object.entries(backup.dados)) {
+                if (ignorar.has(k)) continue;
+                saveData(mapa[k] || k, v); restauradas++;
+            }
+            if (backup.tratos && typeof backup.tratos === 'object') {
+                for (const [tanque, v] of Object.entries(backup.tratos)) { saveData('tratos_' + tanque, v); restauradas++; }
+            }
+            showMessage('✅ Backup antigo restaurado: ' + restauradas + ' conjuntos. Recarregando…', 'success');
+            setTimeout(() => location.reload(), 1200);
+            return;
+        }
+        showMessage('❌ Este arquivo não parece ser um backup do AquaGestor.', true);
+    } catch(e) {
+        showMessage('❌ Erro ao restaurar: ' + e.message, true);
+    } finally {
+        if (input) input.value = '';
+    }
+};
+
+// ── ETAPA 1: CSV funcional (exportar e restaurar) ───────────────────────
+function toCSV(colunas, linhas) {
+    const escapar = (v) => {
+        if (v === null || v === undefined) return '';
+        let texto = (typeof v === 'object') ? JSON.stringify(v) : String(v);
+        if (/[";\n\r]/.test(texto)) texto = '"' + texto.replace(/"/g, '""') + '"';
+        return texto;
+    };
+    const saida = [colunas.join(';')];
+    (linhas || []).forEach(linha => saida.push(colunas.map(c => escapar(linha ? linha[c] : '')).join(';')));
+    return saida.join('\r\n');
+}
+window.toCSV = toCSV;
+
+function _parseCSVGenerico(texto, numericos, booleanos) {
+    texto = String(texto || '').replace(/^\uFEFF/, '');
+    if (!texto.trim()) return [];
+    const primeiraLinha = texto.split(/\r?\n/, 1)[0] || '';
+    const sep = (primeiraLinha.split(';').length >= primeiraLinha.split(',').length) ? ';' : ',';
+    const linhas = [];
+    let linha = [], campo = '', entreAspas = false;
+    for (let i = 0; i < texto.length; i++) {
+        const c = texto[i];
+        if (entreAspas) {
+            if (c === '"') {
+                if (texto[i+1] === '"') { campo += '"'; i++; }
+                else entreAspas = false;
+            } else campo += c;
+        } else if (c === '"') entreAspas = true;
+        else if (c === sep) { linha.push(campo); campo = ''; }
+        else if (c === '\n') { linha.push(campo); linhas.push(linha); linha = []; campo = ''; }
+        else if (c !== '\r') campo += c;
+    }
+    if (campo !== '' || linha.length) { linha.push(campo); linhas.push(linha); }
+    const uteis = linhas.filter(l => l.some(v => String(v).trim() !== ''));
+    if (uteis.length < 2) return [];
+    const cabecalho = uteis[0].map(v => String(v).trim());
+    const num = new Set(numericos || []), bool = new Set(booleanos || []);
+    return uteis.slice(1).map(valores => {
+        const obj = {};
+        cabecalho.forEach((coluna, idx) => {
+            let v = valores[idx] === undefined ? '' : String(valores[idx]).trim();
+            if (bool.has(coluna)) obj[coluna] = (v === 'true' || v === '1' || v.toLowerCase() === 'sim');
+            else if (num.has(coluna)) {
+                // Aceita 1234.56 e 1.234,56
+                let normalizado = v;
+                if (normalizado.includes(',') && normalizado.includes('.')) normalizado = normalizado.replace(/\./g,'').replace(',','.');
+                else if (normalizado.includes(',')) normalizado = normalizado.replace(',','.');
+                const n = parseFloat(normalizado);
+                obj[coluna] = isNaN(n) ? 0 : n;
+            } else obj[coluna] = v;
+        });
+        return obj;
+    });
+}
+function lerArquivoTexto(file) { return file.text(); }
+function parseTanquesCSV(t) { return _parseCSVGenerico(t, ['id','vol']); }
+function parseLotesCSV(t) { return _parseCSVGenerico(t, ['id','qtdTotal','valorAlevinos','custoUnitario','pesoMedioAlevino','biomassaInicial','biomassaAtual'], ['encerrado']); }
+function parseBiometriasCSV(t) { return _parseCSVGenerico(t, ['loteId','pesoMedio','biomassa','totalPeixesAmostrados','gpdReal','caReal','diasEntreBio','gpdTeorico','caTeorico','densidadeKgM3']); }
+function parseVendasCSV(t) { return _parseCSVGenerico(t, ['id','loteId','pesoMedio','qtdPeixes','kgVendidos','valorKg','valorTotal','custoPorKg','custoTotal','lucroEstimado']); }
+function parseDespesasCSV(t) { return _parseCSVGenerico(t, ['id','valor']); }
+function parseRacaoCSV(t) { return _parseCSVGenerico(t, ['id','pb','kgTotal','qtdSacos','pesoSaco','valorKg']); }
+function parseColabCSV(t) { return _parseCSVGenerico(t, ['id','valorBase']); }
+function parseDividasCSV(t) { return _parseCSVGenerico(t, ['id','valorTotal','entrada','juros','nParcelas','valorParcela','saldo'], ['quitada']); }
+function parseMortalidadeCSV(t) { return _parseCSVGenerico(t, ['loteId','quantidade']); }
+function parseAdiantamentosCSV(t) { return _parseCSVGenerico(t, ['id','colabId','valor'], ['quitado']); }
+function mesclarBiometriasEmLotes(biometrias) {
+    const lotes = loadData('lotes') || [];
+    let alterou = false;
+    (biometrias || []).forEach(b => {
+        const lote = lotes.find(l => String(l.id) === String(b.loteId));
+        if (!lote) return;
+        if (!Array.isArray(lote.biometrias)) lote.biometrias = [];
+        const existe = lote.biometrias.some(x => String(x.dataISO || x.data || '') === String(b.dataISO || b.data || '') && String(x.tanque || '') === String(b.tanque || ''));
+        if (!existe) { const copia = Object.assign({}, b); delete copia.loteId; lote.biometrias.push(copia); alterou = true; }
+    });
+    if (alterou) saveData('lotes', lotes);
+}
+// Ao restaurar CSV parcial, preservar campos internos que o CSV não exporta
+function _mesclarRegistrosCSV(chave, importados) {
+    const atuais = loadData(chave) || [];
+    if (!Array.isArray(atuais) || !atuais.length) return importados;
+    const porId = new Map(atuais.filter(x => x && x.id !== undefined).map(x => [String(x.id), x]));
+    return (importados || []).map(item => {
+        const antigo = item && item.id !== undefined ? porId.get(String(item.id)) : null;
+        return antigo ? Object.assign({}, antigo, item) : item;
+    });
+}
+
 function _atualizarLabelStorage() {
     const el = document.getElementById('_storagePctLabel');
     if (!el) return;
@@ -19562,7 +19938,7 @@ window._atualizarLabelStorage = _atualizarLabelStorage;
 
 
 function baixarArquivo(nome, conteudo) {
-    var blob = new Blob([conteudo], { type: 'text/csv;charset=utf-8;' });
+    var blob = new Blob(['\uFEFF' + conteudo], { type: 'text/csv;charset=utf-8;' }); // BOM: Excel pt-BR lê acentos
     var url  = URL.createObjectURL(blob);
     var a    = document.createElement('a');
     a.href     = url;
@@ -19579,7 +19955,9 @@ function baixarArquivo(nome, conteudo) {
 // setProgresso — função de UI que pode não existir, definir como segura
 if (typeof setProgresso === 'undefined') {
   window.setProgresso = function(pct) {
-    var el = document.getElementById('backupProgrBar');
+    var wrap = document.getElementById('bkProgress');
+    var el = document.getElementById('bkProgressBar');
+    if (wrap) wrap.style.display = pct > 0 && pct < 100 ? 'block' : 'none';
     if (el) el.style.width = pct + '%';
   };
 }
@@ -19857,7 +20235,7 @@ window.restaurarBackupCSV = async function(files) {
         // Biometrias: mesclar nos lotes existentes
         mesclarBiometriasEmLotes(dados);
       } else {
-        saveData(MAP[mapKey].key, dados);
+        saveData(MAP[mapKey].key, _mesclarRegistrosCSV(MAP[mapKey].key, dados));
       }
       restaurados++;
     } catch(e) {
@@ -19883,18 +20261,30 @@ window.restaurarBackupCSV = async function(files) {
 
 window.abrirLogsLogin = async function() {
   var overlay = document.getElementById('logsModalOverlay');
-  var body    = document.getElementById('logsModalBody');
-  if (!overlay || !body) return;
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'logsModalOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px;';
+    overlay.innerHTML = '<div style="background:var(--card,#1a2c3e);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:80vh;overflow:auto;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><strong>🔐 Logs de acesso</strong>'
+      + '<button onclick="fecharLogsLogin()" class="btn-outline btn-sm">✕</button></div>'
+      + '<div id="logsModalBody"></div></div>';
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', function(e){ if (e.target===this) window.fecharLogsLogin(); });
+  }
+  overlay.style.display = 'flex';
+  var body = document.getElementById('logsModalBody');
+  if (!body) return;
   overlay.classList.add('open');
   body.innerHTML = '<div class="logs-empty"><div style="display:inline-block;width:20px;height:20px;border:2.5px solid rgba(255,255,255,.2);border-top-color:#3b9eff;border-radius:50%;animation:sp .65s linear infinite"></div><br>Carregando logs…</div>';
 
-  if (!_sbNoop || !_sbUser) {
+  if (!_sbClient || !_sbUser) {
     body.innerHTML = '<div class="logs-empty">⚠️ Faça login para visualizar os logs de acesso.</div>';
     return;
   }
 
   try {
-    var res = await _sbNoop
+    var res = await _sbClient
       .from('login_logs')
       .select('*')
       .eq('user_id', _sbUser.uid)
@@ -19932,7 +20322,7 @@ window.abrirLogsLogin = async function() {
 
 window.fecharLogsLogin = function() {
   var el = document.getElementById('logsModalOverlay');
-  if (el) el.classList.remove('open');
+  if (el) { el.classList.remove('open'); el.style.display = 'none'; }
 };
 
 // escHtml: definida no topo do script — versão completa com &quot; e &#39; (M1)
@@ -20314,7 +20704,7 @@ CREATE INDEX IF NOT EXISTS idx_user_data_user ON public.user_data(user_id);
 
 -- Trigger para atualizar updated_at automaticamente
 CREATE OR REPLACE FUNCTION update_user_data_ts()
-RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $$ LANGUAGE plpgsql;
+RETURNS TRIGGER AS $$ BEGIN IF NEW.updated_at IS NULL OR NEW.updated_at <= OLD.updated_at THEN NEW.updated_at = NOW(); END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_user_data_ts
   BEFORE UPDATE ON public.user_data
   FOR EACH ROW EXECUTE FUNCTION update_user_data_ts();
@@ -20334,7 +20724,7 @@ ALTER TABLE public.login_logs ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "login_logs_own_select" ON public.login_logs
   FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "login_logs_own_insert" ON public.login_logs
-  FOR INSERT WITH CHECK (true);
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE INDEX IF NOT EXISTS idx_login_logs_user ON public.login_logs(user_id, created_at DESC);
 ══ end SQL ══ -->
 </body>

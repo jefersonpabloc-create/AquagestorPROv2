@@ -7640,12 +7640,15 @@ function registrarMortalidade() {
     let lote = lotes.find(l => l.id === info.loteId);
     let tanque = _acharTanqueNoLote(lote, tanqueNum);
     
-    if (tanque.qtdPeixes < mortos) { showMessage("Mortalidade maior que população", true); return; }
-    
+    // A contagem do tanque é estimativa (povoamento sem contagem exata):
+    // mortalidade acima do registrado é concretizada, como na venda.
+    // O tanque zera, sem ficar negativo, e o histórico guarda os mortos reais.
+    const excedeuPopulacao = mortos > (tanque.qtdPeixes || 0);
+
     // Registrar no lote
     let qtdAntes = tanque.qtdPeixes;
     tanque.mortalidade = (tanque.mortalidade || 0) + mortos;
-    tanque.qtdPeixes -= mortos;
+    tanque.qtdPeixes = Math.max(0, (tanque.qtdPeixes || 0) - mortos);
     
     // ── Atualizar biomassa proporcionalmente ──
     // Se aveva 600 peixes com 540kg biomassa, e 460 morrem (ficam 140),
@@ -7676,7 +7679,9 @@ function registrarMortalidade() {
     saveData("historicoMortalidade", historico);
     
     saveData("lotes", lotes);
-    showMessage(`⚠️ ${mortos} peixes mortos registrados em ${dr.quando.toLocaleDateString()}`);
+    showMessage(excedeuPopulacao
+        ? `⚠️ ${mortos} peixes mortos registrados em ${dr.quando.toLocaleDateString()} — passou da contagem estimada do tanque, que ficou zerado.`
+        : `⚠️ ${mortos} peixes mortos registrados em ${dr.quando.toLocaleDateString()}`);
     
     // Atualizar todas as interfaces
     renderTanques();

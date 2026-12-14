@@ -13772,7 +13772,7 @@ function atualizarResumoMultiTanque() {
     div.innerHTML =
       `<strong style="color:var(--blue)">Total: ${fmtBR(totalKg,1)} kg · ~${totalPc} peixes</strong>` +
       origens.map(o => `<div style="margin-top:2px;">• ${escHtml(o.tanque)}: ${fmtBR(o.kg,1)}kg ≈ ${o.qtdPeixes} pçs (${Math.round(o.pesoMedio)}g)</div>`).join('') +
-      (acimaEstoque.length ? `<div style="color:var(--red);margin-top:4px;">⛔ Acima do estoque: ${acimaEstoque.map(o=>escHtml(o.tanque)+' ('+o.qtdPeixes+' > '+o.qtdDisponivel+' peixes)').join(', ')}</div>` :
+      (acimaEstoque.length ? `<div style="color:var(--amber);margin-top:4px;">⚠️ Acima da contagem registrada: ${acimaEstoque.map(o=>escHtml(o.tanque)+' ('+o.qtdPeixes+' > '+o.qtdDisponivel+' peixes)').join(', ')} — a venda é concretizada e o tanque zera</div>` :
        (excedeu.length ? `<div style="color:var(--amber);margin-top:4px;">⚠️ ${excedeu.map(o=>escHtml(o.tanque)).join(', ')} ficará(ão) vazio(s)</div>` : ''));
 }
 window.atualizarResumoMultiTanque = atualizarResumoMultiTanque;
@@ -13816,7 +13816,7 @@ function _resolverOrigemAtiva(lotes, tanque, loteId, tid) {
     (lotes || []).forEach(lote => {
         if (loteId !== null && loteId !== undefined && loteId !== '' && String(lote.id) !== String(loteId)) return;
         (lote.tanques || []).forEach(t => {
-            if (t.num !== tanque || !_tanqueAtivo(t)) return;
+            if (t.num !== tanque || t.despescado === true) return;
             if (tid && _tidTanque(lote, t) !== tid) return;
             candidatos.push({ lote, tanqueObj: t });
         });
@@ -13847,9 +13847,12 @@ function _validarOrigensVenda(origens, lotes) {
         o.tid = _tidTanque(resolvida.lote, resolvida.tanqueObj);
         o.qtdDisponivel = resolvida.tanqueObj.qtdPeixes || 0;
         if (!(o.qtdPeixes > 0)) return `Informe a quantidade de peixes (ou o peso médio) da venda do tanque ${o.tanque}.`;
-        if (o.qtdPeixes > o.qtdDisponivel) {
-            return `Venda maior que o estoque do tanque ${o.tanque}: ${o.qtdPeixes} peixes informados/estimados, mas há ${o.qtdDisponivel}. Confira kg, peso médio e quantidade.`;
-        }
+        // Contagem de peixes é ESTIMATIVA (povoamento sem contar, peso médio):
+        // venda acima do registrado é permitida e concretizada. O tanque
+        // zera (não fica negativo) e guardamos quanto foi baixado de fato,
+        // para o estorno devolver só o que saiu do registro.
+        o.excedeuEstoque = o.qtdPeixes > o.qtdDisponivel;
+        o.qtdBaixaReal = Math.min(o.qtdPeixes, o.qtdDisponivel);
         if (!(o.pesoMedio > 0) && o.kg > 0 && o.qtdPeixes > 0) o.pesoMedio = o.kg / o.qtdPeixes * 1000;
         o.custoPorKg = _custoKgLoteSeguro(resolvida.lote);
         o.custoTotal = (o.kg || 0) * o.custoPorKg;
@@ -13982,7 +13985,7 @@ function registrarVenda() {
             let loteAtualizado = { ...l };
             loteAtualizado.tanques = l.tanques.map(t => {
                 const org = doLote.find(o => o.tanque === t.num && (!o.tid || _tidTanque(l, t) === o.tid));
-                if (!org || t.despescado || !(t.qtdPeixes > 0)) return t;
+                if (!org || t.despescado) return t;
                 const novaQtd = Math.max(0, (t.qtdPeixes || 0) - org.qtdPeixes);
                 const pmT = org.pesoMedio > 0 ? org.pesoMedio : (t.ultimoPesoMedio || 0);
                 return { ...t, qtdPeixes: novaQtd, ultimaBiomassa: novaQtd * pmT / 1000,
@@ -14028,7 +14031,7 @@ function registrarVenda() {
         // tanqueOrigem: mantido para compatibilidade com vendas antigas.
         // origens[]: detalhe por tanque, usado na baixa e no estorno.
         tanqueOrigem: (_origens.length === 1 ? _origens[0].tanque : (tanque || (_origens[0] && _origens[0].tanque) || '')),
-        origens: _origens.map(o => ({ tanque:o.tanque, loteId:o.loteId ?? null, tid:o.tid || '', kg:o.kg, qtdPeixes:o.qtdPeixes, pesoMedio:o.pesoMedio, custoPorKg:o.custoPorKg || 0, custoTotal:o.custoTotal || 0 })),
+        origens: _origens.map(o => ({ tanque:o.tanque, loteId:o.loteId ?? null, tid:o.tid || '', kg:o.kg, qtdPeixes:o.qtdPeixes, qtdBaixaReal:(o.qtdBaixaReal ?? o.qtdPeixes), excedeuEstoque:!!o.excedeuEstoque, pesoMedio:o.pesoMedio, custoPorKg:o.custoPorKg || 0, custoTotal:o.custoTotal || 0 })),
         multiTanque: _origens.length > 1,
         loteId,
         categoria, pesoMedio: pm, qtdPeixes, kgVendidos: kgVivo,
@@ -14078,6 +14081,8 @@ function registrarVenda() {
     renderLotes && renderLotes();
     atualizarDashboard && atualizarDashboard();
     showMessage(`✅ Venda registrada! ${fmtR$(valorTotal)} · Lucro: ${fmtR$(lucroEstimado)}`);
+    const _exc = _origens.filter(o => o.excedeuEstoque);
+    if (_exc.length) setTimeout(() => showMessage(`⚠️ ${_exc.map(o=>o.tanque).join(', ')}: venda acima da contagem registrada — tanque zerado, venda concretizada.`, 'warning'), 1400);
 }
 
 // ── Renderizar Vendas ──────────────────────────────────────────────────
@@ -14356,7 +14361,7 @@ function excluirVenda(id) {
             if (venda && (venda.tipoProduto === 'vivo' || venda.tipoProduto === 'file' || !venda.tipoProduto)) {
                 let devolucoes = Array.isArray(venda.origens) && venda.origens.length
                     ? venda.origens.map(o => ({ tanque:o.tanque, loteId:(o.loteId ?? venda.loteId ?? null),
-                                                tid:o.tid || '', qtd:o.qtdPeixes||0,
+                                                tid:o.tid || '', qtd:(o.qtdBaixaReal ?? o.qtdPeixes)||0, qtdVenda:o.qtdPeixes||0,
                                                 kg:o.kg||0, pesoMedio:o.pesoMedio||0 }))
                     : (venda.tanqueOrigem
                         ? [{ tanque: venda.tanqueOrigem, loteId:(venda.loteId ?? null), tid:'',
@@ -14408,7 +14413,7 @@ function excluirVenda(id) {
                             novo.biometrias = novo.biometrias.filter(b => {
                                 if (b.origem !== 'venda' || b.data !== venda.data) return true;
                                 return !doLote.some(d => d.tanque === b.tanque &&
-                                    String(b.observacao || '').includes(d.qtd + ' peixes'));
+                                    String(b.observacao || '').includes((d.qtdVenda ?? d.qtd) + ' peixes'));
                             });
                         }
                         if (mexeu) novo.qtdTotal = novo.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);

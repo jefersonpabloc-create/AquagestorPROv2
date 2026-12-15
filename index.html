@@ -4288,7 +4288,7 @@ function showConfirm({ title, msg, icon = '⚠️', type = 'warn', okLabel = '�
 
 function isTanqueOcupado(numTanque) {
     let lotes = loadData("lotes");
-    return lotes.some(l => l.tanques.some(t => t.num === numTanque && _tanqueAtivo(t)));
+    return lotes.some(l => l.tanques.some(t => t.num === numTanque && _tanqueOcupadoOuConferir(t)));
 }
 
 // ══ Identidade de tanque: ESTRUTURA vs POVOAMENTO ═════════════════════
@@ -4304,6 +4304,22 @@ function _tanqueAtivo(t) {
 }
 window._tanqueAtivo = _tanqueAtivo;
 
+// Conferir saldo: venda/mortalidade zerou a contagem ESTIMADA, mas o
+// piscicultor ainda não confirmou se sobrou peixe no tanque. Nesse estado
+// o tanque NÃO está livre: não pode receber povoamento novo nem sumir das
+// listas de venda/mortalidade/alimentação. Só sai daqui quando ele informa
+// quantos sobraram (volta a ativo) ou despesca (encerra, fantasma fora
+// dos custos). Tratos automáticos continuam só para tanque ativo, porque
+// a quantidade restante é desconhecida.
+function _tanqueConferirSaldo(t) {
+    return !!t && t.despescado !== true && (t.qtdPeixes || 0) === 0 && t.conferirSaldo === true;
+}
+function _tanqueOcupadoOuConferir(t) {
+    return _tanqueAtivo(t) || _tanqueConferirSaldo(t);
+}
+window._tanqueConferirSaldo = _tanqueConferirSaldo;
+window._tanqueOcupadoOuConferir = _tanqueOcupadoOuConferir;
+
 // Identificador único do povoamento (fallback para dados legados sem tid)
 function _tidTanque(lote, t) {
     if (t && t.tid) return t.tid;
@@ -4318,6 +4334,7 @@ window._tidTanque = _tidTanque;
 function _acharTanqueNoLote(lote, num) {
     if (!lote || !lote.tanques) return null;
     return lote.tanques.find(t => t.num === num && _tanqueAtivo(t))
+        || lote.tanques.find(t => t.num === num && _tanqueConferirSaldo(t))
         || lote.tanques.find(t => t.num === num)
         || null;
 }
@@ -4327,18 +4344,22 @@ function getInfoTanqueOcupado(numTanque) {
     // Povoamento ATIVO da estrutura. Havendo mais de um por inconsistência,
     // prevalece o de maior quantidade.
     let lotes = loadData("lotes");
-    let melhor = null;
+    let melhor = null, conferir = null;
     for (let l of lotes) {
         for (let tanque of l.tanques) {
-            if (tanque.num === numTanque && _tanqueAtivo(tanque)) {
+            if (tanque.num !== numTanque) continue;
+            if (_tanqueAtivo(tanque)) {
                 if (!melhor || tanque.qtdPeixes > melhor.qtdPeixes) {
                     melhor = { loteId: l.id, qtdPeixes: tanque.qtdPeixes, lote: l,
                                tanque, tid: _tidTanque(l, tanque) };
                 }
+            } else if (_tanqueConferirSaldo(tanque) && !conferir) {
+                conferir = { loteId: l.id, qtdPeixes: 0, lote: l,
+                             tanque, tid: _tidTanque(l, tanque), conferirSaldo: true };
             }
         }
     }
-    return melhor;
+    return melhor || conferir;
 }
 
 // Busca pelo tid — identifica o povoamento sem ambiguidade
@@ -4896,14 +4917,19 @@ function _renderTanquesSync() {
         div.innerHTML = items.map(({ t, ocupado, info, loteLabel, pesoMedio, gpd, gpdReal, biomassaKg, racaDiaria, coposDia, qtdPeixes }) => {
             // Detectar se o tanque está em mais de um lote (dados corrompidos)
             let allOcup = typeof getInfoTanqueOcupadoAll === 'function' ? getInfoTanqueOcupadoAll(t.num) : (info ? [info] : []);
-            let badge = ocupado
+            let conferir = !!(info && info.conferirSaldo);
+            let badge = conferir
+                ? `<span class="badge-ocupado" style="background:rgba(245,158,11,.2);border:1px solid var(--amber);">⚠️ Conferir saldo · Lote #${loteLabel}</span>`
+                : ocupado
                 ? (allOcup.length > 1
                     ? `<span class="badge-ocupado" style="background:rgba(239,68,68,.2);border:1px solid var(--red);">⚠️ ${allOcup.length} lotes: ${allOcup.map(a=>'#'+(String(a.loteId).length<=6?a.loteId:String(a.loteId).slice(-4))).join(', ')}</span>`
                     : `<span class="badge-ocupado">🐟 Lote #${loteLabel}</span>`)
                 : `<span class="badge-disponivel">✅ Livre</span>`;
 
             // ── Linha de info básica — agora inclui biomassa ──
-            let subInfo = info
+            let subInfo = conferir
+                ? `Contagem zerada — confira se sobrou peixe; se acabou, despesque · ${t.vol}m³ · ${t.malha||'-'} · ${t.material}`
+                : info
                 ? `${qtdPeixes} peixes · ${pesoMedio.toFixed(0)}g · ⚖️ ${biomassaKg.toFixed(1)}kg · ${t.vol}m³ · ${t.malha||'-'} · ${t.material}`
                 : `${t.vol}m³ · ${t.malha||'-'} · ${t.material}`;
 
@@ -4927,6 +4953,7 @@ function _renderTanquesSync() {
 
             let actions = `<div class="list-item-actions" style="flex-shrink:0;">`;
             actions += `<button onclick="verLinhagemTanque('${t.num}')" class="btn-outline btn-xs" title="Ver de onde vieram os peixes e os custos">🌳 Linhagem</button>`;
+            if (conferir) actions += `<button onclick="_modalConfirmarTanqueVazio('${t.num}')" class="btn-outline btn-xs">🐟 Sobrou peixe</button>`;
             if (ocupado) actions += `<button onclick="liberarTanque('${t.num}')" class="btn-success btn-xs">🎣 Despescar</button>`;
             actions += `<button onclick="excluirTanque(${t.id})" class="btn-danger btn-xs">🗑️</button></div>`;
 
@@ -4999,6 +5026,7 @@ function liberarTanque(numTanque) {
             // Ajuste de contagem: peixe fantasma da estimativa inicial.
             // Fora de biomassa/custo/kg/CA — vale a quantidade real vendida.
             tanqueRemovido.qtdFantasmaAjuste = peixesRemovidos;
+            delete tanqueRemovido.conferirSaldo;
             tanqueRemovido.motivoDespesca = 'ajuste_contagem';
             tanqueRemovido.qtdPeixes = 0;
             tanqueRemovido.ultimaBiomassa = 0;
@@ -7652,11 +7680,15 @@ function registrarMortalidade() {
     // mortalidade acima do registrado é concretizada, como na venda.
     // O tanque zera, sem ficar negativo, e o histórico guarda os mortos reais.
     const excedeuPopulacao = mortos > (tanque.qtdPeixes || 0);
+    const _qtdAntesMort = tanque.qtdPeixes || 0;
 
     // Registrar no lote
     let qtdAntes = tanque.qtdPeixes;
     tanque.mortalidade = (tanque.mortalidade || 0) + mortos;
     tanque.qtdPeixes = Math.max(0, (tanque.qtdPeixes || 0) - mortos);
+    // Zerou a estimativa: pode ter sobrado peixe — tanque fica em
+    // "conferir saldo" até ele informar o restante ou despescar.
+    if (_qtdAntesMort > 0 && tanque.qtdPeixes === 0) tanque.conferirSaldo = true;
     
     // ── Atualizar biomassa proporcionalmente ──
     // Se aveva 600 peixes com 540kg biomassa, e 460 morrem (ficam 140),
@@ -7698,6 +7730,9 @@ function registrarMortalidade() {
     atualizarDashboard();
     atualizarSelectTanques("mortTanque", "ocupados");
     
+    if (_qtdAntesMort > 0 && tanque.qtdPeixes === 0 && typeof _modalConfirmarTanqueVazio === 'function') {
+        setTimeout(() => _modalConfirmarTanqueVazio(tanqueNum), 600);
+    }
     // Limpar campo
     document.getElementById("mortQtde").value = "";
     let motivoEl = document.getElementById("motivoMorte");
@@ -14001,8 +14036,12 @@ function registrarVenda() {
                 if (!org || t.despescado) return t;
                 const novaQtd = Math.max(0, (t.qtdPeixes || 0) - org.qtdPeixes);
                 const pmT = org.pesoMedio > 0 ? org.pesoMedio : (t.ultimoPesoMedio || 0);
-                return { ...t, qtdPeixes: novaQtd, ultimaBiomassa: novaQtd * pmT / 1000,
+                const atualizado = { ...t, qtdPeixes: novaQtd, ultimaBiomassa: novaQtd * pmT / 1000,
                          ultimoPesoMedio: pmT, ultimaBiometriaData: data };
+                // Zerou a estimativa: pode ter sobrado peixe. Fica em
+                // "conferir saldo" (não livre) até ele confirmar.
+                if ((t.qtdPeixes || 0) > 0 && novaQtd === 0) atualizado.conferirSaldo = true;
+                return atualizado;
             });
 
             if (!loteAtualizado.biometrias) loteAtualizado.biometrias = [];
@@ -14033,7 +14072,9 @@ function registrarVenda() {
                 return (tZ && (tZ.qtdPeixes||0) === 0 && !tZ.despescado) ? tZ : null;
             })
             .filter(Boolean);
-        zerados.forEach((t, i) => setTimeout(() => _modalConfirmarTanqueVazio(t.num), 600 + i*400));
+        // Um modal por vez, em fila: abrir todos de uma vez fazia um
+        // apagar o outro e só o último tanque era conferido.
+        setTimeout(() => _filaModalTanqueVazio(zerados.map(t => t.num)), 600);
     }
 
     let vendas = loadVendas();
@@ -16790,6 +16831,18 @@ function _confirmarPagParcela(dividaId, parcelaNum, origem) {
 window._confirmarPagParcela = _confirmarPagParcela;
 
 // ── Modal: tanque zerou após venda — confirmar se esvaziou ou ainda tem peixes ──
+let _filaTanqueVazio = [];
+function _filaModalTanqueVazio(nums) {
+    _filaTanqueVazio = (nums || []).slice();
+    const proximo = _filaTanqueVazio.shift();
+    if (proximo) _modalConfirmarTanqueVazio(proximo);
+}
+function _proximoModalTanqueVazio() {
+    const proximo = _filaTanqueVazio.shift();
+    if (proximo) setTimeout(() => _modalConfirmarTanqueVazio(proximo), 350);
+}
+window._filaModalTanqueVazio = _filaModalTanqueVazio;
+
 function _modalConfirmarTanqueVazio(tanqueNum) {
     let ant = document.getElementById('_modalTanqueVazio');
     if (ant) ant.remove();
@@ -16800,7 +16853,7 @@ function _modalConfirmarTanqueVazio(tanqueNum) {
         <div style="background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:390px;box-shadow:0 8px 32px rgba(0,0,0,.5);">
             <div style="font-size:1rem;font-weight:800;margin-bottom:6px;">🐟 Tanque ${tanqueNum} — verificar estoque</div>
             <div style="font-size:.82rem;color:var(--text2);margin-bottom:16px;">
-                Após esta venda o sistema registra <strong>0 peixes</strong> no tanque ${tanqueNum}.<br><br>
+                A contagem estimada do tanque ${tanqueNum} zerou (<strong>0 peixes</strong> registrados).<br><br>
                 O tanque ficou completamente vazio, ou ainda restam peixes que não foram vendidos?
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
@@ -16822,8 +16875,8 @@ function _modalConfirmarTanqueVazio(tanqueNum) {
                         🐟 Corrigir — manter peixes no tanque
                     </button>
                 </div>
-                <button class="btn-outline" style="padding:10px;font-size:.78rem;" onclick="document.getElementById('_modalTanqueVazio').remove()">
-                    ✕ Fechar sem alterar
+                <button class="btn-outline" style="padding:10px;font-size:.78rem;" onclick="document.getElementById('_modalTanqueVazio').remove(); _proximoModalTanqueVazio();">
+                    ✕ Vou conferir depois (tanque fica aguardando)
                 </button>
             </div>
         </div>`;
@@ -16832,6 +16885,10 @@ function _modalConfirmarTanqueVazio(tanqueNum) {
 }
 
 function _confirmarTanqueVazio(tanqueNum, esvaziado, qtdRestante, pesoRestante) {
+    if (!esvaziado && !(qtdRestante > 0)) {
+        showMessage('Informe quantos peixes sobraram, ou feche para conferir depois.', true);
+        return;
+    }
     document.getElementById('_modalTanqueVazio')?.remove();
     let lotes = loadData('lotes') || [];
 
@@ -16839,10 +16896,10 @@ function _confirmarTanqueVazio(tanqueNum, esvaziado, qtdRestante, pesoRestante) 
     // lotes (histórico de classificações anteriores). Aplicar a correção em
     // todos duplicava os peixes — o tanque passava a existir em 2 lotes ao
     // mesmo tempo. Só o lote ATIVO (não despescado) deve ser atualizado.
-    let loteAtivoId = null;
+    let loteAtivoId = null, tidAlvo = null;
     for (let l of lotes) {
-        let t = (l.tanques || []).find(t => t.num === tanqueNum && _tanqueAtivo(t));
-        if (t) { loteAtivoId = l.id; break; }
+        let t = (l.tanques || []).find(t => t.num === tanqueNum && _tanqueOcupadoOuConferir(t));
+        if (t) { loteAtivoId = l.id; tidAlvo = _tidTanque(l, t); break; }
     }
     // Se não há lote ativo (todos despescados), usar o mais recente que tenha o tanque
     if (loteAtivoId === null) {
@@ -16857,17 +16914,22 @@ function _confirmarTanqueVazio(tanqueNum, esvaziado, qtdRestante, pesoRestante) 
 
         let loteAtualizado = { ...l };
         loteAtualizado.tanques = l.tanques.map(t => {
-            if (t.num !== tanqueNum) return t;
+            // Só o povoamento alvo (tid): o mesmo número pode ter ciclos
+            // antigos no lote, e tocar neles duplicava peixe.
+            if (t.num !== tanqueNum || (tidAlvo && _tidTanque(l, t) !== tidAlvo)) return t;
             if (esvaziado) {
-                // Marcar como despescado
-                return { ...t, qtdPeixes: 0, ultimaBiomassa: 0, despescado: true,
+                const encerrado = { ...t, qtdPeixes: 0, ultimaBiomassa: 0, despescado: true,
                     motivoDespesca: 'venda_total', dataClassificacao: new Date().toLocaleString('pt-BR') };
+                delete encerrado.conferirSaldo;
+                return encerrado;
             } else {
                 // Corrigir com os peixes restantes informados
                 let pm = pesoRestante > 0 ? pesoRestante : (t.ultimoPesoMedio || 0);
                 let novaBiomassa = parseFloat(((qtdRestante * pm) / 1000).toFixed(2));
-                return { ...t, qtdPeixes: qtdRestante, ultimaBiomassa: novaBiomassa,
+                const corrigido = { ...t, qtdPeixes: qtdRestante, ultimaBiomassa: novaBiomassa,
                     ultimoPesoMedio: pm > 0 ? pm : t.ultimoPesoMedio };
+                delete corrigido.conferirSaldo;
+                return corrigido;
             }
         });
         loteAtualizado.qtdTotal = loteAtualizado.tanques.reduce((s,t) => s+(t.qtdPeixes||0), 0);
@@ -16885,6 +16947,7 @@ function _confirmarTanqueVazio(tanqueNum, esvaziado, qtdRestante, pesoRestante) 
     } else if (qtdRestante > 0) {
         showMessage(`✅ Tanque ${tanqueNum} corrigido — ${qtdRestante} peixes mantidos.`);
     }
+    _proximoModalTanqueVazio();
 }
 window._modalConfirmarTanqueVazio = _modalConfirmarTanqueVazio;
 window._confirmarTanqueVazio = _confirmarTanqueVazio;

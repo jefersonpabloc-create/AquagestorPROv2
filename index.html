@@ -3359,7 +3359,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
     </div>
     <div id="formVenda" class="form-collapse">
       <div class="card" style="border-left:3px solid var(--green);margin-top:4px;">
-        <div class="card-title">🛒 Nova Venda de Peixe</div>
+        <div class="card-title" id="tituloFormVenda">🛒 Nova Venda de Peixe</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div class="field"><label>Cliente *</label>
             <input type="text" id="vCliente" placeholder="Nome do cliente" list="clientesSuggestions" oninput="preencherDadosCliente()" autocomplete="off">
@@ -3456,8 +3456,8 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         <div class="field"><label>Observações</label><input type="text" id="vObs" placeholder="observações opcionais"></div>
         <div id="vendaPreview" style="background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.25);border-radius:var(--r-sm);padding:12px;margin:8px 0;font-size:.82rem;display:none;"></div>
         <div style="display:flex;gap:8px;margin-top:8px;">
-          <button onclick="registrarVenda()" class="btn-success" style="flex:1;">💰 Registrar Venda</button>
-          <button onclick="toggleFinForm('formVenda')" class="btn-outline btn-sm">✕</button>
+          <button onclick="registrarVenda()" id="btnRegistrarVenda" class="btn-success" style="flex:1;">💰 Registrar Venda</button>
+          <button onclick="cancelarFormVenda()" class="btn-outline btn-sm">✕</button>
         </div>
       </div>
     </div>
@@ -13924,6 +13924,208 @@ function _idUnicoNumerico() {
     return Date.now() * 1000 + Math.floor(Math.random() * 1000);
 }
 
+
+// ══ Editar venda ═══════════════════════════════════════════════════════
+// Reaproveita o formulário de nova venda, pré-preenchido. Ao salvar,
+// registrarVenda() estorna a baixa antiga EM MEMÓRIA e aplica a nova uma
+// única vez (salva lotes/vendas uma vez só, com a fila de sync normal).
+// Se a validação falhar, nada é gravado e a venda original fica intacta.
+let _editandoVendaId = null;
+
+function _atualizarModoEdicaoVenda() {
+    const titulo = document.getElementById('tituloFormVenda');
+    const btn = document.getElementById('btnRegistrarVenda');
+    if (_editandoVendaId) {
+        if (titulo) titulo.textContent = '✏️ Editar Venda';
+        if (btn) btn.textContent = '💾 Salvar Alterações';
+    } else {
+        if (titulo) titulo.textContent = '🛒 Nova Venda de Peixe';
+        if (btn) btn.textContent = '💰 Registrar Venda';
+    }
+}
+
+function cancelarFormVenda() {
+    _editandoVendaId = null;
+    _atualizarModoEdicaoVenda();
+    toggleFinForm('formVenda');
+}
+window.cancelarFormVenda = cancelarFormVenda;
+
+// Estorna as origens de uma venda sobre uma CÓPIA dos lotes (não salva).
+// Devolve só a baixa real (qtdBaixaReal): peixe que só existia na
+// estimativa não volta para o tanque. Remove a biometria automática da
+// venda, igual ao excluir. Se o tanque voltar a ter peixes, sai do
+// "conferir saldo".
+function _estornarOrigensVendaEmMemoria(venda, lotes) {
+    if (!venda || !(venda.tipoProduto === 'vivo' || venda.tipoProduto === 'file' || !venda.tipoProduto)) return lotes;
+    let devolucoes = Array.isArray(venda.origens) && venda.origens.length
+        ? venda.origens.map(o => ({ tanque:o.tanque, loteId:(o.loteId ?? venda.loteId ?? null),
+                                    tid:o.tid || '', qtd:(o.qtdBaixaReal ?? o.qtdPeixes)||0, qtdVenda:o.qtdPeixes||0,
+                                    kg:o.kg||0, pesoMedio:o.pesoMedio||0 }))
+        : (venda.tanqueOrigem
+            ? [{ tanque: venda.tanqueOrigem, loteId:(venda.loteId ?? null), tid:'',
+                 qtd: venda.qtdPeixes||0, qtdVenda: venda.qtdPeixes||0, kg: venda.kgVendidos||0, pesoMedio: venda.pesoMedio||0 }]
+            : []);
+    if (!devolucoes.length) return lotes;
+    // Vendas antigas sem loteId: resolver para UM povoamento (mesma regra
+    // do excluir: despescado por venda total > ativo > mais recente).
+    devolucoes.forEach(dev => {
+        if (dev.loteId !== null && dev.loteId !== undefined && dev.loteId !== '') return;
+        const candidatos = [];
+        lotes.forEach(l => (l.tanques || []).forEach(t => {
+            if (t.num !== dev.tanque) return;
+            if (dev.tid && _tidTanque(l,t) !== dev.tid) return;
+            let prioridade = 3;
+            if (t.despescado && t.motivoDespesca === 'venda_total') prioridade = 0;
+            else if (_tanqueAtivo(t)) prioridade = 1;
+            else if (!t.despescado) prioridade = 2;
+            candidatos.push({ loteId:l.id, tid:_tidTanque(l,t), prioridade });
+        }));
+        candidatos.sort((a,b) => a.prioridade - b.prioridade || Number(b.loteId||0) - Number(a.loteId||0));
+        if (candidatos.length) { dev.loteId = candidatos[0].loteId; dev.tid = candidatos[0].tid; }
+    });
+    return lotes.map(l => {
+        const doLote = devolucoes.filter(d => String(d.loteId) === String(l.id));
+        if (!doLote.length) return l;
+        let novo = { ...l };
+        let mexeu = false;
+        novo.tanques = l.tanques.map(t => {
+            const dev = doLote.find(d => d.tanque === t.num && (!d.tid || _tidTanque(l,t) === d.tid));
+            if (!dev) return t;
+            mexeu = true;
+            const novaQtd = (t.qtdPeixes || 0) + dev.qtd;
+            const pm = t.ultimoPesoMedio || dev.pesoMedio || 0;
+            const novaBio = pm > 0 ? (novaQtd * pm / 1000)
+                                   : (t.ultimaBiomassa || 0) + dev.kg;
+            const reativa = (t.despescado && t.motivoDespesca === 'venda_total')
+                ? { despescado: false, motivoDespesca: null } : {};
+            const saiConferir = novaQtd > 0 ? { conferirSaldo: false } : {};
+            return { ...t, ...reativa, ...saiConferir, qtdPeixes: novaQtd,
+                     ultimaBiomassa: parseFloat(novaBio.toFixed(2)) };
+        });
+        if (Array.isArray(novo.biometrias)) {
+            novo.biometrias = novo.biometrias.filter(b => {
+                if (b.origem !== 'venda' || b.data !== venda.data) return true;
+                return !doLote.some(d => d.tanque === b.tanque &&
+                    String(b.observacao || '').includes((d.qtdVenda ?? d.qtd) + ' peixes'));
+            });
+        }
+        if (mexeu) novo.qtdTotal = novo.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+        return novo;
+    });
+}
+
+function editarVenda(id) {
+    const venda = loadVendas().find(v => v.id === id);
+    if (!venda) { showMessage('Venda não encontrada', true); return; }
+    _editandoVendaId = id;
+    const set = (elId, valor) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.value = (valor === null || valor === undefined) ? '' : String(valor).replace('.', ',');
+        if (el.dataset) el.dataset.auto = '0'; // pré-preenchido = manual, cálculo automático não sobrescreve
+    };
+    atualizarSelectVenda();
+    atualizarDatalistClientes();
+    set('vCliente', venda.cliente || '');
+    set('vTelefone', venda.telefone || '');
+    set('vCidade', venda.cidade || '');
+    const elData = document.getElementById('vData');
+    if (elData) elData.value = venda.data || '';
+    const tipo = venda.tipoProduto || 'vivo';
+    const elTipo = document.getElementById('vTipoProduto');
+    if (elTipo) elTipo.value = tipo;
+    toggleCamposVenda();
+
+    const origens = Array.isArray(venda.origens) ? venda.origens : [];
+    if (tipo === 'vivo' && origens.length > 1) {
+        // Multi-tanque: reabre as linhas com tanque + kg de cada origem.
+        // A quantidade de peixes de cada tanque é recalculada pelos kg e
+        // pelo peso médio atual dele (mesma regra da venda nova multi).
+        if (!_multiTanqueAtivo) toggleMultiTanque();
+        const lista = document.getElementById('multiTanqueLista');
+        if (lista) lista.innerHTML = '';
+        origens.forEach(o => {
+            addLinhaMultiTanque();
+            const linhas = document.querySelectorAll('.mt-linha');
+            const linha = linhas[linhas.length - 1];
+            if (!linha) return;
+            const sel = linha.querySelector('.mt-tanque');
+            const kgEl = linha.querySelector('.mt-kg');
+            if (sel) {
+                let op = [...sel.options].find(x => x.value === String(o.tanque) &&
+                    String(x.getAttribute('data-lote')) === String(o.loteId ?? '') &&
+                    (!o.tid || x.getAttribute('data-tid') === o.tid))
+                    || [...sel.options].find(x => x.value === String(o.tanque));
+                if (!op) {
+                    op = document.createElement('option');
+                    op.value = o.tanque;
+                    op.textContent = o.tanque + ' (origem atual)';
+                    op.setAttribute('data-lote', o.loteId ?? '');
+                    op.setAttribute('data-tid', o.tid || '');
+                    op.setAttribute('data-peso', o.pesoMedio || 0);
+                    op.setAttribute('data-qtd', 0);
+                    sel.appendChild(op);
+                }
+                sel.value = op.value;
+                sel.selectedIndex = [...sel.options].indexOf(op);
+            }
+            if (kgEl) kgEl.value = String(o.kg || '').replace('.', ',');
+        });
+        atualizarResumoMultiTanque();
+        setTimeout(() => showMessage('✏️ Editando venda de vários tanques: os peixes de cada tanque são recalculados pelos kg e peso médio atual.', 'warning'), 300);
+    } else {
+        if (_multiTanqueAtivo) {
+            const lista = document.getElementById('multiTanqueLista');
+            if (lista) lista.innerHTML = '';
+            toggleMultiTanque();
+        }
+        const tanqueAtual = (origens[0] && origens[0].tanque) || venda.tanqueOrigem || '';
+        const sel = document.getElementById('vTanque');
+        if (sel && tanqueAtual) {
+            if (![...sel.options].some(x => x.value === String(tanqueAtual))) {
+                const op = document.createElement('option');
+                op.value = tanqueAtual;
+                op.textContent = tanqueAtual + ' (origem atual)';
+                sel.appendChild(op);
+            }
+            sel.value = tanqueAtual;
+        }
+    }
+
+    if (tipo === 'vivo') {
+        const elCat = document.getElementById('vCategoria');
+        if (elCat && venda.categoria) elCat.value = venda.categoria;
+        set('vPesoMedio', venda.pesoMedio ? Math.round(venda.pesoMedio) : '');
+        set('vQtdPeixes', venda.qtdPeixes || '');
+        set('vKg', venda.kgVendidos || '');
+        set('vValorKg', venda.valorKg || '');
+    } else if (tipo === 'file') {
+        set('vRendimento', venda.rendimento || 33);
+        set('vQtdPeixesFile', venda.qtdPeixes || '');
+        set('vPesoMedioFile', venda.pesoMedio ? Math.round(venda.pesoMedio) : '');
+        set('vKgFile', venda.kgProdutoBruto || '');
+        set('vValorKgFile', venda.valorKg || '');
+    } else if (tipo === 'saco') {
+        set('vQtdSacos', venda.kgProdutoBruto || '');
+        set('vPrecoSaco', venda.valorKg || '');
+    }
+    const elPgto = document.getElementById('vPagamento');
+    if (elPgto && venda.formaPagamento) elPgto.value = venda.formaPagamento;
+    const elPago = document.getElementById('vPago');
+    if (elPago) elPago.value = venda.pago || 'pendente';
+    set('vValorPago', venda.pago === 'parcial' ? (venda.valorPago || '') : '');
+    toggleCampoValorPago();
+    set('vObs', venda.observacoes || '');
+
+    _atualizarModoEdicaoVenda();
+    const form = document.getElementById('formVenda');
+    if (form && !form.classList.contains('open')) toggleFinForm('formVenda');
+    if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    calcularVendaAuto();
+}
+window.editarVenda = editarVenda;
+
 function registrarVenda() {
     _flushCalcVenda();
     let cliente  = (document.getElementById('vCliente')?.value || '').trim();
@@ -13935,6 +14137,18 @@ function registrarVenda() {
     let pago     = document.getElementById('vPago')?.value || 'pago';
     let obs      = document.getElementById('vObs')?.value || '';
     const tipoProduto = document.getElementById('vTipoProduto')?.value || 'vivo';
+    const _editId = _editandoVendaId;
+    const _vendaAntiga = _editId ? loadVendas().find(v => v.id === _editId) : null;
+    if (_editId && !_vendaAntiga) {
+        _editandoVendaId = null; _atualizarModoEdicaoVenda();
+        showMessage('⛔ A venda que estava sendo editada não foi encontrada. Nada foi alterado.', true);
+        return;
+    }
+    // Quanto já entrou no caixa/banco por esta venda (para não perder
+    // nem duplicar recebimento ao editar).
+    const _jaRecebido = _vendaAntiga
+        ? (_vendaAntiga.pago === 'pago' ? (_vendaAntiga.valorTotal || 0) : (_vendaAntiga.valorPago || 0))
+        : 0;
 
     if (!cliente) { showMessage('Informe o nome do cliente', true); return; }
     if (!data)    { showMessage('Informe a data da venda', true); return; }
@@ -13957,6 +14171,7 @@ function registrarVenda() {
     }
 
     let lotes = loadData('lotes') || [];
+    if (_vendaAntiga) lotes = _estornarOrigensVendaEmMemoria(_vendaAntiga, lotes);
     let custoPorKgProd = 0;
     let loteId = null;
 
@@ -13977,6 +14192,7 @@ function registrarVenda() {
         if (kgVivo <= 0) { showMessage('Informe os kg vendidos', true); return; }
         if (valorKgUnit <= 0) { showMessage('Informe o valor por kg', true); return; }
         if (qtdPeixes === 0 && pm > 0) qtdPeixes = Math.round(kgVivo / (pm / 1000));
+        if (!_origens.length && kgVivo > 0 && qtdPeixes > 0) pm = kgVivo / qtdPeixes * 1000;
         valorTotal = kgVivo * valorKgUnit;
         kgProdutoBruto = kgVivo;
         categoria = categorizarPeixe(pm);
@@ -14033,6 +14249,10 @@ function registrarVenda() {
         showMessage('⛔ Valor pago parcial deve ser maior que zero e não pode passar do total da venda.', true); return;
     }
     let valorPago = pago === 'pago' ? valorTotal : (pago === 'parcial' ? valorPagoInput : 0);
+    if (_vendaAntiga && valorTotal < _jaRecebido - 0.005) {
+        showMessage(`⛔ Novo total (${fmtR$(valorTotal)}) é menor que o já recebido (${fmtR$(_jaRecebido)}). Ajuste o pagamento antes de editar, para não deixar o caixa errado.`, true);
+        return;
+    }
 
     // ── Baixa nos tanques de origem (vivo e filé) ────────────────────────
     // Uma venda pode sair de VÁRIOS tanques. Cada um recebe a baixa dos seus
@@ -14090,9 +14310,13 @@ function registrarVenda() {
         setTimeout(() => _filaModalTanqueVazio(zerados.map(t => t.num)), 600);
     }
 
+    if (_vendaAntiga && !(_origens.length && (tipoProduto === 'vivo' || tipoProduto === 'file'))) {
+        saveData('lotes', lotes);
+    }
+
     let vendas = loadVendas();
     let venda = {
-        id: _idUnicoNumerico(),
+        id: _editId || _idUnicoNumerico(),
         tipoProduto,
         data, cliente, telefone, cidade,
         // tanqueOrigem: mantido para compatibilidade com vendas antigas.
@@ -14106,14 +14330,34 @@ function registrarVenda() {
         custoPorKg: custoPorKgProd, custoTotal, lucroEstimado,
         formaPagamento: pgto, pago, valorPago, observacoes: obs,
         dataISO: new Date(data + 'T12:00:00').toISOString(),
-        rendimento
+        rendimento,
+        editadoEm: _editId ? new Date().toISOString() : null
     };
-    vendas.push(venda);
+    if (_editId) {
+        const _idx = vendas.findIndex(v => v.id === _editId);
+        if (_idx >= 0) vendas[_idx] = venda; else vendas.push(venda);
+    } else {
+        vendas.push(venda);
+    }
     saveVendas(vendas);
 
     // ── Atualizar caixa/banco conforme forma e status de pagamento ────────
     // Dinheiro em caixa → PIX, Boleto, Transferência, Cartão, Cheque → banco
-    if (pago === 'pago') {
+    if (_vendaAntiga) {
+        // Edição: o caixa/banco se move só pela diferença entre o que já
+        // tinha entrado e o novo valor recebido (sem duplicar). Se a forma
+        // mudou de caixa<->banco, sai do lugar antigo e entra no novo.
+        const _origemAntiga = _vendaAntiga.formaPagamento === 'Dinheiro' ? 'caixa' : 'banco';
+        const _origemNova = pgto === 'Dinheiro' ? 'caixa' : 'banco';
+        if (_origemAntiga === _origemNova) {
+            const _delta = valorPago - _jaRecebido;
+            if (_delta > 0.005) ajustarCapitalAutomatico('entrada', _delta, _origemNova, 'Edição venda: ' + cliente);
+            else if (_delta < -0.005) ajustarCapitalAutomatico('saida', -_delta, _origemNova, 'Edição venda (estorno): ' + cliente);
+        } else {
+            if (_jaRecebido > 0) ajustarCapitalAutomatico('saida', _jaRecebido, _origemAntiga, 'Edição venda (troca de forma): ' + cliente);
+            if (valorPago > 0) ajustarCapitalAutomatico('entrada', valorPago, _origemNova, 'Edição venda (troca de forma): ' + cliente);
+        }
+    } else if (pago === 'pago') {
         let origemVenda = pgto === 'Dinheiro' ? 'caixa' : 'banco';
         ajustarCapitalAutomatico('entrada', valorTotal, origemVenda, 'Venda: ' + cliente);
     } else if (pago === 'parcial' && valorPago > 0) {
@@ -14139,6 +14383,8 @@ function registrarVenda() {
     if (campoVP) campoVP.style.display = 'none';
     let prev = document.getElementById('vendaPreview');
     if (prev) prev.style.display = 'none';
+    _editandoVendaId = null;
+    _atualizarModoEdicaoVenda();
     toggleFinForm('formVenda');
 
     atualizarDatalistClientes();
@@ -14147,7 +14393,8 @@ function registrarVenda() {
     renderTanques && renderTanques();
     renderLotes && renderLotes();
     atualizarDashboard && atualizarDashboard();
-    showMessage(`✅ Venda registrada! ${fmtR$(valorTotal)} · Lucro: ${fmtR$(lucroEstimado)}`);
+    showMessage(_editId ? `✅ Venda atualizada! ${fmtR$(valorTotal)} · Lucro: ${fmtR$(lucroEstimado)}`
+                        : `✅ Venda registrada! ${fmtR$(valorTotal)} · Lucro: ${fmtR$(lucroEstimado)}`);
     const _exc = _origens.filter(o => o.excedeuEstoque);
     if (_exc.length) setTimeout(() => showMessage(`⚠️ ${_exc.map(o=>o.tanque).join(', ')}: venda acima da contagem registrada — tanque zerado, venda concretizada.`, 'warning'), 1400);
 }
@@ -14335,6 +14582,7 @@ function renderVendas() {
                 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
                     ${v.pago !== 'pago' ? `<button onclick="marcarVendaPaga(${v.id})" class="btn-success btn-xs">✅ Marcar como Pago</button>` : ''}
                     ${v.pago === 'pendente' || v.pago === 'parcial' ? `<button onclick="marcarVendaParcialComValor(${v.id})" class="btn-xs btn-amber">🔶 Registrar Pagamento</button>` : ''}
+                    <button onclick="editarVenda(${v.id})" class="btn-xs" style="background:rgba(59,158,255,.15);color:var(--blue);border:1px solid rgba(59,158,255,.4);">✏️ Editar</button>
                     <button onclick="excluirVenda(${v.id})" class="btn-danger btn-xs">🗑️ Excluir</button>
                 </div>
             </div>
@@ -16475,6 +16723,7 @@ window.abrirFinTab = abrirFinTab;
 window.toggleFinForm = toggleFinForm;
 window.registrarVenda = registrarVenda;
 window.excluirVenda = excluirVenda;
+window.editarVenda = editarVenda;
 window.renderVendas = renderVendas;
 window.marcarVendaPaga = marcarVendaPaga;
 window.marcarVendaParcial = marcarVendaParcial;

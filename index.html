@@ -7749,10 +7749,15 @@ function renderConsumoDiario() {
     let lotes = loadData("lotes");
     let consumos = [];
     let totalDia = 0;
+    let _vistosConsumo = new Set();
 
     lotes.forEach(l => {
         l.tanques.forEach(t => {
-            if (t.qtdPeixes <= 0) return; // só tanques ativos
+            // Só povoamento ATIVO (não despescado), uma vez por estrutura:
+            // os tratos são guardados pelo número do tanque, então ciclo
+            // encerrado com qtd antiga contava o mesmo trato de novo.
+            if (!_tanqueAtivo(t) || _vistosConsumo.has(t.num)) return;
+            _vistosConsumo.add(t.num);
             let tratos = tLoad(t.num);
             if (!tratos.length) return;
             let kgHoje = tratos
@@ -7834,10 +7839,12 @@ function _detectarDiaPendente() {
     const hoje = new Date().toLocaleDateString();
     const lotes = loadData("lotes") || [];
     const porData = {};   // data -> { tanques:[], consumo, tratos }
+    const _vistosPend = new Set();
 
     for (const lote of lotes) {
         for (const tanque of (lote.tanques || [])) {
-            if (!(tanque.qtdPeixes > 0)) continue;
+            if (!_tanqueAtivo(tanque) || _vistosPend.has(tanque.num)) continue;
+            _vistosPend.add(tanque.num);
             const tratos = tLoad(tanque.num) || [];
             let consumoTanque = 0, feitos = 0, dataRef = null;
             for (const t of tratos) {
@@ -7976,9 +7983,11 @@ function _limparTratosPendentes() {
     const lotes = loadData("lotes") || [];
     if (horariosTratos.length === 0) loadHorariosTratos();
 
+    const _vistosLimpeza = new Set();
     for (const lote of lotes) {
         for (const tanque of (lote.tanques || [])) {
-            if (!(tanque.qtdPeixes > 0)) continue;
+            if (!_tanqueAtivo(tanque) || _vistosLimpeza.has(tanque.num)) continue;
+            _vistosLimpeza.add(tanque.num);
             const tratos = tLoad(tanque.num) || [];
             const temDeHoje = tratos.some(t => t.tratado && t.dataFornecido === hoje);
             if (temDeHoje) continue;   // preserva o que já foi feito hoje
@@ -13761,8 +13770,12 @@ function addLinhaMultiTanque() {
     if (!lista) return;
     const ocupados = [];
     (loadData('lotes') || []).forEach(l => (l.tanques || []).forEach(t => {
-        if (!t.despescado && (t.qtdPeixes || 0) > 0)
-            ocupados.push({ num: t.num, loteId: l.id, tid: _tidTanque(l, t), qtd: t.qtdPeixes,
+        // Inclui tanque em "conferir saldo" (contagem zerada, pode ter
+        // sobrado peixe): ele já aparece na venda de um tanque só e na
+        // mortalidade, mas sumia da despesca de vários tanques.
+        if (_tanqueOcupadoOuConferir(t))
+            ocupados.push({ num: t.num, loteId: l.id, tid: _tidTanque(l, t), qtd: t.qtdPeixes || 0,
+                            conferir: _tanqueConferirSaldo(t),
                             peso: _pesoMedioExibidoTanque(l, t) });
     }));
     ocupados.sort(_cmpTanque);
@@ -13775,7 +13788,7 @@ function addLinhaMultiTanque() {
       `<select class="mt-tanque" onchange="atualizarResumoMultiTanque()" style="flex:2;height:40px;font-size:.78rem;">
          <option value="">-- tanque --</option>
          ${ocupados.map(o => `<option value="${escHtml(o.num)}" data-lote="${o.loteId}" data-tid="${escHtml(o.tid)}" data-peso="${o.peso}" data-qtd="${o.qtd}">
-             ${escHtml(o.num)} (${o.qtd} pçs · ${Math.round(o.peso)}g)</option>`).join('')}
+             ${escHtml(o.num)} (${o.conferir ? '⚠️ conferir saldo' : o.qtd + ' pçs'} · ${Math.round(o.peso)}g)</option>`).join('')}
        </select>
        <input type="text" inputmode="decimal" class="mt-kg" placeholder="kg"
               oninput="atualizarResumoMultiTanque()" style="flex:1;height:40px;font-size:.78rem;text-align:center;">

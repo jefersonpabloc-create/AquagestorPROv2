@@ -12176,6 +12176,9 @@ function calcularConsumoRacaoLote(lote) {
     let consumoTotal = 0;
     if (lote.tanques) {
         for (let tanque of lote.tanques) {
+            // Peixes migraram para outro lote: o consumo acompanha os peixes
+            // (entra no destino via _consumoMigradoParaLote), não fica aqui.
+            if (_loteDestinoMigracao(tanque)) continue;
             // Ração dada NESTE lote: detalhado real (sem cópias de
             // transferência, que já contam no lote de origem e entram aqui
             // via transferenciasRecebidas em _caComponentesLote) + residual
@@ -12449,11 +12452,14 @@ window._custoTransferidoEnviadoRS = _custoTransferidoEnviadoRS;
 
 function _custoTransferidoRecebidoRS(lote) {
     let rs = 0, achouDetalhe = false;
+    const vMed = (typeof _valorMedioKgEstoque === 'function' ? _valorMedioKgEstoque() : 0) || 3.5;
     for (const t of (lote.tanques || [])) {
         for (const cd of (t.consumoDetalhado || [])) {
             if (!_consumoEhTransferencia(cd)) continue;
             achouDetalhe = true;
-            rs += (cd.custoTotal > 0) ? cd.custoTotal : (cd.kg || 0) * (cd.valorPorKg || 0);
+            // Cópia legada sem custo/preço: valorar pelo preço médio, senão
+            // o kg entra na CA e R$ 0 entra no custo (desalinhamento).
+            rs += (cd.custoTotal > 0) ? cd.custoTotal : (cd.kg || 0) * (cd.valorPorKg || vMed);
         }
     }
     // Sem detalhe (dados antigos): converter os kg do resumo em reais
@@ -12480,6 +12486,63 @@ function _consumoEhTransferencia(cd) {
 }
 window._consumoEhTransferencia = _consumoEhTransferencia;
 
+// Tanque cujos peixes migraram para outro lote numa classificação em que ele
+// era o destino "vazio": a entrada antiga ficou zerada/despescada neste lote
+// com todo o consumo, mas sem registro de transferência. Esse consumo
+// pertence ao lote que ficou com os peixes (motivoDespesca guarda qual).
+function _loteDestinoMigracao(tanque) {
+    const m = tanque && tanque.motivoDespesca
+        ? String(tanque.motivoDespesca).match(/^migrado_para_lote_(.+)$/) : null;
+    return m ? m[1] : null;
+}
+window._loteDestinoMigracao = _loteDestinoMigracao;
+
+// Kg de ração que veio com peixes transferidos. MESMA fonte do custo
+// recebido (_custoTransferidoRecebidoRS): as cópias detalhadas atuais.
+// Os registros transferenciasRecebidas guardam o kg da época e nunca são
+// ajustados quando as cópias são escaladas/consolidadas — somar por eles
+// contava kg sem lastro (CA absurda com custo/kg bem menor). Registros só
+// como fallback legado, quando não há cópia nenhuma.
+function _kgTransferidoRecebido(lote) {
+    let kg = 0, achouDetalhe = false;
+    for (const t of (lote.tanques || [])) {
+        for (const cd of (t.consumoDetalhado || [])) {
+            if (!_consumoEhTransferencia(cd)) continue;
+            achouDetalhe = true;
+            kg += cd.kg || 0;
+        }
+    }
+    if (!achouDetalhe && Array.isArray(lote.transferenciasRecebidas)) {
+        for (const tr of lote.transferenciasRecebidas) {
+            kg += tr.kgTransferido != null ? tr.kgTransferido : (tr.custoTransferido || 0);
+        }
+    }
+    return kg;
+}
+window._kgTransferidoRecebido = _kgTransferidoRecebido;
+
+// Consumo (kg) de tanques de OUTROS lotes cujos peixes migraram para este:
+// ração dada lá, biomassa aqui. Sem isto ela ficava retida no lote antigo
+// (CA inflada lá, diluída aqui). No global, só muda a atribuição.
+function _consumoMigradoParaLote(loteId) {
+    let kg = 0;
+    let lotes = [];
+    try { lotes = loadData("lotes") || []; } catch(e) {}
+    for (const l of lotes) {
+        if (String(l.id) === String(loteId)) continue;
+        for (const t of (l.tanques || [])) {
+            if (String(_loteDestinoMigracao(t)) !== String(loteId)) continue;
+            let detalhado = t.consumoDetalhado || [];
+            let kgDetalhadoTotal = detalhado.reduce((a, c) => a + (c.kg || 0), 0);
+            // Total que acompanha os peixes: real + cópias recebidas +
+            // residual legado (o maior entre campo numérico e detalhado).
+            kg += Math.max(t.consumoRacao || 0, kgDetalhadoTotal);
+        }
+    }
+    return kg;
+}
+window._consumoMigradoParaLote = _consumoMigradoParaLote;
+
 function calcularCustoRacaoLoteReal(lote) {
     let custoTotalRacao = 0;
     let consumoPorTipo = {}; // chave: tipo canônico, valor: { kg, custo, valorKgTotal, qtdRegistros, marcas, legado }
@@ -12489,6 +12552,8 @@ function calcularCustoRacaoLoteReal(lote) {
     let temDadosLegados = false;
 
     for (let tanque of lote.tanques) {
+        // Peixes migraram para outro lote: custo acompanha os peixes.
+        if (_loteDestinoMigracao(tanque)) continue;
         // ── NOVO: ignorar entradas de consumoDetalhado que são transferências proporcionais
         // vindas do lote de origem (marcadas com "Transferido via classificação").
         // Só contabilizar alimentações reais feitas NESTE lote.
@@ -12568,6 +12633,34 @@ function calcularCustoRacaoLoteReal(lote) {
             }
         }
     }
+
+    // Custo da ração de tanques de outros lotes cujos peixes migraram para
+    // cá (mesma atribuição em kg de _consumoMigradoParaLote).
+    try {
+        const _lotesTodos = loadData('lotes') || [];
+        for (const _l of _lotesTodos) {
+            if (String(_l.id) === String(lote.id)) continue;
+            for (const _t of (_l.tanques || [])) {
+                if (String(_loteDestinoMigracao(_t)) !== String(lote.id)) continue;
+                let _det = (_t.consumoDetalhado || []);
+                let _kgDetTotal = _det.reduce((a, c) => a + (c.kg || 0), 0);
+                let _custoReal = _det.reduce((a, c) =>
+                    a + ((c.custoTotal > 0) ? c.custoTotal : (c.kg || 0) * (c.valorPorKg || _valorMedioKgEstoque())), 0);
+                let _kgResidual = Math.max(0, (_t.consumoRacao || 0) - _kgDetTotal);
+                let _kgMig = _kgDetTotal + _kgResidual;
+                if (_kgMig <= 0) continue;
+                let _custoMig = _custoReal + _kgResidual * _valorMedioKgEstoque();
+                custoTotalRacao += _custoMig;
+                let chave = '🔀 Ração anterior à classificação';
+                if (!consumoPorTipo[chave]) consumoPorTipo[chave] = { kg: 0, custo: 0, valorKgTotal: 0, qtdRegistros: 0, marcas: new Set(), legado: false };
+                consumoPorTipo[chave].kg += _kgMig;
+                consumoPorTipo[chave].custo += _custoMig;
+                consumoPorTipo[chave].valorKgTotal += _custoMig;
+                consumoPorTipo[chave].qtdRegistros += 1;
+                consumoPorTipo[chave].marcas.add(`Lote #${_l.id}`);
+            }
+        }
+    } catch(e) {}
 
     // ── NOVO: Para lotes híbridos, incluir o custo de ração transferido recebido ──
     // O custo financeiro da ração consumida antes da classificação já veio do lote de origem.
@@ -12724,7 +12817,10 @@ function _caComponentesLote(lote) {
     // Consumo que pertence a este lote: ração dada aqui + a que veio com
     // peixes transferidos − a que saiu com peixes transferidos.
     let consumo = calcularConsumoRacaoLote(lote);
-    consumo += (lote.transferenciasRecebidas||[]).reduce((a,tr)=>a+(tr.kgTransferido!=null?tr.kgTransferido:(tr.custoTransferido||0)),0);
+    // Kg recebido pela mesma fonte do custo (cópias detalhadas atuais);
+    // registros antigos sem ajuste inflavam a CA sem custo correspondente.
+    consumo += _kgTransferidoRecebido(lote);
+    consumo += _consumoMigradoParaLote(lote.id);
     consumo -= (lote.transferenciasEnviadas||[]).reduce((a,tr)=>a+(tr.kgTransferido!=null?tr.kgTransferido:(tr.custoTransferido||0)),0);
     // Ganho: biomassa dos peixes que estão/foram vendidos DESTE lote
     // (estoque + vendido − biomassa inicial dos alevinos). A ração segue o
@@ -19277,7 +19373,10 @@ function _limparStoragePesado() {
                 // Consolidar antigos por tipo em registro único
                 const cons = {};
                 for (const c of antigos) {
-                    const k = c.tipoIdeal || c.tipo || 'geral';
+                    // Separar cópia de transferência de consumo real: agrupar
+                    // só por tipo apagava a marca e a cópia passava a contar
+                    // como ração dada aqui (dupla contagem com o recebido).
+                    const k = (c.tipoIdeal || c.tipo || 'geral') + (_consumoEhTransferencia(c) ? '|transf' : '|real');
                     if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, consolidado:true, consolidadoAte:limite90d }; if ((c.data||'9999') < (cons[k].data||'9999')) cons[k].data = c.data;
                     cons[k].kg        += c.kg || 0;
                     cons[k].custoTotal += c.custoTotal || 0;
@@ -19336,7 +19435,10 @@ async function _limparStorageAgressivo() {
                 // Consolidar antigos por tipo em 1 linha
                 const cons = {};
                 for (const c of antigos) {
-                    const k = c.tipoIdeal || c.tipo || 'geral';
+                    // Separar cópia de transferência de consumo real: agrupar
+                    // só por tipo apagava a marca e a cópia passava a contar
+                    // como ração dada aqui (dupla contagem com o recebido).
+                    const k = (c.tipoIdeal || c.tipo || 'geral') + (_consumoEhTransferencia(c) ? '|transf' : '|real');
                     if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, consolidado:true, consolidadoAte:limite }; if ((c.data||'9999') < (cons[k].data||'9999')) cons[k].data = c.data;
                     cons[k].kg         += (c.kg||0);
                     cons[k].custoTotal += (c.custoTotal||0);

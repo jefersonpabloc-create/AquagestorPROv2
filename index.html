@@ -12502,9 +12502,9 @@ function _custoTransferidoEnviadoRS(lote) {
     if (!Array.isArray(lote.transferenciasEnviadas)) return 0;
     const vMed = (typeof _valorMedioKgEstoque === 'function' ? _valorMedioKgEstoque() : 0) || 3.5;
     return lote.transferenciasEnviadas.reduce((s, tr) => {
-        if (tr.custoTransferidoRS != null) return s + tr.custoTransferidoRS;
+        if (tr.custoTransferidoRS > 0) return s + tr.custoTransferidoRS;
         const kg = tr.kgTransferido != null ? tr.kgTransferido : (tr.custoTransferido || 0);
-        return s + kg * vMed;   // dados antigos: converter kg em R$
+        return s + kg * vMed;   // legado sem custo gravado: converter kg em R$
     }, 0);
 }
 window._custoTransferidoEnviadoRS = _custoTransferidoEnviadoRS;
@@ -12513,20 +12513,25 @@ function _custoTransferidoRecebidoRS(lote) {
     let rs = 0, achouDetalhe = false;
     const vMed = (typeof _valorMedioKgEstoque === 'function' ? _valorMedioKgEstoque() : 0) || 3.5;
     for (const t of (lote.tanques || [])) {
+        if (_loteDestinoMigracao(t)) continue; // cópias acompanham os peixes via migrado
         for (const cd of (t.consumoDetalhado || [])) {
             if (!_consumoEhTransferencia(cd)) continue;
+            if (_copiaDoProprioLote(cd, lote.id)) continue; // já conta no custo real da origem
             achouDetalhe = true;
             // Cópia legada sem custo/preço: valorar pelo preço médio, senão
             // o kg entra na CA e R$ 0 entra no custo (desalinhamento).
             rs += (cd.custoTotal > 0) ? cd.custoTotal : (cd.kg || 0) * (cd.valorPorKg || vMed);
         }
     }
-    // Sem detalhe (dados antigos): converter os kg do resumo em reais
+    // Sem detalhe (dados antigos): converter os kg do resumo em reais.
+    // custoTransferidoRS = 0 com kg > 0 é registro antigo sem custo
+    // gravado (origem sem detalhado): valorar pelo preço médio, igual
+    // ao kg que entra na CA pelo fallback de _kgTransferidoRecebido.
     if (!achouDetalhe && Array.isArray(lote.transferenciasRecebidas)) {
         const vMed = (typeof _valorMedioKgEstoque === 'function' ? _valorMedioKgEstoque() : 0) || 3.5;
         for (const tr of lote.transferenciasRecebidas) {
             const kg = tr.kgTransferido != null ? tr.kgTransferido : (tr.custoTransferido || 0);
-            rs += (tr.custoTransferidoRS != null) ? tr.custoTransferidoRS : kg * vMed;
+            rs += (tr.custoTransferidoRS > 0) ? tr.custoTransferidoRS : kg * vMed;
         }
     }
     return rs;
@@ -12544,6 +12549,27 @@ function _consumoEhTransferencia(cd) {
     return !!(cd && cd.origem && String(cd.origem).startsWith('Transferido via classificação'));
 }
 window._consumoEhTransferencia = _consumoEhTransferencia;
+
+// Lote de origem gravado na cópia ("...do Lote #1001 (60.0%)"), ou null
+// quando a cópia legada/consolidada não identifica a origem.
+function _loteOrigemCopia(cd) {
+    if (!_consumoEhTransferencia(cd)) return null;
+    const m = String(cd.origem).match(/Lote #([^\s(]+)/);
+    return m ? m[1] : null;
+}
+window._loteOrigemCopia = _loteOrigemCopia;
+
+// Cópia de classificação DENTRO do mesmo lote (destino vazio/mesmo lote):
+// a ração real continua registrada no tanque de origem deste lote e já
+// entra em calcularConsumoRacaoLote/custo real. Somá-la de novo como
+// "recebida" duplicava a CA a cada classificação interna, sem registro
+// de enviado para subtrair. Só é recebida a cópia vinda de OUTRO lote
+// (ou sem origem identificável, comportamento legado).
+function _copiaDoProprioLote(cd, loteId) {
+    const de = _loteOrigemCopia(cd);
+    return de != null && String(de) === String(loteId);
+}
+window._copiaDoProprioLote = _copiaDoProprioLote;
 
 // Tanque cujos peixes migraram para outro lote numa classificação em que ele
 // era o destino "vazio": a entrada antiga ficou zerada/despescada neste lote
@@ -12565,8 +12591,10 @@ window._loteDestinoMigracao = _loteDestinoMigracao;
 function _kgTransferidoRecebido(lote) {
     let kg = 0, achouDetalhe = false;
     for (const t of (lote.tanques || [])) {
+        if (_loteDestinoMigracao(t)) continue; // cópias acompanham os peixes via migrado
         for (const cd of (t.consumoDetalhado || [])) {
             if (!_consumoEhTransferencia(cd)) continue;
+            if (_copiaDoProprioLote(cd, lote.id)) continue; // já conta no real da origem
             achouDetalhe = true;
             kg += cd.kg || 0;
         }
@@ -12593,14 +12621,77 @@ function _consumoMigradoParaLote(loteId) {
             if (String(_loteDestinoMigracao(t)) !== String(loteId)) continue;
             let detalhado = t.consumoDetalhado || [];
             let kgDetalhadoTotal = detalhado.reduce((a, c) => a + (c.kg || 0), 0);
+            // Cópias originadas do próprio lote destino: a ração real já
+            // conta lá; somar aqui duplicaria no destino e no global.
+            let kgCopiasDoDestino = detalhado
+                .filter(c => _copiaDoProprioLote(c, loteId))
+                .reduce((a, c) => a + (c.kg || 0), 0);
             // Total que acompanha os peixes: real + cópias recebidas +
             // residual legado (o maior entre campo numérico e detalhado).
-            kg += Math.max(t.consumoRacao || 0, kgDetalhadoTotal);
+            kg += Math.max(0, Math.max(t.consumoRacao || 0, kgDetalhadoTotal) - kgCopiasDoDestino);
         }
     }
     return kg;
 }
 window._consumoMigradoParaLote = _consumoMigradoParaLote;
+
+function _diagnosticoCALote(lote) {
+    const porTanque = [];
+    let realKg = 0, residualKg = 0;
+    const copiasPorOrigem = {}; // loteOrigem -> { kg, rs }
+    for (const t of (lote.tanques || [])) {
+        const det = t.consumoDetalhado || [];
+        const kgReal = det.filter(c => !_consumoEhTransferencia(c)).reduce((a, c) => a + (c.kg || 0), 0);
+        const kgDetTotal = det.reduce((a, c) => a + (c.kg || 0), 0);
+        const kgCopias = det.filter(c => _consumoEhTransferencia(c)).reduce((a, c) => a + (c.kg || 0), 0);
+        const residual = Math.max(0, (t.consumoRacao || 0) - kgDetTotal);
+        const migradoPara = _loteDestinoMigracao(t);
+        if (!migradoPara) { realKg += kgReal; residualKg += residual; }
+        for (const c of det) {
+            if (!_consumoEhTransferencia(c)) continue;
+            const de = _loteOrigemCopia(c) || '?';
+            if (!copiasPorOrigem[de]) copiasPorOrigem[de] = { kg: 0, rs: 0 };
+            copiasPorOrigem[de].kg += c.kg || 0;
+            copiasPorOrigem[de].rs += (c.custoTotal > 0) ? c.custoTotal : (c.kg || 0) * (c.valorPorKg || 0);
+        }
+        porTanque.push({
+            num: t.num, tid: t.tid || null, qtdPeixes: t.qtdPeixes || 0,
+            despescado: !!t.despescado, motivoDespesca: t.motivoDespesca || null,
+            ultimoPesoMedio: t.ultimoPesoMedio || 0,
+            consumoRacao: t.consumoRacao || 0, kgReal, kgCopias, residualKg: residual,
+            consumoAlocadoClassificacao: t._consumoAlocadoClassificacao || 0,
+            nDetalhado: det.length
+        });
+    }
+    const somaTr = (arr) => (arr || []).reduce((a, tr) => ({
+        qtdPeixes: a.qtdPeixes + (tr.qtdPeixes || 0),
+        biomassaKg: a.biomassaKg + (tr.biomassaKg || 0),
+        kg: a.kg + (tr.kgTransferido != null ? tr.kgTransferido : (tr.custoTransferido || 0)),
+        rs: a.rs + (tr.custoTransferidoRS || 0),
+        alevinosRS: a.alevinosRS + (tr.custoAlevinosTransferido || 0),
+        n: a.n + 1
+    }), { qtdPeixes: 0, biomassaKg: 0, kg: 0, rs: 0, alevinosRS: 0, n: 0 });
+    const comp = _caComponentesLote(lote);
+    const custo = calcularCustoPorKGLote(lote, {});
+    return {
+        loteId: lote.id, biomassaInicial: lote.biomassaInicial || 0,
+        valorAlevinos: lote.valorAlevinos || 0, qtdTotal: lote.qtdTotal || 0,
+        consumoRacaoHistorico: lote.consumoRacaoHistorico || 0,
+        realKg, residualKg, copiasPorOrigem,
+        kgRecebidoCopias: _kgTransferidoRecebido(lote),
+        rsRecebidoCopias: _custoTransferidoRecebidoRS(lote),
+        migradoParaCaKg: _consumoMigradoParaLote(lote.id),
+        enviados: somaTr(lote.transferenciasEnviadas),
+        recebidos: somaTr(lote.transferenciasRecebidas),
+        biomassaEstoque: calcularBiomassaTotalLote(lote),
+        kgVendidos: calcularKgVendidosLote(lote.id),
+        consumoCA: comp.consumo, ganhoCA: comp.ganho,
+        ca: comp.ganho > 0 ? comp.consumo / comp.ganho : 0,
+        custoRacaoRS: custo.custoRacao, custoAlevinosRS: custo.custoAlevinos,
+        custoPorKg: custo.custoPorKg, porTanque
+    };
+}
+window._diagnosticoCALote = _diagnosticoCALote;
 
 function calcularCustoRacaoLoteReal(lote) {
     let custoTotalRacao = 0;
@@ -12676,9 +12767,18 @@ function calcularCustoRacaoLoteReal(lote) {
             }
 
         // ── Caso 2: só consumoRacao legado (sem consumoDetalhado real) ──────
+        // Base = residual SEM as cópias de transferência: destino que só
+        // tem cópias já entra pelo custo recebido (outro lote) ou já está
+        // no custo real da origem (mesmo lote). Fases sobre o campo cheio
+        // duplicavam esse custo (CA contava uma vez, custo duas).
         } else if (consumoRacaoBase > 0) {
+            let kgTransferDetalhado2 = (tanque.consumoDetalhado || [])
+                .filter(c => c.origem && c.origem.startsWith('Transferido via classificação'))
+                .reduce((s2, c) => s2 + (c.kg || 0), 0);
+            let kgResidual2 = Math.max(0, consumoRacaoBase - kgTransferDetalhado2);
+            if (kgResidual2 > 0.1) {
             temDadosLegados = true;
-            let tanqueParaFases = { ...tanque, consumoRacao: consumoRacaoBase };
+            let tanqueParaFases = { ...tanque, consumoRacao: kgResidual2 };
             let fases = reconstruirFasesConsumo(tanqueParaFases, lote);
             for (let fase of fases) {
                 let chave = fase.tipoIdeal;
@@ -12689,6 +12789,7 @@ function calcularCustoRacaoLoteReal(lote) {
                 consumoPorTipo[chave].qtdRegistros += 1;
                 consumoPorTipo[chave].legado        = true;
                 custoTotalRacao += fase.custo;
+            }
             }
         }
     }
@@ -12703,10 +12804,15 @@ function calcularCustoRacaoLoteReal(lote) {
                 if (String(_loteDestinoMigracao(_t)) !== String(lote.id)) continue;
                 let _det = (_t.consumoDetalhado || []);
                 let _kgDetTotal = _det.reduce((a, c) => a + (c.kg || 0), 0);
-                let _custoReal = _det.reduce((a, c) =>
+                // Cópias originadas deste lote já estão no custo real daqui.
+                let _copiasDaqui = _det.filter(c => _copiaDoProprioLote(c, lote.id));
+                let _kgCopiasDaqui = _copiasDaqui.reduce((a, c) => a + (c.kg || 0), 0);
+                let _custoCopiasDaqui = _copiasDaqui.reduce((a, c) =>
                     a + ((c.custoTotal > 0) ? c.custoTotal : (c.kg || 0) * (c.valorPorKg || _valorMedioKgEstoque())), 0);
+                let _custoReal = _det.reduce((a, c) =>
+                    a + ((c.custoTotal > 0) ? c.custoTotal : (c.kg || 0) * (c.valorPorKg || _valorMedioKgEstoque())), 0) - _custoCopiasDaqui;
                 let _kgResidual = Math.max(0, (_t.consumoRacao || 0) - _kgDetTotal);
-                let _kgMig = _kgDetTotal + _kgResidual;
+                let _kgMig = Math.max(0, _kgDetTotal + _kgResidual - _kgCopiasDaqui);
                 if (_kgMig <= 0) continue;
                 let _custoMig = _custoReal + _kgResidual * _valorMedioKgEstoque();
                 custoTotalRacao += _custoMig;
@@ -12724,24 +12830,23 @@ function calcularCustoRacaoLoteReal(lote) {
     // ── NOVO: Para lotes híbridos, incluir o custo de ração transferido recebido ──
     // O custo financeiro da ração consumida antes da classificação já veio do lote de origem.
     // Aqui somamos esse valor para que o custo total do lote receptor seja correto.
-    if (lote.transferenciasRecebidas && lote.transferenciasRecebidas.length > 0) {
-        // Valor total em R$ vindo das entradas detalhadas (fonte correta)
+    {
+        // Valor total em R$ das cópias de outro lote (fonte correta, a
+        // mesma do kg em _kgTransferidoRecebido). Sem gate por registro:
+        // cópia sem transferenciasRecebidas entrava em kg na CA e R$ 0
+        // aqui. Entra UMA vez, não rateado por registro.
         const _totalRecebidoRS = _custoTransferidoRecebidoRS(lote);
-        const _nTr = lote.transferenciasRecebidas.length || 1;
-        for (let tr of lote.transferenciasRecebidas) {
-            let custoRecebido = _totalRecebidoRS / _nTr;   // rateio entre as transferências
-            if (custoRecebido > 0) {
-                custoTotalRacao += custoRecebido;
-                let chave = '🔀 Ração anterior à classificação';
-                if (!consumoPorTipo[chave]) consumoPorTipo[chave] = { kg: 0, custo: 0, valorKgTotal: 0, qtdRegistros: 0, marcas: new Set(), legado: false };
-                // Estimar kg proporcionalmente (custoRecebido / preço médio)
-                let valorMedio = _valorMedioKgEstoque() || 3.5;
-                let kgEstimado = valorMedio > 0 ? custoRecebido / valorMedio : 0;
-                consumoPorTipo[chave].kg += kgEstimado;
-                consumoPorTipo[chave].custo += custoRecebido;
-                consumoPorTipo[chave].valorKgTotal += custoRecebido;
-                consumoPorTipo[chave].qtdRegistros += 1;
-                consumoPorTipo[chave].marcas.add(`Lote #${tr.loteOrigemId}`);
+        if (_totalRecebidoRS > 0) {
+            custoTotalRacao += _totalRecebidoRS;
+            let chave = '🔀 Ração anterior à classificação';
+            if (!consumoPorTipo[chave]) consumoPorTipo[chave] = { kg: 0, custo: 0, valorKgTotal: 0, qtdRegistros: 0, marcas: new Set(), legado: false };
+            let valorMedio = _valorMedioKgEstoque() || 3.5;
+            consumoPorTipo[chave].kg += valorMedio > 0 ? _totalRecebidoRS / valorMedio : 0;
+            consumoPorTipo[chave].custo += _totalRecebidoRS;
+            consumoPorTipo[chave].valorKgTotal += _totalRecebidoRS;
+            consumoPorTipo[chave].qtdRegistros += 1;
+            for (let tr of (lote.transferenciasRecebidas || [])) {
+                if (tr.loteOrigemId != null) consumoPorTipo[chave].marcas.add(`Lote #${tr.loteOrigemId}`);
             }
         }
     }
@@ -19437,7 +19542,7 @@ function _limparStoragePesado() {
                     // Separar cópia de transferência de consumo real: agrupar
                     // só por tipo apagava a marca e a cópia passava a contar
                     // como ração dada aqui (dupla contagem com o recebido).
-                    const k = (c.tipoIdeal || c.tipo || 'geral') + (_consumoEhTransferencia(c) ? '|transf' : '|real');
+                    const k = (c.tipoIdeal || c.tipo || 'geral') + (_consumoEhTransferencia(c) ? '|transf|' + (_loteOrigemCopia(c) || '?') : '|real');
                     if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, consolidado:true, consolidadoAte:limite90d }; if ((c.data||'9999') < (cons[k].data||'9999')) cons[k].data = c.data;
                     cons[k].kg        += c.kg || 0;
                     cons[k].custoTotal += c.custoTotal || 0;
@@ -19499,7 +19604,7 @@ async function _limparStorageAgressivo() {
                     // Separar cópia de transferência de consumo real: agrupar
                     // só por tipo apagava a marca e a cópia passava a contar
                     // como ração dada aqui (dupla contagem com o recebido).
-                    const k = (c.tipoIdeal || c.tipo || 'geral') + (_consumoEhTransferencia(c) ? '|transf' : '|real');
+                    const k = (c.tipoIdeal || c.tipo || 'geral') + (_consumoEhTransferencia(c) ? '|transf|' + (_loteOrigemCopia(c) || '?') : '|real');
                     if (!cons[k]) cons[k] = { ...c, kg:0, custoTotal:0, consolidado:true, consolidadoAte:limite }; if ((c.data||'9999') < (cons[k].data||'9999')) cons[k].data = c.data;
                     cons[k].kg         += (c.kg||0);
                     cons[k].custoTotal += (c.custoTotal||0);

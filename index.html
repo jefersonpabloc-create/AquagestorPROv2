@@ -10755,7 +10755,15 @@ function atualizarDashboard() {
     // garante que "Total investido" bata sempre com a soma do painel abaixo
     let custoTotalGlobal = totalRacaoGlobal + totalAlevinosGlobal + totalMaoObraGlobal + totalOutrasGlobal;
 
-    let custoPorKgGlobal = biomassaTotal > 0 ? custoTotalGlobal / biomassaTotal : 0;
+    // Denominador do custo/kg PRODUZIDO: estoque atual + kg já vendidos.
+    // O numerador é acumulado do ciclo (inclui custo dos peixes vendidos e
+    // de lotes encerrados); dividir só pela biomassa de hoje inflava o
+    // cartão (R$ 9,52/kg com 22,2 t vendidas fora da conta).
+    let kgVendidosGlobal = 0;
+    try { kgVendidosGlobal = (loadVendas() || []).reduce((s,v)=>s+(+v.kgVendidos||0), 0); } catch(e) {}
+    let biomassaProduzidaGlobal = biomassaTotal + kgVendidosGlobal;
+    let custoPorKgGlobal = biomassaProduzidaGlobal > 0 ? custoTotalGlobal / biomassaProduzidaGlobal : 0;
+    let custoPorKgEstoqueGlobal = biomassaTotal > 0 ? custoTotalGlobal / biomassaTotal : 0;
     setEl("dashBiomassaTotal", biomassaTotal.toFixed(1)+" kg");
     setEl("dashBiomassaTotalSub", lotes.length+" lotes · "+totalPeixes.toLocaleString()+" peixes");
 
@@ -10767,13 +10775,13 @@ function atualizarDashboard() {
     let cEl = document.getElementById("dashCustoPorKg");
     let cSub = document.getElementById("dashCustoTotal");
     if (cEl) cEl.textContent = "R$ "+custoPorKgGlobal.toFixed(2)+"/kg";
-    if (cSub) cSub.textContent = "Total investido: R$ "+custoTotalGlobal.toFixed(2);
+    if (cSub) cSub.textContent = "Total investido: R$ "+custoTotalGlobal.toFixed(2) + " · R$ "+custoPorKgEstoqueGlobal.toFixed(2)+"/kg em estoque";
 
     // ── Detalhamento do custo por componente ─────────────
     // (totalRacaoGlobal, totalAlevinosGlobal, totalMaoObraGlobal, totalOutrasGlobal
     // já foram calculados acima, de forma consistente com custoTotalGlobal)
     let totalCompletoGlobal = custoTotalGlobal;
-    let bioRef = biomassaTotal > 0 ? biomassaTotal : 1;
+    let bioRef = biomassaProduzidaGlobal > 0 ? biomassaProduzidaGlobal : 1;
     let pct = v => totalCompletoGlobal > 0 ? ((v / totalCompletoGlobal) * 100).toFixed(1) : '0.0';
     let pkgR = v => 'R$&nbsp;' + (v / bioRef).toFixed(2) + '/kg';
     // ── Aviso se ração/alevinos = 0 mas há consumo no sistema ──────────────
@@ -10791,7 +10799,7 @@ function atualizarDashboard() {
         let fmt = v => v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
         divDetalhe.innerHTML = `
           <div style="font-size:.65rem;color:var(--text3);margin-bottom:6px;background:rgba(245,158,11,.07);border-radius:6px;padding:4px 8px;">
-            ⚠️ Ração = custo do consumo acumulado · Ração em estoque não contabilizada aqui
+            ⚠️ Ração = custo do consumo acumulado · Ração em estoque não contabilizada aqui<br>⚖️ R$/kg ÷ biomassa produzida (estoque ${biomassaTotal.toFixed(0)} kg + vendido ${kgVendidosGlobal.toFixed(0)} kg)
           </div>
           <div style="display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;">
             <span style="color:var(--amber);font-weight:700;">🌾 Ração</span>
@@ -12221,17 +12229,161 @@ function calcularPesoMedioPonderadoLote(lote) {
 
 // ── Biomassa vendida real (kg de peixe vivo saído) ───────────────────────
 // Usa v.kgVendidos que é gravado diretamente na venda — mais preciso que qtd×peso
+// ── Reatribuição (SOMENTE LEITURA) de vendas antigas ─────────────────────
+// Vendas antigas gravaram loteId pelo número do tanque, mas o tanque físico
+// é reutilizado: peixes classificados em outubro para tanques vazios ficaram
+// no lote de origem (ex.: #1001), enquanto a venda saía creditada ao lote
+// antigo daquele número (#1002/#1003). Resultado: ganho zerado num lote
+// (CA 13,52) e diluído nos outros. O dado gravado NÃO é alterado; na
+// leitura, cada origem antiga é atribuída ao lote cuja ENTRADA de tanque
+// (povoamento) cobria a data da venda:
+//   início da entrada = timestamp do tid (criação na classificação) ou
+//                       data de estocagem do lote (povoamento inicial);
+//   fim da entrada    = dataClassificacao/dataDespesca, se despescado.
+// Regras conservadoras (granularidade de dia):
+//   - origem nova com loteId/tid gravado: confia no gravado, nunca muda;
+//   - exatamente 1 entrada cobrindo o dia: atribui a ela;
+//   - várias, mas só 1 continua depois do dia (começou antes e não encerrou
+//     no dia) e as outras encerraram no dia da venda (venda_total que
+//     fechou a entrada antiga): atribui à que continua;
+//   - ambígua ou sem candidata ou sem tanque: mantém o loteId gravado.
+// Validado contra o backup de 16/12/2026 (ver _diagnosticoReatribuicaoVendas).
+function _diaVendaAntiga(s) {
+    if (!s) return null;
+    s = String(s).trim();
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) return m[3] + '-' + m[2] + '-' + m[1];
+    return null;
+}
+function _inicioEntradaTanque(lote, tanque) {
+    const m = tanque && tanque.tid ? String(tanque.tid).match(/_(\d{12,})$/) : null;
+    if (m) {
+        const dt = new Date(+m[1]);
+        if (!isNaN(dt)) {
+            const mm = String(dt.getMonth() + 1).padStart(2, '0');
+            const dd = String(dt.getDate()).padStart(2, '0');
+            return dt.getFullYear() + '-' + mm + '-' + dd;
+        }
+    }
+    return _diaVendaAntiga(lote && lote.dataEstocagem);
+}
+function _fimEntradaTanque(tanque) {
+    if (!tanque || tanque.despescado !== true) return null;
+    const a = _diaVendaAntiga(tanque.dataClassificacao);
+    const b = _diaVendaAntiga(tanque.dataDespesca);
+    if (a && b) return a > b ? a : b;
+    return a || b;
+}
+let _intervalosTanquesCache = { sig: null, lista: [] };
+function _intervalosEntradasTanques() {
+    let lotes = [];
+    try { lotes = loadData('lotes') || []; } catch (e) {}
+    const sig = lotes.map(l => l.id + ':' + (l.tanques || []).length + ':' + (l.qtdTotal || 0) + ':' +
+        (l.tanques || []).map(t => (t.tid || t.num) + (t.despescado ? 'x' : '') +
+            (t.dataClassificacao || '') + (t.dataDespesca || '')).join(',')).join('|');
+    if (_intervalosTanquesCache.sig === sig) return _intervalosTanquesCache.lista;
+    const lista = [];
+    for (const lote of lotes) {
+        for (const tanque of (lote.tanques || [])) {
+            lista.push({ loteId: lote.id, tanque: tanque.num,
+                         inicio: _inicioEntradaTanque(lote, tanque),
+                         fim: _fimEntradaTanque(tanque) });
+        }
+    }
+    _intervalosTanquesCache = { sig: sig, lista: lista };
+    return lista;
+}
+// Devolve o loteId atribuído a UMA origem antiga, ou null para manter o gravado.
+function _loteOrigemVendaAntiga(tanqueNum, dataVenda) {
+    const dia = _diaVendaAntiga(dataVenda);
+    if (!tanqueNum || !dia) return null;
+    const cands = _intervalosEntradasTanques().filter(e =>
+        e.tanque === tanqueNum && e.inicio && e.inicio <= dia && (!e.fim || dia <= e.fim));
+    if (cands.length === 1) return cands[0].loteId;
+    if (cands.length > 1) {
+        const continuam = cands.filter(e => e.inicio < dia && (!e.fim || e.fim > dia));
+        const encerraramNoDia = cands.filter(e => e.fim === dia);
+        if (continuam.length === 1 && continuam.length + encerraramNoDia.length === cands.length)
+            return continuam[0].loteId;
+    }
+    return null;
+}
 function _kgVendaDoLote(v,loteId){
-    // Vendas antigas: origens sem loteId (so tanque/kg/qtd). Sem o fallback
-    // para v.loteId, os kg vendidos sumiam do denominador do custo/kg do
-    // ciclo e o custo/kg explodia conforme o lote era vendido.
+    // Origens novas trazem loteId/tid da entrada certa: confiar no gravado.
     if (Array.isArray(v.origens)&&v.origens.length&&v.origens.some(o=>o.loteId!=null&&o.loteId!==''))
         return v.origens.filter(o=>String(o.loteId)===String(loteId)).reduce((a,o)=>a+(+o.kg||0),0);
+    // Origens antigas (só tanque/kg/qtd): reatribuir pela ocupação na data;
+    // ambígua/sem candidata mantém o loteId gravado da venda.
+    if (Array.isArray(v.origens)&&v.origens.length) {
+        // Escalar pelas origens quando a soma difere do kg vendido gravado
+        // (ex.: venda 07/12/2026, origens 1.634 kg x kgVendidos 1.350 kg):
+        // o ganho creditado é o kg que saiu vendido, não a estimativa da origem.
+        const somaOrigens = v.origens.reduce((a,o)=>a+(+o.kg||0),0);
+        const escala = (somaOrigens > 0 && (+v.kgVendidos||0) > 0) ? (+v.kgVendidos) / somaOrigens : 1;
+        return v.origens.reduce((a,o)=>{
+            const dono = _loteOrigemVendaAntiga(o.tanque, v.data);
+            const loteEfetivo = dono != null ? dono : v.loteId;
+            return a + (String(loteEfetivo)===String(loteId) ? (+o.kg||0) * escala : 0);
+        },0);
+    }
+    if (v.tanqueOrigem) {
+        const dono = _loteOrigemVendaAntiga(v.tanqueOrigem, v.data);
+        const loteEfetivo = dono != null ? dono : v.loteId;
+        return String(loteEfetivo)===String(loteId) ? (+v.kgVendidos||0) : 0;
+    }
     return String(v.loteId)===String(loteId) ? (+v.kgVendidos||0) : 0; }
 function _qtdVendaDoLote(v,loteId){
     if (Array.isArray(v.origens)&&v.origens.length&&v.origens.some(o=>o.loteId!=null&&o.loteId!==''))
         return v.origens.filter(o=>String(o.loteId)===String(loteId)).reduce((a,o)=>a+(+o.qtdPeixes||0),0);
+    if (Array.isArray(v.origens)&&v.origens.length) {
+        const somaOrigens = v.origens.reduce((a,o)=>a+(+o.qtdPeixes||0),0);
+        const escala = (somaOrigens > 0 && (+v.qtdPeixes||0) > 0) ? (+v.qtdPeixes) / somaOrigens : 1;
+        return v.origens.reduce((a,o)=>{
+            const dono = _loteOrigemVendaAntiga(o.tanque, v.data);
+            const loteEfetivo = dono != null ? dono : v.loteId;
+            return a + (String(loteEfetivo)===String(loteId) ? (+o.qtdPeixes||0) * escala : 0);
+        },0);
+    }
+    if (v.tanqueOrigem) {
+        const dono = _loteOrigemVendaAntiga(v.tanqueOrigem, v.data);
+        const loteEfetivo = dono != null ? dono : v.loteId;
+        return String(loteEfetivo)===String(loteId) ? (+v.qtdPeixes||0) : 0;
+    }
     return String(v.loteId)===String(loteId) ? (+v.qtdPeixes||0) : 0; }
+// Diagnóstico somente-leitura da reatribuição (console): quantas origens
+// mudam de lote, quantas ficam ambíguas/sem candidata mantendo o gravado.
+function _diagnosticoReatribuicaoVendas() {
+    const vendas = (typeof loadVendas === 'function' ? loadVendas() : []) || [];
+    const diag = { origens: 0, kgTotal: 0, mudam: 0, kgMudam: 0, ambiguas: 0, kgAmbiguas: 0,
+                   semCandidata: 0, kgSemCandidata: 0, semTanque: 0, kgSemTanque: 0,
+                   confirmadas: 0, kgConfirmadas: 0, fluxos: {} };
+    for (const v of vendas) {
+        const origens = (Array.isArray(v.origens) && v.origens.length)
+            ? v.origens
+            : [{ tanque: v.tanqueOrigem || null, kg: v.kgVendidos || 0 }];
+        for (const o of origens) {
+            diag.origens++; diag.kgTotal += (+o.kg || 0);
+            if (o.loteId != null && o.loteId !== '') { diag.confirmadas++; diag.kgConfirmadas += (+o.kg || 0); continue; }
+            if (!o.tanque) { diag.semTanque++; diag.kgSemTanque += (+o.kg || 0); continue; }
+            const dia = _diaVendaAntiga(v.data);
+            const cands = _intervalosEntradasTanques().filter(e =>
+                e.tanque === o.tanque && e.inicio && dia && e.inicio <= dia && (!e.fim || dia <= e.fim));
+            const dono = _loteOrigemVendaAntiga(o.tanque, v.data);
+            if (dono == null) {
+                if (cands.length > 1) { diag.ambiguas++; diag.kgAmbiguas += (+o.kg || 0); }
+                else { diag.semCandidata++; diag.kgSemCandidata += (+o.kg || 0); }
+            } else if (String(dono) !== String(v.loteId)) {
+                diag.mudam++; diag.kgMudam += (+o.kg || 0);
+                const chave = String(v.loteId) + '->' + String(dono);
+                diag.fluxos[chave] = (diag.fluxos[chave] || 0) + (+o.kg || 0);
+            } else { diag.confirmadas++; diag.kgConfirmadas += (+o.kg || 0); }
+        }
+    }
+    return diag;
+}
+if (typeof window !== 'undefined') window._diagnosticoReatribuicaoVendas = _diagnosticoReatribuicaoVendas;
 
 // ── CMV de uma venda (leitura) ────────────────────────────────────────────
 // Vendas antigas gravaram custoTotal com o custo/kg de outro ciclo do mesmo
@@ -12271,7 +12423,9 @@ function _cmvVenda(v) {
     // Implausivel: recalcular pelo custo/kg atual do lote de origem
     let recalc = 0, resolveu = false;
     for (const o of origens) {
-        const c = custos[String(o.loteId != null && o.loteId !== '' ? o.loteId : v.loteId)];
+        const dono = (o.loteId != null && o.loteId !== '') ? o.loteId
+            : (_loteOrigemVendaAntiga(o.tanque || v.tanqueOrigem, v.data) ?? v.loteId);
+        const c = custos[String(dono)];
         if (c > 0) { recalc += (+o.kg || 0) * Math.min(c, teto); resolveu = true; }
         else recalc += (+o.kg || 0) * teto;
     }

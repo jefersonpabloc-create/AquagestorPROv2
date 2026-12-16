@@ -12222,13 +12222,72 @@ function calcularPesoMedioPonderadoLote(lote) {
 // ── Biomassa vendida real (kg de peixe vivo saído) ───────────────────────
 // Usa v.kgVendidos que é gravado diretamente na venda — mais preciso que qtd×peso
 function _kgVendaDoLote(v,loteId){
-    if (Array.isArray(v.origens)&&v.origens.length)
-        return v.origens.filter(o=>o.loteId===loteId).reduce((a,o)=>a+(+o.kg||0),0);
-    return v.loteId===loteId ? (+v.kgVendidos||0) : 0; }
+    // Vendas antigas: origens sem loteId (so tanque/kg/qtd). Sem o fallback
+    // para v.loteId, os kg vendidos sumiam do denominador do custo/kg do
+    // ciclo e o custo/kg explodia conforme o lote era vendido.
+    if (Array.isArray(v.origens)&&v.origens.length&&v.origens.some(o=>o.loteId!=null&&o.loteId!==''))
+        return v.origens.filter(o=>String(o.loteId)===String(loteId)).reduce((a,o)=>a+(+o.kg||0),0);
+    return String(v.loteId)===String(loteId) ? (+v.kgVendidos||0) : 0; }
 function _qtdVendaDoLote(v,loteId){
-    if (Array.isArray(v.origens)&&v.origens.length)
-        return v.origens.filter(o=>o.loteId===loteId).reduce((a,o)=>a+(+o.qtdPeixes||0),0);
-    return v.loteId===loteId ? (+v.qtdPeixes||0) : 0; }
+    if (Array.isArray(v.origens)&&v.origens.length&&v.origens.some(o=>o.loteId!=null&&o.loteId!==''))
+        return v.origens.filter(o=>String(o.loteId)===String(loteId)).reduce((a,o)=>a+(+o.qtdPeixes||0),0);
+    return String(v.loteId)===String(loteId) ? (+v.qtdPeixes||0) : 0; }
+
+// ── CMV de uma venda (leitura) ────────────────────────────────────────────
+// Vendas antigas gravaram custoTotal com o custo/kg de outro ciclo do mesmo
+// numero de tanque e/ou com o denominador do ciclo encolhido: custo/kg
+// gravado de dezenas/centenas de reais, impossivel para tilapia. O dado
+// gravado nao e alterado; na leitura, custo implausivel e recalculado por
+// kg vendidos x custo/kg ATUAL do lote de origem (limitado ao teto de
+// referencia). Custo gravado plausivel e mantido como esta.
+let _cmvCache = { t: 0, custos: {}, teto: 30 };
+function _cmvPreparar() {
+    const agora = Date.now();
+    if (agora - _cmvCache.t < 2000) return _cmvCache;
+    const custos = {}; let somaCusto = 0, somaBio = 0;
+    try {
+        for (const l of (loadData('lotes') || [])) {
+            const r = calcularCustoPorKGLote(l);
+            custos[String(l.id)] = r.custoPorKg || 0;
+            // Referencia: lotes maduros (ciclo com biomassa relevante)
+            if (r.biomassaTotal >= 1000 && r.custoPorKg > 0) {
+                somaCusto += r.custoTotal; somaBio += r.biomassaTotal;
+            }
+        }
+    } catch(e) {}
+    const ref = somaBio > 0 ? somaCusto / somaBio : 0;
+    _cmvCache = { t: agora, custos, teto: ref > 0 ? Math.max(20, ref * 3) : 30 };
+    return _cmvCache;
+}
+function _cmvVenda(v) {
+    const gravado = +v.custoTotal || 0;
+    const origens = (Array.isArray(v.origens) && v.origens.length)
+        ? v.origens.filter(o => (+o.kg || 0) > 0)
+        : ((+v.kgVendidos || 0) > 0 ? [{ kg: +v.kgVendidos, loteId: v.loteId }] : []);
+    const kgTotal = origens.reduce((a,o) => a + (+o.kg || 0), 0);
+    if (!(kgTotal > 0)) return gravado;
+    const { custos, teto } = _cmvPreparar();
+    if (gravado / kgTotal <= teto) return gravado;   // plausivel: mantem
+    // Implausivel: recalcular pelo custo/kg atual do lote de origem
+    let recalc = 0, resolveu = false;
+    for (const o of origens) {
+        const c = custos[String(o.loteId != null && o.loteId !== '' ? o.loteId : v.loteId)];
+        if (c > 0) { recalc += (+o.kg || 0) * Math.min(c, teto); resolveu = true; }
+        else recalc += (+o.kg || 0) * teto;
+    }
+    // So substitui se o gravado for tambem muito maior que o recalculado
+    return (resolveu && gravado > recalc * 2) ? recalc : Math.min(gravado, kgTotal * teto);
+}
+function _cmvVendas(vendas) {
+    let total = 0, ajustadas = 0;
+    for (const v of (vendas || [])) {
+        const c = _cmvVenda(v);
+        if (Math.abs(c - (+v.custoTotal || 0)) > 0.005) ajustadas++;
+        total += c;
+    }
+    return { total, ajustadas };
+}
+window._cmvVenda = _cmvVenda; window._cmvVendas = _cmvVendas;
 window._kgVendaDoLote=_kgVendaDoLote;
 function calcularKgVendidosLote(loteId) {
     let vendas = loadVendas();
@@ -14775,7 +14834,8 @@ function renderVendas() {
         let catInfo = CATEGORIAS_PEIXE[v.categoria] || CATEGORIAS_PEIXE.media;
         let statusColor = v.pago === 'pago' ? 'var(--green)' : v.pago === 'parcial' ? 'var(--amber)' : 'var(--red)';
         let statusEmoji = v.pago === 'pago' ? '✅' : v.pago === 'parcial' ? '🔶' : '⏳';
-        let lucroColor = (v.lucroEstimado||0) >= 0 ? 'var(--green)' : 'var(--red)';
+        const _cmvV = _cmvVenda(v); const _lucroV = (v.valorTotal||0) - _cmvV;
+        let lucroColor = _lucroV >= 0 ? 'var(--green)' : 'var(--red)';
         let dt = v.data ? new Date(v.data + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
         let saldoDev = v.pago === 'parcial' ? (v.valorTotal||0) - (v.valorPago||0) : 0;
         let saldoHTML = '';
@@ -14800,9 +14860,9 @@ function renderVendas() {
                     <div>🐟 ${v.qtdPeixes||'—'} peixes · ${v.pesoMedio||'—'}g</div>
                     <div>⚖️ ${(v.kgVendidos||0).toFixed(1)} kg · R$ ${(v.valorKg||0).toFixed(2)}/kg</div>
                     <div>💰 Receita: <strong>${fmtR$(v.valorTotal)}</strong></div>
-                    <div>🏭 Custo prod.: <strong>${fmtR$(v.custoTotal||0)}</strong></div>
-                    <div style="grid-column:1/-1;">📈 Lucro estimado: <strong style="color:${lucroColor};">${fmtR$(v.lucroEstimado||0)}</strong>
-                        ${v.valorTotal > 0 ? ` · Margem: <strong>${fmtPct((v.lucroEstimado||0)/v.valorTotal*100)}</strong>` : ''}</div>
+                    <div>🏭 Custo prod.: <strong>${fmtR$(_cmvV)}</strong></div>
+                    <div style="grid-column:1/-1;">📈 Lucro estimado: <strong style="color:${lucroColor};">${fmtR$(_lucroV)}</strong>
+                        ${v.valorTotal > 0 ? ` · Margem: <strong>${fmtPct(_lucroV/v.valorTotal*100)}</strong>` : ''}</div>
                     ${saldoHTML}
                     <div>💳 ${v.formaPagamento}</div>
                     <div>${v.cidade||'—'} · ${v.telefone||'—'}</div>
@@ -16064,7 +16124,7 @@ function renderDashboardFinanceiro() {
     // do período (ração+alevinos já embutidos no custo/kg da venda), mais
     // mão de obra, outras despesas e pró-labore do período. Compras de
     // ração/alevinos NÃO entram de novo (viraram estoque/custo da venda).
-    let totalCMV = vendas.reduce((s,v)=>s+(+v.custoTotal||0),0);
+    let totalCMV = _cmvVendas(vendas).total;
     let totalMaoObraDesp = despesas.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
     let totalOutrosDesp = despesas.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat))
                                   .reduce((s,d)=>s+(d.valor||0),0);
@@ -16607,7 +16667,7 @@ function relLucratividade() {
     const receita = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
 
     // Mesma base do DRE: CMV das vendas do período
-    const cCMV = vendas.reduce((s,v)=>s+(+v.custoTotal||0),0);
+    const cCMV = _cmvVendas(vendas).total;
 
     const cMO = desp.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
     const cOut= desp.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat)).reduce((s,d)=>s+(d.valor||0),0);
@@ -16718,7 +16778,7 @@ function renderDRE() {
     // CMV = custo de produção das vendas do período (competência casada
     // com a receita). Ração consumida/alevinos estocados viram estoque em
     // crescimento, não despesa do mês da compra.
-    const cmv = vendas.reduce((s,v)=>s+(+v.custoTotal||0),0);
+    const _cmvInfo = _cmvVendas(vendas); const cmv = _cmvInfo.total;
     const cmvMaoObra = despesas.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
     const lucroBruto = receitaBruta - cmv - cmvMaoObra;
     const labCat = { combustivel:'⛽ Combustível', manutencao:'🔧 Manutenção',
@@ -16815,6 +16875,7 @@ function renderDRE() {
       <div class="fin-kpi azul"><div class="fin-kpi-val">${fmtR$(ebitda)}</div><div class="fin-kpi-lbl">📈 EBITDA</div></div>
       <div class="fin-kpi ${pcmv<60?'verde':pcmv<80?'amber':'vermelho'}"><div class="fin-kpi-val">${receitaBruta>0?pcmv.toFixed(1)+'%':'—'}</div><div class="fin-kpi-lbl">📦 CMV / Receita</div></div>
     </div>
+    ${_cmvInfo.ajustadas>0?`<div style="font-size:.7rem;color:var(--text3);margin-top:6px;">⚠️ CMV de ${_cmvInfo.ajustadas} venda(s) antiga(s) recalculado pelo custo/kg atual do lote: o custo gravado na época estava implausível (outro ciclo do tanque). Os registros originais não foram alterados.</div>`:''}
     ${receitaBruta===0&&cmv===0?'<div class="card" style="text-align:center;color:var(--text3);padding:20px;">📭 Nenhum dado no período selecionado.</div>':''}`;
 }
 
@@ -16824,7 +16885,7 @@ function exportarDREExcel() {
     const v = _filtrarPorPeriodo(loadVendas(),'dataISO');
     const d = _filtrarPorPeriodo(loadDespesas(),'dataISO');
     const rec = v.reduce((s,x)=>s+(x.valorTotal||0),0);
-    const cmv = v.reduce((s,x)=>s+(+x.custoTotal||0),0);
+    const cmv = _cmvVendas(v).total;
     const mo  = d.filter(x=>x.cat==='mao_de_obra').reduce((s,x)=>s+(x.valor||0),0);
     const dop = d.filter(x=>!['racao','alevinos','mao_de_obra','prolabore'].includes(x.cat)).reduce((s,x)=>s+(x.valor||0),0);
     const pl  = d.filter(x=>x.cat==='prolabore').reduce((s,x)=>s+(x.valor||0),0);

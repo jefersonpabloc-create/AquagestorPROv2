@@ -8156,42 +8156,72 @@ function carregarInfoTanqueBiometria() {
     }
 }
 
+// [v9-biometria-ordem:inicio]
+// Ordem cronologica das biometrias: dia da biometria manda; no mesmo dia,
+// a ultima SALVA (criadoEm) vem primeiro. Registros antigos sem criadoEm
+// desempatam pela posicao no array do lote (_idx, fim do array primeiro).
+function _bioDataMs(b) {
+    if (!b) return 0;
+    if (b.dataISO) { let d = new Date(b.dataISO); if (!isNaN(d)) return d.getTime(); }
+    let s = b.data || '';
+    let mBR = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})[,\s]+(\d{2}):(\d{2}):(\d{2})/);
+    if (mBR) {
+        let d = new Date(+mBR[3], +mBR[2] - 1, +mBR[1], +mBR[4], +mBR[5], +mBR[6]);
+        if (!isNaN(d)) return d.getTime();
+    }
+    let mBR2 = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (mBR2) {
+        let d = new Date(+mBR2[3], +mBR2[2] - 1, +mBR2[1]);
+        if (!isNaN(d)) return d.getTime();
+    }
+    let d = new Date(s);
+    return isNaN(d) ? 0 : d.getTime();
+}
+function _bioDiaMs(b) {
+    let ms = _bioDataMs(b);
+    if (!ms) return 0;
+    let d = new Date(ms);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+function _bioCriadoMs(b) {
+    if (!b || b.criadoEm === null || b.criadoEm === undefined) return 0;
+    if (typeof b.criadoEm === 'number') return isFinite(b.criadoEm) ? b.criadoEm : 0;
+    let d = new Date(b.criadoEm);
+    return isNaN(d) ? 0 : d.getTime();
+}
+function _compararBiometriasDesc(a, b) {
+    let dia = _bioDiaMs(b) - _bioDiaMs(a);
+    if (dia) return dia;
+    let criado = _bioCriadoMs(b) - _bioCriadoMs(a);
+    if (criado) return criado;
+    let idx = (b._idx ?? -1) - (a._idx ?? -1);
+    if (idx) return idx;
+    return (a._loteOrdem ?? 0) - (b._loteOrdem ?? 0);
+}
+function _compararBiometriasAsc(a, b) {
+    let dia = _bioDiaMs(a) - _bioDiaMs(b);
+    if (dia) return dia;
+    let criado = _bioCriadoMs(a) - _bioCriadoMs(b);
+    if (criado) return criado;
+    return (a._idx ?? -1) - (b._idx ?? -1);
+}
+// [v9-biometria-ordem:fim]
+
 function renderBiometrias() {
     let lotes = loadData("lotes");
     let div = document.getElementById("biometriasLista");
     if (!div) return;
     let items = [];
-    lotes.forEach(l => {
+    lotes.forEach((l, loteOrdem) => {
         if (l.biometrias?.length) {
-            items.push(...l.biometrias.map(b => ({ ...b, loteId: l.id })));
+            items.push(...l.biometrias.map((b, idx) => ({ ...b, loteId: l.id, _idx: idx, _loteOrdem: loteOrdem })));
         }
     });
     if (!items.length) { div.innerHTML = "<div class='card'>Nenhuma biometria registrada</div>"; return; }
 
-    // Ordenar por data real (mais recente primeiro) — suporta múltiplos formatos:
-    // ISO "2026-06-23T08:51:40", locale BR "23/06/2026, 08:51:40", e "2026-06-21"
-    function _parseBioDate(b) {
-        // Priorizar dataISO (sempre ISO válido)
-        if (b.dataISO) { let d = new Date(b.dataISO); if (!isNaN(d)) return d.getTime(); }
-        let s = b.data || '';
-        // Formato BR "dd/mm/yyyy, hh:mm:ss" ou "dd/mm/yyyy hh:mm:ss"
-        let mBR = s.match(/^(\d{2})\/(\d{2})\/(\d{4})[,\s]+(\d{2}):(\d{2}):(\d{2})/);
-        if (mBR) {
-            let d = new Date(+mBR[3], +mBR[2]-1, +mBR[1], +mBR[4], +mBR[5], +mBR[6]);
-            if (!isNaN(d)) return d.getTime();
-        }
-        // Formato "dd/mm/yyyy" sem hora
-        let mBR2 = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-        if (mBR2) {
-            let d = new Date(+mBR2[3], +mBR2[2]-1, +mBR2[1]);
-            if (!isNaN(d)) return d.getTime();
-        }
-        // Fallback: tentar Date() direto (funciona para ISO e alguns locales)
-        let d = new Date(s);
-        return isNaN(d) ? 0 : d.getTime();
-    }
-
-    items.sort((a, b) => _parseBioDate(b) - _parseBioDate(a));
+    // Dia desc; mesmo dia, ultima salva (criadoEm) no topo; antigos sem
+    // criadoEm desempatam pela posicao no array do lote.
+    items.sort(_compararBiometriasDesc);
 
     div.innerHTML = items.slice(0, 20).map(b => {
         let pm = (b.pesoMedio || 0).toFixed(0);
@@ -8303,15 +8333,36 @@ function calcularMediaAmostras() {
     if (!lote) return;
     if (!lote.biometrias) lote.biometrias = [];
 
-    // ── Buscar biometria anterior deste tanque ────────────────────────────
-    let bioAnterior = null;
-    for (let i = lote.biometrias.length - 1; i >= 0; i--) {
-        if (lote.biometrias[i].tanque === tanqueNum && lote.biometrias[i].origem !== 'venda') { bioAnterior = lote.biometrias[i]; break; }
-    }
-
+    // ── Data da biometria + instante real do salvamento ───────────────────
+    // Hoje: dataISO com a hora atual. Retroativa: mantem o dia escolhido
+    // (meio-dia, como antes), mas criadoEm guarda quando foi salva de
+    // verdade — e o desempate da lista no mesmo dia.
+    let _agoraBio = new Date();
+    let _criadoEmBio = _agoraBio.getTime();
     let _bioDataVal = document.getElementById('bioData')?.value || '';
-    let _dataBio = _bioDataVal ? new Date(_bioDataVal + 'T12:00:00') : new Date();
+    let _hojeBioVal = _agoraBio.getFullYear() + '-' +
+        String(_agoraBio.getMonth() + 1).padStart(2, '0') + '-' +
+        String(_agoraBio.getDate()).padStart(2, '0');
+    let _dataBio = (!_bioDataVal || _bioDataVal === _hojeBioVal)
+        ? _agoraBio
+        : new Date(_bioDataVal + 'T12:00:00');
     if (isNaN(_dataBio) || _dataBio > new Date(Date.now() + 86400000)) { showMessage('❌ Data da biometria inválida', true); return; }
+    let _diaBioMs = new Date(_dataBio.getFullYear(), _dataBio.getMonth(), _dataBio.getDate()).getTime();
+
+    // ── Buscar biometria anterior deste tanque ────────────────────────────
+    // Recencia pelo DIA da biometria; no mesmo dia, a ultima salva e a mais
+    // recente. Retroativa nao usa como "anterior" uma biometria de dia
+    // posterior ao dia escolhido.
+    let bioAnterior = null;
+    let _ultimoDiaBioTanque = null;
+    lote.biometrias.forEach((b, idx) => {
+        if (b.tanque !== tanqueNum || b.origem === 'venda') return;
+        let diaB = _bioDiaMs(b);
+        if (_ultimoDiaBioTanque === null || diaB > _ultimoDiaBioTanque) _ultimoDiaBioTanque = diaB;
+        if (diaB > _diaBioMs) return;
+        let cand = { ...b, _idx: idx };
+        if (!bioAnterior || _compararBiometriasAsc(cand, bioAnterior) > 0) bioAnterior = cand;
+    });
     // ── Calcular GPD Real e CA Real ───────────────────────────────────────
     let gpdReal = null, caReal = null;
     let densidadeKgM3 = null;
@@ -8319,9 +8370,8 @@ function calcularMediaAmostras() {
 
     if (bioAnterior) {
         // Dias entre biometrias
-        let dataBioAnterior = new Date(bioAnterior.dataISO || bioAnterior.data);
-        let dataBioAtual    = _dataBio;
-        let diasEntreBioCalc = Math.max(1, Math.round((dataBioAtual - dataBioAnterior) / 86400000));
+        let _diaBioAnteriorMs = _bioDiaMs(bioAnterior);
+        let diasEntreBioCalc = Math.max(1, Math.round((_diaBioMs - _diaBioAnteriorMs) / 86400000));
 
         // GPD Real (g/dia)
         gpdReal = (pesoMedioGramas - (bioAnterior.pesoMedio || 0)) / diasEntreBioCalc;
@@ -8333,7 +8383,7 @@ function calcularMediaAmostras() {
         for (const cd of (tanqueLoteObj?.consumoDetalhado || [])) {
             if (_consumoEhTransferencia(cd)) continue;
             const dcd = cd.data ? new Date(String(cd.data).slice(0,10) + 'T12:00:00') : null;
-            if (dcd && dcd > dataBioAnterior && dcd <= dataBioAtual) racaoPeriodo += cd.kg || 0;
+            if (dcd && dcd.getTime() > _diaBioAnteriorMs + 43200000 && dcd.getTime() <= _diaBioMs + 43200000) racaoPeriodo += cd.kg || 0;
         }
         if (racaoPeriodo === 0) {
             let consumoAcumAnterior = bioAnterior.consumoRacaoAcum || 0;
@@ -8345,7 +8395,7 @@ function calcularMediaAmostras() {
         let kgVendidosPeriodo = 0;
         for (const v of loadVendas()) {
             const dv = v.data ? new Date(v.data + 'T12:00:00') : null;
-            if (!dv || dv <= dataBioAnterior || dv > dataBioAtual) continue;
+            if (!dv || dv.getTime() <= _diaBioAnteriorMs + 43200000 || dv.getTime() > _diaBioMs + 43200000) continue;
             if (Array.isArray(v.origens)&&v.origens.length)
                 kgVendidosPeriodo += v.origens.filter(o=>o.loteId===lote.id&&o.tanque===tanqueNum).reduce((a,o)=>a+(+o.kg||0),0);
             else if (v.loteId===lote.id && v.tanqueOrigem===tanqueNum) kgVendidosPeriodo += v.kgVendidos||0;
@@ -8385,14 +8435,14 @@ function calcularMediaAmostras() {
     // ── Dias entre biometrias (referência externa ao bloco if) ────────────
     let diasEntreBioFinal = null;
     if (bioAnterior) {
-        let _da = new Date(bioAnterior.dataISO || bioAnterior.data);
-        diasEntreBioFinal = Math.max(1, Math.round((_dataBio - _da) / 86400000));
+        diasEntreBioFinal = Math.max(1, Math.round((_diaBioMs - _bioDiaMs(bioAnterior)) / 86400000));
     }
 
     // ── Montar objeto da biometria ────────────────────────────────────────
     let novaBio = {
         data: _dataBio.toLocaleString('pt-BR'),
         dataISO: _dataBio.toISOString(),
+        criadoEm: _criadoEmBio,
         tanque: tanqueNum,
         pesoMedio: pesoMedioGramas,
         biomassa: biomassa,
@@ -8415,10 +8465,10 @@ function calcularMediaAmostras() {
         oxigenio: oxigenio
     };
     lote.biometrias.push(novaBio);
-    lote.biometrias.sort((a,b)=>new Date(a.dataISO||a.data)-new Date(b.dataISO||b.data));
+    lote.biometrias.sort(_compararBiometriasAsc);
 
     // ── Atualizar tanque só se esta é a biometria mais recente ─────────
-    let _ehMaisRecente = !bioAnterior || _dataBio >= new Date(bioAnterior.dataISO || bioAnterior.data);
+    let _ehMaisRecente = _ultimoDiaBioTanque === null || _diaBioMs >= _ultimoDiaBioTanque;
     if (tanqueLoteRef && _ehMaisRecente) {
         tanqueLoteRef.ultimoPesoMedio = pesoMedioGramas;
         tanqueLoteRef.ultimaBiomassa = biomassa;
@@ -11553,6 +11603,8 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             if (!loteDestino.biometrias) loteDestino.biometrias = [];
             loteDestino.biometrias.push({
                 data: dataAgora,
+                dataISO: new Date().toISOString(),
+                criadoEm: Date.now(),
                 tanque: aloc.tanqueDestNum,
                 pesoMedio: tanqueDestObj.ultimoPesoMedio,
                 biomassa: tanqueDestObj.ultimaBiomassa,
@@ -11627,6 +11679,8 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             if (!loteOrigem.biometrias) loteOrigem.biometrias = [];
             loteOrigem.biometrias.push({
                 data: dataAgora,
+                dataISO: new Date().toISOString(),
+                criadoEm: Date.now(),
                 tanque: aloc.tanqueDestNum,
                 pesoMedio: _tDest ? (_tDest.ultimoPesoMedio || aloc.pesoMedio) : aloc.pesoMedio,
                 biomassa:  _tDest ? (_tDest.ultimaBiomassa  || aloc.biomassa)  : aloc.biomassa,
@@ -14283,7 +14337,7 @@ function registrarVenda() {
                 if (!(pmT > 0)) return;
                 const tAt = _acharTanqueNoLote(loteAtualizado, org.tanque);
                 loteAtualizado.biometrias.push({
-                    id: _idUnicoNumerico() + i, data, dataISO: new Date(data + 'T12:00:00').toISOString(),
+                    id: _idUnicoNumerico() + i, data, dataISO: new Date(data + 'T12:00:00').toISOString(), criadoEm: Date.now() + i,
                     tanque: org.tanque, loteId: loteAtualizado.id, pesoMedio: pmT,
                     qtdPeixes: tAt ? tAt.qtdPeixes : 0,
                     biomassa:  tAt ? tAt.ultimaBiomassa : 0,

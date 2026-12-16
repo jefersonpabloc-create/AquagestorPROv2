@@ -8388,7 +8388,15 @@ function calcularMediaAmostras() {
         if (racaoPeriodo === 0) {
             let consumoAcumAnterior = bioAnterior.consumoRacaoAcum || 0;
             let consumoAcumAtual   = tanqueLoteObj ? (tanqueLoteObj.consumoRacao || 0) : 0;
-            racaoPeriodo = Math.max(0, consumoAcumAtual - consumoAcumAnterior);
+            // Ração carregada via classificação no período não foi consumida
+            // neste tanque no período — fora do fallback por acumulado.
+            let kgCarregadoPeriodo = 0;
+            for (const cd of (tanqueLoteObj?.consumoDetalhado || [])) {
+                if (!_consumoEhTransferencia(cd)) continue;
+                const dcd = cd.data ? new Date(String(cd.data).slice(0,10) + 'T12:00:00') : null;
+                if (dcd && dcd.getTime() > _diaBioAnteriorMs + 43200000 && dcd.getTime() <= _diaBioMs + 43200000) kgCarregadoPeriodo += cd.kg || 0;
+            }
+            racaoPeriodo = Math.max(0, consumoAcumAtual - consumoAcumAnterior - kgCarregadoPeriodo);
         }
         // Ganho inclui kg vendidos entre as biometrias (senão venda
         // parcial fazia a CA parecer péssima).
@@ -9809,7 +9817,7 @@ function relCustosDetalhados() {
         let racaoReal     = calcularCustoRacaoLoteReal(l);
 
         totalAlevinosGeral += custos.custoAlevinos || 0;
-        totalRacaoGeral    += racaoReal.custoTotal || 0;
+        totalRacaoGeral    += custos.custoRacao || 0; // líquido de transferências (sem dupla contagem)
         custoTotalGeral    += custos.custoTotal;
         biomassaTotalGeral += biomassaTotal;
 
@@ -10068,8 +10076,10 @@ function relCustos() {
         return s + (c.custoAlevinos || 0);
     }, 0);
     let totalRacao = lotes.reduce((s, l) => {
-        let r = calcularCustoRacaoLoteReal(l);
-        return s + (r.custoTotal || 0);
+        // Líquido de transferências: somar o bruto por lote duplicava a
+        // ração que acompanhou peixes classificados para outro lote.
+        let c = calcularCustoPorKGLote(l, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {});
+        return s + (c.custoRacao || 0);
     }, 0);
     let totalProd  = totalAlevinos + totalRacao;
 
@@ -11383,6 +11393,27 @@ function executarClassificacaoNova() {
     }
 }
 
+// Base da proporção de ração/alevinos que acompanha os peixes classificados:
+// peixes REAIS alocados + sobras reais que ficam/morrem na origem. Sobra por
+// erro de contagem é peixe fantasma (nunca existiu, nunca comeu): fora da
+// base, senão parte da ração fica retida na origem sem peixe correspondente.
+function _baseProporcaoClassificacao(totalAlocado, ficamNaOrigem, opcaoSobras) {
+    return (totalAlocado || 0) + (opcaoSobras === 'erro' ? 0 : Math.max(0, ficamNaOrigem || 0));
+}
+// Consumo ainda atribuível aos peixes que estão no tanque: bruto registrado
+// (consumoRacao ou soma detalhada, o maior — destino legado pode ter cópias
+// de transferência sem o campo numérico) menos o que classificações
+// anteriores já alocaram para outros tanques/lotes.
+function _consumoBaseClassificacao(tObj) {
+    if (!tObj) return 0;
+    let detalhado = (tObj.consumoDetalhado || []).reduce((a, c) => a + (c.kg || 0), 0);
+    return Math.max(tObj.consumoRacao || 0, detalhado);
+}
+function _consumoDisponivelClassificacao(tObj) {
+    if (!tObj) return 0;
+    return Math.max(0, _consumoBaseClassificacao(tObj) - (tObj._consumoAlocadoClassificacao || 0));
+}
+
 function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, totalAlocado, sobras, origens, totalClassificadoReal, opcaoSobras) {
     // opcaoSobras: 'manter' | 'mortalidade' | 'erro'
     // Quando undefined/null, default para 'manter' (comportamento legado)
@@ -11413,16 +11444,28 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
         ficamNaOrigem = Math.max(0, totalOrigemAtualizado - totalAlocadoTotal);
     }
 
-    // Consumo de ração total dos tanques de origem (antes de qualquer modificação)
+    // Consumo DISPONÍVEL dos tanques de origem (antes de qualquer modificação):
+    // exclui o que classificações anteriores já alocaram, para a mesma ração
+    // não ser transferida duas vezes. O detalhado é escalado na mesma razão.
+    let _baseProporcao = _baseProporcaoClassificacao(totalAlocadoTotal, ficamNaOrigem, opcaoSobras);
+    let _disponivelPorTanque = {};
     let consumoRacaoOrigemTotal = 0;
     let consumoDetalhOrigemTotal = [];
     [info1, info2].filter(Boolean).forEach(info => {
         let tObj = _acharTanqueNoLote(loteOrigem, info.tanque.num);
         if (tObj) {
-            consumoRacaoOrigemTotal += (tObj.consumoRacao || 0);
-            consumoDetalhOrigemTotal.push(...(tObj.consumoDetalhado || []));
+            let base = _consumoBaseClassificacao(tObj);
+            let disponivel = _consumoDisponivelClassificacao(tObj);
+            _disponivelPorTanque[info.tanque.num] = disponivel;
+            consumoRacaoOrigemTotal += disponivel;
+            let razao = base > 0 ? disponivel / base : 0;
+            for (let d of (tObj.consumoDetalhado || [])) {
+                consumoDetalhOrigemTotal.push({ ...d, kg: (d.kg || 0) * razao, custoTotal: (d.custoTotal || 0) * razao });
+            }
         }
     });
+    // Fração do consumo disponível que sai com os peixes alocados
+    let _fracaoAlocada = _baseProporcao > 0 ? Math.min(1, totalAlocadoTotal / _baseProporcao) : 0;
 
     // ── 0b. Snapshot completo do estado ANTES da classificação ─────────
     // Usado para reverter se o usuário errar na anotação
@@ -11441,7 +11484,12 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
 
         if (ficamNaOrigem <= 0 || opcaoSobras !== 'manter') {
             // ── Classificação total OU usuário optou por não manter na origem ──
-            loteOrigem.consumoRacaoHistorico = (loteOrigem.consumoRacaoHistorico || 0) + (tObj.consumoRacao || 0);
+            // NÃO somar em consumoRacaoHistorico: o consumo continua registrado
+            // neste tanque e calcularConsumoRacaoLote já o conta — somar o
+            // histórico contava a mesma ração duas vezes na CA do lote/global.
+            // Marcar o disponível como alocado: se o tanque for reutilizado,
+            // a ração antiga não acompanha os peixes novos.
+            tObj._consumoAlocadoClassificacao = (tObj._consumoAlocadoClassificacao || 0) + (_disponivelPorTanque[info.tanque.num] || 0);
             tObj.qtdPeixes = 0;
             tObj.ultimaBiomassa = 0;
             tObj.despescado = true;
@@ -11473,17 +11521,15 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
                 tObj.qtdPeixes = ficamNaOrigem;
                 let pmAtual = tObj.ultimoPesoMedio || loteOrigem.pesoMedioAlevino || 5;
                 tObj.ultimaBiomassa = (pmAtual / 1000) * ficamNaOrigem;
-                let ratioFicou = ficamNaOrigem / (info.qtdPeixes || 1);
-                tObj.consumoRacao = (tObj.consumoRacao || 0) * ratioFicou;
-                if (tObj.consumoDetalhado) {
-                    tObj.consumoDetalhado = tObj.consumoDetalhado.map(c => ({
-                        ...c, kg: (c.kg || 0) * ratioFicou,
-                        custoTotal: (c.custoTotal || 0) * ratioFicou
-                    }));
-                }
+                // NÃO escalar consumoRacao/consumoDetalhado: os cálculos de
+                // CA/custo já subtraem o transferido (transferenciasEnviadas).
+                // Escalar aqui subtraía a mesma ração duas vezes. O controle
+                // do que já saiu é _consumoAlocadoClassificacao.
+                tObj._consumoAlocadoClassificacao = (tObj._consumoAlocadoClassificacao || 0)
+                    + (_disponivelPorTanque[info.tanque.num] || 0) * _fracaoAlocada;
             } else {
                 // Tanque 2 na parcial: zerar (sobras todas ficam no tanque 1)
-                loteOrigem.consumoRacaoHistorico = (loteOrigem.consumoRacaoHistorico || 0) + (tObj.consumoRacao || 0);
+                tObj._consumoAlocadoClassificacao = (tObj._consumoAlocadoClassificacao || 0) + (_disponivelPorTanque[info.tanque.num] || 0);
                 tObj.qtdPeixes = 0;
                 tObj.ultimaBiomassa = 0;
                 tObj.despescado = true;
@@ -11515,11 +11561,13 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             let tanqueDestObj = _acharTanqueNoLote(loteDestino, aloc.tanqueDestNum);
 
             // ── Custo proporcional: transferir do lote matriz para o lote híbrido ──
-            // Proporção baseada na quantidade de peixes transferidos vs total de origem
-            let proporcaoCusto = totalOrigem > 0 ? aloc.qtdPeixes / totalOrigem : 0;
+            // Proporção sobre os peixes REAIS da classificação (alocados +
+            // sobras reais), não sobre a contagem registrada: com fantasma na
+            // origem, usar o registrado retinha ração sem peixe na origem.
+            let proporcaoCusto = _baseProporcao > 0 ? aloc.qtdPeixes / _baseProporcao : 0;
             // Alevinos são do lote inteiro: proporção sobre todos os
             // peixes do lote, não só dos tanques de origem.
-            let proporcaoAlevinos = aloc.qtdPeixes / Math.max(totalOrigem, loteOrigem.qtdTotal || 0, 1);
+            let proporcaoAlevinos = aloc.qtdPeixes / Math.max(_baseProporcao, loteOrigem.qtdTotal || 0, 1);
             let consumoRacaoTransferido = consumoRacaoOrigemTotal * proporcaoCusto;   // em KG
             // Custo em R$ da ração que acompanha os peixes
             let custoRacaoTransferidoRS = consumoDetalhOrigemTotal.reduce(
@@ -11532,9 +11580,13 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             // Registrar histórico da transferência no lote origem (apenas para auditoria)
             loteOrigem.consumoRacaoTransferido = (loteOrigem.consumoRacaoTransferido || 0) + consumoRacaoTransferido;
 
-            // NÃO incrementar tanqueDestObj.consumoRacao — usamos consumoDetalhado como única fonte
-            // para evitar dupla contagem em calcularConsumoRacaoLote / calcularCustoRacaoLoteReal.
-            // A entrada abaixo (marcada "Transferido via classificação") É o registro oficial.
+            // Incrementar tanqueDestObj.consumoRacao com a ração que veio com
+            // os peixes: sem isso, uma classificação futura a partir deste
+            // tanque só levaria a ração pós-chegada e a anterior ficaria
+            // retida neste lote. Sem dupla contagem: calcularConsumoRacaoLote
+            // e calcularCustoRacaoLoteReal descontam as cópias marcadas
+            // "Transferido via classificação" do residual legado.
+            tanqueDestObj.consumoRacao = (tanqueDestObj.consumoRacao || 0) + consumoRacaoTransferido;
             if (consumoDetalhOrigemTotal.length > 0) {
                 if (!tanqueDestObj.consumoDetalhado) tanqueDestObj.consumoDetalhado = [];
                 for (let d of consumoDetalhOrigemTotal) {
@@ -11569,6 +11621,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             loteDestino.transferenciasRecebidas.push({
                 data: dataAgora,
                 loteOrigemId: loteOrigem.id,
+                tanqueOrigem: origens.join('+'),
                 tanqueDestino: aloc.tanqueDestNum,
                 qtdPeixes: aloc.qtdPeixes,
                 pesoMedio: aloc.pesoMedio,
@@ -11588,6 +11641,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             loteOrigem.transferenciasEnviadas.push({
                 data: dataAgora,
                 loteDestinoId: loteDestino.id,
+                tanqueOrigem: origens.join('+'),
                 tanqueDestino: aloc.tanqueDestNum,
                 qtdPeixes: aloc.qtdPeixes,
                 pesoMedio: aloc.pesoMedio,
@@ -11608,11 +11662,24 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
                 tanque: aloc.tanqueDestNum,
                 pesoMedio: tanqueDestObj.ultimoPesoMedio,
                 biomassa: tanqueDestObj.ultimaBiomassa,
+                consumoRacaoAcum: tanqueDestObj.consumoRacao || 0,
                 observacao: `Recebeu ${aloc.qtdPeixes} peixes do Lote #${loteOrigem.id} via classificação`
             });
 
         } else {
             // ── Destino vazio (ou mesmo lote) ────────────────────────────────
+            // Os peixes carregam a parte proporcional da ração já consumida:
+            // sem isso, se este tanque depois classificar para outro lote, só
+            // a ração pós-chegada acompanharia e a anterior ficaria retida.
+            // As cópias marcadas não duplicam o lote (filtradas nos cálculos;
+            // a origem continua com o registro bruto).
+            let _propMesmoLote = _baseProporcao > 0 ? aloc.qtdPeixes / _baseProporcao : 0;
+            let _kgCarregado = consumoRacaoOrigemTotal * _propMesmoLote;
+            let _copiasCarregadas = consumoDetalhOrigemTotal
+                .filter(d => (d.kg || 0) * _propMesmoLote >= 0.001)
+                .map(d => ({ ...d, data: dataAgora, kg: (d.kg || 0) * _propMesmoLote,
+                             custoTotal: (d.custoTotal || 0) * _propMesmoLote,
+                             origem: `Transferido via classificação do Lote #${loteOrigem.id} (${(_propMesmoLote*100).toFixed(1)}%)` }));
             let existente = _acharTanqueNoLote(loteOrigem, aloc.tanqueDestNum);
             if (existente) {
                 // Tanque já existe no lote (com ou sem peixes, despescado ou não)
@@ -11624,6 +11691,8 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
                     : aloc.pesoMedio;
                 existente.qtdPeixes = totalQ;
                 existente.ultimaBiomassa = (existente.ultimoPesoMedio / 1000) * totalQ;
+                existente.consumoRacao = (existente.consumoRacao || 0) + _kgCarregado;
+                if (_copiasCarregadas.length) existente.consumoDetalhado = [...(existente.consumoDetalhado || []), ..._copiasCarregadas];
                 // CRÍTICO: limpar flag despescado ao receber novos peixes
                 delete existente.despescado;
                 delete existente.motivoDespesca;
@@ -11662,8 +11731,8 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
                     tid: `${loteOrigem.id}_${aloc.tanqueDestNum}_${Date.now()}`,
                     qtdPeixes: _qtdFinal,
                     mortalidade: 0,
-                    consumoRacao: 0,
-                    consumoDetalhado: [],
+                    consumoRacao: _kgCarregado,
+                    consumoDetalhado: _copiasCarregadas,
                     ultimoPesoMedio: _pmFinal,
                     ultimaBiomassa: (_pmFinal / 1000) * _qtdFinal,
                     ultimaBiometriaData: dataAgora,
@@ -11684,6 +11753,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
                 tanque: aloc.tanqueDestNum,
                 pesoMedio: _tDest ? (_tDest.ultimoPesoMedio || aloc.pesoMedio) : aloc.pesoMedio,
                 biomassa:  _tDest ? (_tDest.ultimaBiomassa  || aloc.biomassa)  : aloc.biomassa,
+                consumoRacaoAcum: _tDest ? (_tDest.consumoRacao || 0) : 0,
                 observacao: `Classificação ${aloc.classeEmoji}${aloc.classeLabel} — origem: ${origens.join('+')}`
             });
         }
@@ -11716,6 +11786,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
                 ex.ultimoPesoMedio = t.ultimoPesoMedio;
             }
             ex.consumoRacao = (ex.consumoRacao || 0) + (t.consumoRacao || 0);
+            ex._consumoAlocadoClassificacao = (ex._consumoAlocadoClassificacao || 0) + (t._consumoAlocadoClassificacao || 0);
             if (t.consumoDetalhado && t.consumoDetalhado.length)
                 ex.consumoDetalhado = [...(ex.consumoDetalhado || []), ...t.consumoDetalhado];
         }
@@ -12105,22 +12176,22 @@ function calcularConsumoRacaoLote(lote) {
     let consumoTotal = 0;
     if (lote.tanques) {
         for (let tanque of lote.tanques) {
-            // consumoDetalhado é a fonte de verdade (sincronizado com estornos)
-            // consumoRacao é fallback apenas para dados legados sem consumoDetalhado
-            if (tanque.consumoDetalhado && tanque.consumoDetalhado.length > 0) {
-                let consumoReal = tanque.consumoDetalhado
-                    .filter(c => !(c.origem && c.origem.startsWith('Transferido via classificação')))
-                    .reduce((s, c) => s + (c.kg || 0), 0);
-                consumoTotal += consumoReal;
-            } else {
-                consumoTotal += tanque.consumoRacao || 0;
-            }
+            // Ração dada NESTE lote: detalhado real (sem cópias de
+            // transferência, que já contam no lote de origem e entram aqui
+            // via transferenciasRecebidas em _caComponentesLote) + residual
+            // legado (consumoRacao acima de todo o detalhado, incl. cópias).
+            let detalhado = tanque.consumoDetalhado || [];
+            let kgReal = detalhado
+                .filter(c => !(c.origem && c.origem.startsWith('Transferido via classificação')))
+                .reduce((s, c) => s + (c.kg || 0), 0);
+            let kgDetalhadoTotal = detalhado.reduce((s, c) => s + (c.kg || 0), 0);
+            consumoTotal += kgReal + Math.max(0, (tanque.consumoRacao || 0) - kgDetalhadoTotal);
         }
     }
-    // Somar consumo de tanques desativados sem consumoDetalhado (dados legados)
-    if (lote.consumoRacaoHistorico) {
-        consumoTotal += lote.consumoRacaoHistorico;
-    }
+    // consumoRacaoHistorico NÃO entra: ele era somado na classificação total
+    // sobre o consumo que CONTINUAVA registrado no tanque de origem, ou seja,
+    // duplicava a mesma ração (inflava CA do lote e a global). O tanque
+    // despescado permanece no lote com seu consumo, já contado acima.
     // NOTA: consumoRacaoTransferido NÃO é mais subtraído aqui.
     // O consumo transferido para lotes híbridos já está marcado como
     // "Transferido via classificação" no consumoDetalhado do tanque destino
@@ -12457,8 +12528,13 @@ function calcularCustoRacaoLoteReal(lote) {
                 if (consumo.marca) consumoPorTipo[chave].marcas.add(consumo.marca);
             }
 
-            // Residual legado (consumoRacao > soma detalhada real)
-            let kgResidual = consumoRacaoBase - kgTotalTanque;
+            // Residual legado (consumoRacao > soma detalhada). Descontar também
+            // as cópias de transferência: o destino carrega esse kg no campo
+            // numérico e o custo recebido já entra via _custoTransferidoRecebidoRS.
+            let kgTransferDetalhado = (tanque.consumoDetalhado || [])
+                .filter(c => c.origem && c.origem.startsWith('Transferido via classificação'))
+                .reduce((s, c) => s + (c.kg || 0), 0);
+            let kgResidual = consumoRacaoBase - kgTotalTanque - kgTransferDetalhado;
             if (kgResidual > 0.1) {
                 temDadosLegados = true;
                 let tanqueResidual = { ...tanque, consumoRacao: kgResidual };
@@ -12650,12 +12726,15 @@ function _caComponentesLote(lote) {
     let consumo = calcularConsumoRacaoLote(lote);
     consumo += (lote.transferenciasRecebidas||[]).reduce((a,tr)=>a+(tr.kgTransferido!=null?tr.kgTransferido:(tr.custoTransferido||0)),0);
     consumo -= (lote.transferenciasEnviadas||[]).reduce((a,tr)=>a+(tr.kgTransferido!=null?tr.kgTransferido:(tr.custoTransferido||0)),0);
-    // Ganho: biomassa produzida aqui = estoque + vendido + enviado
-    // − biomassa inicial − biomassa que já chegou pronta por transferência.
+    // Ganho: biomassa dos peixes que estão/foram vendidos DESTE lote
+    // (estoque + vendido − biomassa inicial dos alevinos). A ração segue o
+    // peixe na classificação (consumo líquido acima), então a biomassa
+    // enviada NÃO entra aqui (saiu com a ração dela) e a recebida entra pelo
+    // estoque/venda (chegou com a ração dela). Misturar as duas atribuições
+    // fazia o lote de origem ficar com CA absurda e o destino diluído.
+    // No global as transferências se cancelam: sem dupla contagem.
     let ganho = calcularBiomassaTotalLote(lote) + calcularKgVendidosLote(lote.id)
-        + (lote.transferenciasEnviadas||[]).reduce((a,tr)=>a+(tr.biomassaKg||0),0)
-        - (lote.biomassaInicial||0)
-        - (lote.transferenciasRecebidas||[]).reduce((a,tr)=>a+(tr.biomassaKg||0),0);
+        - (lote.biomassaInicial||0);
     return { consumo: Math.max(0,consumo), ganho };
 }
 function calcularCAGlobal() {

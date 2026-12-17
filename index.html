@@ -13872,7 +13872,21 @@ const ICONES_DESP = {
 };
 
 function loadVendas()   { return loadData('vendas')   || []; }
-function loadDespesas() { return loadData('despesas') || []; }
+function loadDespesas() {
+    const despesas = loadData('despesas') || [];
+    // v16: lançamentos antigos de contador/taxa da SPU foram gravados como
+    // 'outros' antes de essas categorias existirem (v15). Reclassifica na
+    // leitura pela descrição, para filtro, gráficos e DRE mostrarem certo.
+    // Valores, datas e origem não mudam; a categoria nova só é gravada
+    // quando as despesas forem salvas de novo pelo uso normal do app.
+    despesas.forEach(d => {
+        if (!d || (d.cat && d.cat !== 'outros')) return;
+        const desc = String(d.desc || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        if (desc === 'contador' || desc.startsWith('contador ') || desc.startsWith('contador-') || desc.startsWith('contador:')) d.cat = 'contador';
+        else if (desc === 'taxa da spu' || desc === 'taxa spu' || desc === 'spu' || desc.startsWith('taxa da spu ') || desc.startsWith('taxa spu ')) d.cat = 'taxa_spu';
+    });
+    return despesas;
+}
 function saveVendas(v)  { saveData('vendas', v); }
 function saveDespesas(d){ saveData('despesas', d); }
 

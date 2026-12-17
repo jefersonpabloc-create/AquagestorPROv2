@@ -3620,6 +3620,8 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
             <option value="combustivel">⛽ Combustível</option>
             <option value="manutencao">🔧 Manutenção</option>
             <option value="energia">💡 Energia Elétrica</option>
+            <option value="contador">🧾 Contador</option>
+            <option value="taxa_spu">🏛️ Taxa da SPU</option>
             <option value="medicamentos">💊 Medicamentos</option>
             <option value="frete">🚛 Frete</option>
             <option value="equipamentos">⚙️ Equipamentos</option>
@@ -3683,6 +3685,8 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
       <option value="mao_de_obra">👷 Mão de Obra</option>
       <option value="prolabore">💵 Pró-labore</option>
       <option value="energia">💡 Energia</option>
+      <option value="contador">🧾 Contador</option>
+      <option value="taxa_spu">🏛️ Taxa da SPU</option>
       <option value="combustivel">⛽ Combustível</option>
       <option value="manutencao">🔧 Manutenção</option>
       <option value="medicamentos">💊 Medicamentos</option>
@@ -13863,8 +13867,8 @@ const CATEGORIAS_PEIXE = {
 
 const ICONES_DESP = {
     racao:'🌾', alevinos:'🎣', mao_de_obra:'👷', prolabore:'💵', combustivel:'⛽',
-    manutencao:'🔧', energia:'💡', medicamentos:'💊', frete:'🚛',
-    equipamentos:'⚙️', casa:'🏠', outros:'📝'
+    manutencao:'🔧', energia:'💡', contador:'🧾', taxa_spu:'🏛️',
+    medicamentos:'💊', frete:'🚛', equipamentos:'⚙️', casa:'🏠', outros:'📝'
 };
 
 function loadVendas()   { return loadData('vendas')   || []; }
@@ -17041,7 +17045,8 @@ function renderDRE() {
     const cmvMaoObra = despesas.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
     const lucroBruto = receitaBruta - cmv - cmvMaoObra;
     const labCat = { combustivel:'⛽ Combustível', manutencao:'🔧 Manutenção',
-                     energia:'💡 Energia', medicamentos:'💊 Medicamentos',
+                     energia:'💡 Energia', contador:'🧾 Contador',
+                     taxa_spu:'🏛️ Taxa da SPU', medicamentos:'💊 Medicamentos',
                      frete:'🚛 Frete', equipamentos:'⚙️ Equipamentos',
                      casa:'🏠 Casa/Estrutura', outros:'📝 Outros' };
     const despOpGrupos = {};
@@ -17085,8 +17090,9 @@ function renderDRE() {
     };
 
     const icoLabCat = {
-        combustivel:'⛽', manutencao:'🔧', energia:'💡', medicamentos:'💊',
-        frete:'🚛', equipamentos:'⚙️', casa:'🏠', prolabore:'💵', outros:'📌'
+        combustivel:'⛽', manutencao:'🔧', energia:'💡', contador:'🧾',
+        taxa_spu:'🏛️', medicamentos:'💊', frete:'🚛', equipamentos:'⚙️',
+        casa:'🏠', prolabore:'💵', outros:'📌'
     };
 
     const despOpLinhas = Object.entries(despOpGrupos)

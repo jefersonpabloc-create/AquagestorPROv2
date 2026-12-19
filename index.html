@@ -3519,7 +3519,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
   <div id="finPane_prolabore" class="hidden">
     <!-- ── RECOMENDAÇÃO PRINCIPAL ── -->
     <div id="prolaboreBox" class="prolabore-box">
-      <div style="font-size:.75rem;opacity:.8;letter-spacing:.6px;text-transform:uppercase;">💵 Pró-labore Seguro Recomendado</div>
+      <div style="font-size:.75rem;opacity:.8;letter-spacing:.6px;text-transform:uppercase;">💵 Saldo de Retirada Segura (conta acumulada)</div>
       <div class="prolabore-val" id="prolaboreValor">R$ 0,00</div>
       <div class="prolabore-sub" id="prolaboreSub">Calculando...</div>
     </div>
@@ -16760,6 +16760,28 @@ function calcularProLabore() {
     let disponivelParaRetirada = Math.max(0, saldoCaixa - reservaMinima);
     let proLaboreSeguro      = disponivelParaRetirada * (pctSeguro / 100);
 
+    // ── Conta acumulada de retirada segura (v18) ─────────────────────────
+    // Como conta corrente: todo mês o app credita o valor seguro calculado;
+    // cada retirada de pró-labore abate do saldo; o que não retirar acumula.
+    // Saldo derivado: créditos gerados − retiradas desde o início da conta
+    // (excluir/editar retirada corrige o saldo automaticamente).
+    let _mesAtualPL = hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0');
+    let _contaPL = loadData('prolaboreConta');
+    if (!_contaPL || Array.isArray(_contaPL) || !_contaPL.creditos) {
+        _contaPL = { inicio: hoje.toISOString().slice(0,10),
+                     creditos: [{ mes: _mesAtualPL, valor: proLaboreSeguro }] };
+        saveData('prolaboreConta', _contaPL);
+    } else if (!_contaPL.creditos.some(c => c.mes === _mesAtualPL)) {
+        _contaPL.creditos.push({ mes: _mesAtualPL, valor: proLaboreSeguro });
+        saveData('prolaboreConta', _contaPL);
+    }
+    let _creditoMesPL = (_contaPL.creditos.find(c => c.mes === _mesAtualPL) || {}).valor || 0;
+    let _totalCreditosPL = _contaPL.creditos.reduce((s2,c)=>s2+(c.valor||0),0);
+    let _retiradoContaPL = despesas
+        .filter(d => d.cat === 'prolabore' && _despesaPaga(d) && (d.data||'') >= _contaPL.inicio)
+        .reduce((s2,d)=>s2+(d.valor||0),0);
+    let saldoContaPL = _totalCreditosPL - _retiradoContaPL;
+
     // Ativos operacionais — preço médio APENAS de peixe vivo (evita distorção por filé/saco)
     let vendasVivoPL = vendas.filter(v => !v.tipoProduto || v.tipoProduto === 'vivo');
     let _kgVivoPL = vendasVivoPL.reduce((s,v)=>s+(+v.kgVendidos||0),0);
@@ -16772,8 +16794,8 @@ function calcularProLabore() {
 
     // Atualizar KPIs principais
     let sv = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
-    sv('prolaboreValor',  fmtR$(proLaboreSeguro));
-    sv('prolaboreSub',    `${pctSeguro}% do disponível após reserva de ${mesesReserva} meses + parcelas futuras`);
+    sv('prolaboreValor',  fmtR$(saldoContaPL));
+    sv('prolaboreSub',    `Crédito seguro do mês: ${fmtR$(_creditoMesPL)} · retirado desde ${new Date(_contaPL.inicio+'T12:00:00').toLocaleDateString('pt-BR')}: ${fmtR$(_retiradoContaPL)} · o que não retirar acumula`);
     sv('plCaixa',         fmtR$(saldoCaixa));
     sv('plReserva',       fmtR$(reservaMinima));
     sv('plCustoMensal',   fmtR$(custoMensalMedio));
@@ -16797,10 +16819,10 @@ function calcularProLabore() {
     let alertDiv = document.getElementById('alertasProlabore');
     if (alertDiv) {
         let al = [];
-        if (proLaboreSeguro <= 0) al.push({t:'critico', txt:'⛔ Sem capital disponível para retirada segura.'});
+        if (saldoContaPL <= 0) al.push({t:'critico', txt:'⛔ Saldo de retirada segura zerado ou negativo — aguarde o crédito do próximo mês.'});
         if (saldoCaixa < reservaMinima) al.push({t:'aviso',  txt:`⚠️ Caixa abaixo da reserva mínima necessária de ${fmtR$(reservaMinima)}.`});
         if (parcelasFuturas > 0) al.push({t:'aviso', txt:`⚠️ Parcelas nos próximos 3 meses: ${fmtR$(parcelasFuturas)}. Reduz capital disponível.`});
-        if (proLaboreSeguro > 0) al.push({t:'ok',    txt:`✅ Retirada segura de até ${fmtR$(proLaboreSeguro)}. Caixa restará em ${fmtR$(caixaApos)}.`});
+        if (saldoContaPL > 0) al.push({t:'ok',    txt:`✅ Você pode retirar até ${fmtR$(saldoContaPL)} do saldo acumulado sem comprometer a produção.`});
         alertDiv.innerHTML = al.map(a=>`<div class="alerta-auto ${a.t}">${a.txt}</div>`).join('');
     }
 
@@ -17373,6 +17395,7 @@ function registrarRetiradaProLabore() {
     document.getElementById('plRetObs').value = '';
     showMessage('Retirada de pró-labore registrada!');
     renderHistoricoProLabore();
+    if (typeof calcularProLabore === 'function') calcularProLabore();
     if (typeof renderDashboardFinanceiro === 'function') renderDashboardFinanceiro();
     if (typeof atualizarDashboard === 'function') atualizarDashboard();
 }

@@ -16811,17 +16811,30 @@ function calcularProLabore() {
     let _mesAtualPL = hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0');
     let _contaPL = loadData('prolaboreConta');
     if (!_contaPL || Array.isArray(_contaPL) || !_contaPL.creditos) {
-        _contaPL = { inicio: hoje.toISOString().slice(0,10),
+        _contaPL = { inicio: hoje.toISOString().slice(0,10), inicioTs: Date.now(),
                      creditos: [{ mes: _mesAtualPL, valor: proLaboreSeguro }] };
         saveData('prolaboreConta', _contaPL);
-    } else if (!_contaPL.creditos.some(c => c.mes === _mesAtualPL)) {
+    } else if (!_contaPL.inicioTs) {
+        // v20: conta criada na v18 abatia retirada do mesmo dia feita antes
+        // dela existir (ex.: fatura paga de manhã). Marca o início agora.
+        _contaPL.inicioTs = Date.now();
+        saveData('prolaboreConta', _contaPL);
+    }
+    if (_contaPL.creditos && !_contaPL.creditos.some(c => c.mes === _mesAtualPL)) {
         _contaPL.creditos.push({ mes: _mesAtualPL, valor: proLaboreSeguro });
         saveData('prolaboreConta', _contaPL);
     }
     let _creditoMesPL = (_contaPL.creditos.find(c => c.mes === _mesAtualPL) || {}).valor || 0;
     let _totalCreditosPL = _contaPL.creditos.reduce((s2,c)=>s2+(c.valor||0),0);
+    // Só abate retirada criada depois da conta existir (id carrega o instante)
+    let _tsDespesaPL = d => {
+        let id = String(d.id || '');
+        if (id.startsWith('pl_')) return parseInt(id.slice(3), 10) || 0;
+        let n = parseInt(id, 10);
+        return n > 1e12 ? Math.floor(n / 1000) : 0;
+    };
     let _retiradoContaPL = despesas
-        .filter(d => d.cat === 'prolabore' && _despesaPaga(d) && (d.data||'') >= _contaPL.inicio)
+        .filter(d => d.cat === 'prolabore' && _despesaPaga(d) && _tsDespesaPL(d) > (_contaPL.inicioTs || 0))
         .reduce((s2,d)=>s2+(d.valor||0),0);
     let saldoContaPL = _totalCreditosPL - _retiradoContaPL;
 

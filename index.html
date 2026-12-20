@@ -2284,6 +2284,7 @@ window._shareImprimir = function() {
   _fecharShare();
   try {
     var f = document.createElement('iframe');
+    f.setAttribute('sandbox','allow-modals allow-same-origin'); // v22: sem allow-scripts
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.appendChild(f);
     f.contentDocument.open();
@@ -3806,6 +3807,23 @@ function escHtml(s) {
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+// v22: string do usuário dentro de onclick="fn('...')" — escapa JS e atributo.
+// escHtml sozinho NÃO serve aqui: &#39; é decodificado antes de compilar o handler.
+function escJsAttr(v) {
+  return String(v == null ? '' : v)
+    .replace(/\\/g,'\\\\').replace(/'/g,"\\'")
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/\r/g,'\\r').replace(/\n/g,'\\n');
+}
+// v22: id em handler inline — número sai número; qualquer outra coisa sai
+// como string JSON escapada, nunca como código.
+function escId(v) {
+  const n = Number(v);
+  if (v !== null && v !== undefined && v !== '' && isFinite(n) && String(n) === String(v).trim()) return String(n);
+  return escHtml(JSON.stringify(String(v == null ? '' : v)));
+}
+// v22: apaga a chave legada de usuários (hash fraco) se ainda existir
+try { localStorage.removeItem('__aquagestor_users__'); } catch(e) {}
 
 // ── Chart.js global dark theme defaults ──────────────────────────────
 // (tema do Chart.js removido — a biblioteca não é mais usada)
@@ -3915,7 +3933,7 @@ window.fazerLogin = function() { /* no-op */ };
 function getPisciculturasLista() {
     try { return JSON.parse(localStorage.getItem('__pisciculturas__')) || []; } catch(e) { return []; }
 }
-function setPisciculturasLista(lista) { localStorage.setItem('__pisciculturas__', JSON.stringify(lista)); if (typeof _sbQueueSave === 'function') _sbQueueSave('__pisciculturas__', lista); }
+function setPisciculturasLista(lista) { try { localStorage.setItem('__pisciculturas__', JSON.stringify(lista)); } catch(e) {} if (typeof _sbQueueSave === 'function') _sbQueueSave('__pisciculturas__', lista); }
 
 function getPiscAtiva() {
     let id = localStorage.getItem('__piscAtiva__') || 'default';
@@ -3965,7 +3983,7 @@ function atualizarHeaderPisc() {
     let ativa = getPiscAtiva();
     let pisc = lista.find(p => p.id === ativa);
     let badge = document.getElementById('headerBadge');
-    if (badge && pisc) badge.textContent = '🏭 ' + pisc.nome;
+    if (badge && pisc) { var _hn = document.getElementById('hdrPiscNome'); if (_hn) _hn.textContent = pisc.nome; else badge.textContent = '🏭 ' + pisc.nome; } // v22
 }
 
 function criarNovaPiscicultura() {
@@ -4039,7 +4057,7 @@ function resetarDadosPiscicultura() {
                 'historicoMortalidade','historicoDiasAlimentacao','alimentacaoSuspensa',
                 'historicoClassificacoes','ultimaDataReset','horariosTratos','vendas','despesas',
                 'dividas','ativos_fixos','capitalAtual','configAlimentacao','pesoCoposPorTipo',
-                'retiradas_prolabore','retiradas_prolabore_' + ativa];
+                'retiradas_prolabore','retiradas_prolabore_' + ativa,'prolaboreConta','prolaboreConta_' + ativa];
             const _apagarChave = (fullKey) => {
                 localStorage.removeItem(fullKey);
                 if (typeof _dataCache !== 'undefined') delete _dataCache[fullKey];
@@ -4111,7 +4129,8 @@ function saveData(key, data) {
         if (e.name === 'QuotaExceededError' || e.code === 22) {
             // Liberar espaço: timestamps de sync são descartáveis
             try {
-                Object.keys(localStorage).filter(k => k.startsWith('__ts__'))
+                const _pend = new Set((typeof _syncQueue !== 'undefined' ? _syncQueue : []).map(q => '__ts__' + q.chave));
+                Object.keys(localStorage).filter(k => k.startsWith('__ts__') && !_pend.has(k))
                     .forEach(k => { try { localStorage.removeItem(k); } catch(_){} });
             } catch(_) {}
             try { localStorage.setItem(fk, JSON.stringify(data)); gravouLocal = true; }
@@ -4221,7 +4240,8 @@ function tLoad(tanqueNum) {
 function tSave(tanqueNum, data) {
     const fk = pKey('tratos_' + tanqueNum);
     _dataCache[fk] = data;
-    localStorage.setItem(fk, JSON.stringify(data));
+    try { localStorage.setItem(fk, JSON.stringify(data)); }
+    catch(e) { if (typeof showMessage === 'function') showMessage('⚠️ Armazenamento cheio — trato enviado só para a nuvem. Faça backup.', 'warning'); }
     if (typeof _sbQueueSave === 'function') _sbQueueSave(fk, data);
 }
 function tRemove(tanqueNum) {
@@ -4236,7 +4256,7 @@ function loadSuspensos() {
     try { return JSON.parse(val) || []; } catch(e) { return []; }
 }
 function saveSuspensos(data) {
-    localStorage.setItem(pKey('alimentacaoSuspensa'), JSON.stringify(data));
+    try { localStorage.setItem(pKey('alimentacaoSuspensa'), JSON.stringify(data)); } catch(e) {}
     if (typeof _sbQueueSave === 'function') _sbQueueSave(pKey('alimentacaoSuspensa'), data);
 }
 
@@ -4247,7 +4267,7 @@ function getUltimaDataReset() {
     return val;
 }
 function setUltimaDataReset(d) {
-    localStorage.setItem(pKey('ultimaDataReset'), d);
+    try { localStorage.setItem(pKey('ultimaDataReset'), d); } catch(e) {}
     if (typeof _sbQueueSave === 'function') _sbQueueSave(pKey('ultimaDataReset'), d);
 }
 
@@ -4408,7 +4428,7 @@ function atualizarSelectTanques(selectId, tipo = 'todos', withEmpty = false) {
             options.push('<option value="" disabled selected>Nenhum tanque disponível — cadastre tanques primeiro</option>');
         } else {
             disponiveis.forEach(t => {
-                options.push(`<option value="${t.num}">${t.num} (${t.vol}m³) ${t.malha ? `- ${t.malha}` : ''}</option>`);
+                options.push(`<option value="${escHtml(t.num)}">${escHtml(t.num)} (${t.vol}m³) ${t.malha ? `- ${escHtml(t.malha)}` : ''}</option>`);
             });
         }
     } else if (tipo === 'ocupados') {
@@ -4417,12 +4437,12 @@ function atualizarSelectTanques(selectId, tipo = 'todos', withEmpty = false) {
             options.push('<option value="" disabled selected>Nenhum tanque ocupado</option>');
         } else {
             ocupados.forEach(t => {
-                options.push(`<option value="${t.num}">${t.num} (${t.vol}m³) ${t.malha ? `- ${t.malha}` : ''}</option>`);
+                options.push(`<option value="${escHtml(t.num)}">${escHtml(t.num)} (${t.vol}m³) ${t.malha ? `- ${escHtml(t.malha)}` : ''}</option>`);
             });
         }
     } else {
         tanques.forEach(t => {
-            options.push(`<option value="${t.num}">${t.num} (${t.vol}m³)</option>`);
+            options.push(`<option value="${escHtml(t.num)}">${escHtml(t.num)} (${t.vol}m³)</option>`);
         });
     }
     if (!withEmpty && tipo !== 'distribuicao' && options.length === 0) options.push('<option value="">Nenhum tanque disponível</option>');
@@ -4932,10 +4952,10 @@ function _renderTanquesSync() {
 
             // ── Linha de info básica — agora inclui biomassa ──
             let subInfo = conferir
-                ? `Contagem zerada — confira se sobrou peixe; se acabou, despesque · ${t.vol}m³ · ${t.malha||'-'} · ${t.material}`
+                ? `Contagem zerada — confira se sobrou peixe; se acabou, despesque · ${t.vol}m³ · ${escHtml(t.malha||'-')} · ${escHtml(t.material)}`
                 : info
-                ? `${qtdPeixes} peixes · ${pesoMedio.toFixed(0)}g · ⚖️ ${biomassaKg.toFixed(1)}kg · ${t.vol}m³ · ${t.malha||'-'} · ${t.material}`
-                : `${t.vol}m³ · ${t.malha||'-'} · ${t.material}`;
+                ? `${qtdPeixes} peixes · ${pesoMedio.toFixed(0)}g · ⚖️ ${biomassaKg.toFixed(1)}kg · ${t.vol}m³ · ${escHtml(t.malha||'-')} · ${escHtml(t.material)}`
+                : `${t.vol}m³ · ${escHtml(t.malha||'-')} · ${escHtml(t.material)}`;
 
             // ── Métricas de desempenho (só para tanques ocupados) ──
             let metricas = '';
@@ -4956,15 +4976,15 @@ function _renderTanquesSync() {
             }
 
             let actions = `<div class="list-item-actions" style="flex-shrink:0;">`;
-            actions += `<button onclick="verLinhagemTanque('${t.num}')" class="btn-outline btn-xs" title="Ver de onde vieram os peixes e os custos">🌳 Linhagem</button>`;
-            if (conferir) actions += `<button onclick="_modalConfirmarTanqueVazio('${t.num}')" class="btn-outline btn-xs">🐟 Sobrou peixe</button>`;
-            if (ocupado) actions += `<button onclick="liberarTanque('${t.num}')" class="btn-success btn-xs">🎣 Despescar</button>`;
-            actions += `<button onclick="excluirTanque(${t.id})" class="btn-danger btn-xs">🗑️</button></div>`;
+            actions += `<button onclick=\"verLinhagemTanque('${escJsAttr(t.num)}')" class="btn-outline btn-xs" title="Ver de onde vieram os peixes e os custos">🌳 Linhagem</button>`;
+            if (conferir) actions += `<button onclick=\"_modalConfirmarTanqueVazio('${escJsAttr(t.num)}')" class="btn-outline btn-xs">🐟 Sobrou peixe</button>`;
+            if (ocupado) actions += `<button onclick=\"liberarTanque('${escJsAttr(t.num)}')" class="btn-success btn-xs">🎣 Despescar</button>`;
+            actions += `<button onclick=\"excluirTanque(${escId(t.id)})\" class="btn-danger btn-xs">🗑️</button></div>`;
 
             return `<div class="list-item" style="flex-direction:column;align-items:stretch;gap:4px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                     <div class="list-item-main" style="flex:1;">
-                        <div class="list-item-title">🏞️ ${t.num} ${badge}</div>
+                        <div class="list-item-title">🏞️ ${escHtml(t.num)} ${badge}</div>
                         <div class="list-item-sub">${subInfo}</div>
                     </div>
                     ${actions}
@@ -4988,13 +5008,13 @@ function excluirTanque(id) {
     if (isTanqueOcupado(t.num)) { showMessage("Não é possível excluir tanque ocupado. Libere primeiro.", true); return; }
     showConfirm({
         title: 'Excluir Tanque',
-        msg: `Deseja remover permanentemente o tanque "${t.num}"?\nEsta ação não pode ser desfeita.`,
+        msg: `Deseja remover permanentemente o tanque "${escHtml(t.num)}"?\nEsta ação não pode ser desfeita.`,
         icon: '🗑️', type: 'danger', okLabel: '🗑️ Excluir',
         onConfirm: () => {
             let lista = loadData("tanques");
             saveData("tanques", lista.filter(x => x.id !== id));
             renderTanques();
-            showMessage(`✅ Tanque ${t.num} removido`);
+            showMessage(`✅ Tanque ${escHtml(t.num)} removido`);
         }
     });
 }
@@ -5078,11 +5098,11 @@ function renderBotoesTanquesLote() {
     }
     div.innerHTML = disponíveis.map(t => {
         let sel = _tanquesSelecionadosLote.has(t.num);
-        return `<button type="button" id="btnLT_${t.num}" onclick="toggleTanqueLote('${t.num}')"
+        return `<button type="button" id="btnLT_${escHtml(t.num)}" onclick=\"toggleTanqueLote('${escJsAttr(t.num)}')"
             style="padding:6px 12px;border-radius:16px;border:1.5px solid ${sel?'var(--blue)':'var(--border)'};
             background:${sel?'var(--blue)':'var(--surf)'};color:${sel?'#fff':'var(--text2)'};
             font-size:.72rem;font-weight:700;cursor:pointer;transition:all .15s;">
-            🏞️ ${t.num}<br><span style="font-size:.62rem;opacity:.8;">${t.vol||'—'}m³</span>
+            🏞️ ${escHtml(t.num)}<br><span style="font-size:.62rem;opacity:.8;">${t.vol||'—'}m³</span>
         </button>`;
     }).join('');
 }
@@ -5307,7 +5327,7 @@ function toggleTanqueTimeline(cardId) {
 
 function renderTanqueHistCard(t, lote) {
     let isDespescado = !!t.despescado;
-    let cardId = `${lote.id}_${t.num}`.replace(/[^a-z0-9]/gi, '_');
+    let cardId = `${lote.id}_${escHtml(t.num)}`.replace(/[^a-z0-9]/gi, '_');
     let pesoMedio = t.ultimoPesoMedio || lote.pesoMedioAlevino || 0;
     let custoTanque = calcularCustoTanque(lote, t.num, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {});
 
@@ -5492,7 +5512,7 @@ function renderTanqueHistCard(t, lote) {
     return `<div class="tanque-hist-card${isDespescado ? ' despescado' : ''}">
         <div class="tanque-hist-header" onclick="toggleTanqueHist('${cardId}')">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                <span style="font-size:.95rem;font-weight:800;color:var(--blue);">🏞️ ${t.num}</span>
+                <span style="font-size:.95rem;font-weight:800;color:var(--blue);">🏞️ ${escHtml(t.num)}</span>
                 <span style="font-size:.73rem;color:var(--text2);">${qtdLabel}</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -5612,18 +5632,18 @@ function renderLotes() {
             let custo = calcularCustoTanque(l, t.num, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {});
             let isDp = !!t.despescado;
             return `<span class="tanque-tag" style="${isDp?'opacity:.55;text-decoration:line-through;':''}">
-                ${t.num}: ${isDp ? '🎣' : t.qtdPeixes+'p'}${!isDp?' · R$'+custo.custoPorKg.toFixed(2)+'/kg':''}
+                ${escHtml(t.num)}: ${isDp ? '🎣' : t.qtdPeixes+'p'}${!isDp?' · R$'+custo.custoPorKg.toFixed(2)+'/kg':''}
             </span>`;
         }).join('');
         
         let loteIdStr = `lote_body_${l.id}`;
         let chevronId = `lote_chv_${l.id}`;
         return `<div class="lote-card">
-            <div class="lote-header" onclick="toggleLoteCard(${l.id})">
+            <div class="lote-header" onclick=\"toggleLoteCard(${escId(l.id)})\">
                 <div style="flex:1;min-width:0;">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         <strong style="font-size:.95rem;">🐟 Lote #${l.id}</strong>
-                        <span style="font-size:.7rem;color:var(--text3);">📅 ${l.dataEstocagem} · ${l.cidadeOrigem||'—'}</span>
+                        <span style="font-size:.7rem;color:var(--text3);">📅 ${l.dataEstocagem} · ${escHtml(l.cidadeOrigem||'—')}</span>
                     </div>
                     <div style="display:flex;gap:12px;margin-top:5px;font-size:.75rem;flex-wrap:wrap;">
                         <span>🐟 <strong>${l.qtdTotal}</strong> peixes</span>
@@ -6000,12 +6020,12 @@ function calcularRacaoPorTanque() {
         let _tq4  = _lote4?.tanques.find(tk=>tk.num===t.num);
         let tipoRacao = tipoRacaoEfetivo(t.pesoMedio, _lote4, _tq4);
         html += `<div style="margin-bottom: 12px; padding: 8px; background:var(--surf2); border-radius: 16px;">
-            <strong>🏞️ Tanque ${t.num}</strong> (Lote #${t.loteId})<br>
+            <strong>🏞️ Tanque ${escHtml(t.num)}</strong> (Lote #${t.loteId})<br>
             🐟 ${t.qtdPeixes} peixes | ⚖️ Peso médio: ${(t.pesoMedio||0).toFixed(1)}g<br>
             📈 GPD: ${gpd.toFixed(2)}g | CA: ${ca.toFixed(2)}<br>
             🍽️ <strong>Ração recomendada: ${racaoKg.toFixed(2)} kg/dia</strong><br>
             📦 Tipo: ${tipoRacao}<br>
-            <button onclick="aplicarRacaoTanque('${t.num}', ${racaoKg.toFixed(2)})" class="btn-sm" style="margin-top:6px;">✅ Lançar este consumo</button>
+            <button onclick=\"aplicarRacaoTanque('${escJsAttr(t.num)}', ${racaoKg.toFixed(2)})" class="btn-sm" style="margin-top:6px;">✅ Lançar este consumo</button>
         </div>`;
     }
     html += `<hr><strong>📦 TOTAL GERAL: ${totalRacaoKg.toFixed(2)} kg/dia</strong></div>`;
@@ -6257,15 +6277,9 @@ function _garantirTratosInicializados() {
                             if (Math.abs(diff) > 0.001) {
                                 tanqData.consumoRacao = Math.max(0, (tanqData.consumoRacao || 0) + diff);
                             }
-                            // Corrigir consumoDetalhado: redistribuir proporcionalmente
-                            if (tanqData.consumoDetalhado && tanqData.consumoDetalhado.length > 0 && kgAntes > 0) {
-                                let fator = kgDepois / kgAntes;
-                                tanqData.consumoDetalhado = tanqData.consumoDetalhado.map(c => ({
-                                    ...c,
-                                    kg: parseFloat((c.kg * fator).toFixed(4)),
-                                    custoTotal: parseFloat(((c.kg * fator) * (c.valorPorKg || 0)).toFixed(4))
-                                }));
-                            }
+                            // v22: NÃO reescalar o consumoDetalhado histórico.
+                            // A correção vale só para o trato de hoje (acima);
+                            // reescrever o passado destruía CA/custo histórico.
                             saveData("lotes", lotesData);
                         }
                     }
@@ -6366,8 +6380,8 @@ function renderTratosTanques() {
         let barClass    = t.suspenso ? "jejum" : (todosTratados ? "done" : "");
         let cardClass   = t.suspenso ? "suspended" : (todosTratados ? "done" : "");
 
-        let detailId  = `td_${t.num}`;
-        let chevronId = `chv_${t.num}`;
+        let detailId  = `td_${escHtml(t.num)}`;
+        let chevronId = `chv_${escHtml(t.num)}`;
         let isOpen    = abertos.has(detailId);
 
         // Tratos list
@@ -6379,11 +6393,11 @@ function renderTratosTanques() {
             let action  = "";
             if (!t.suspenso) {
                 if (!done) {
-                    action = `<button onclick="registrarTrato(\'${t.num}\',${idx},${kgTrato.toFixed(2)})" class="btn-success btn-xs" style="margin:0;">✅ Fornecer</button>`;
+                    action = `<button onclick="registrarTrato(\'${escHtml(t.num)}\',${idx},${kgTrato.toFixed(2)})" class="btn-success btn-xs" style="margin:0;">✅ Fornecer</button>`;
                 } else {
                     action = `<div style="display:flex;align-items:center;gap:5px;">
                         <span style="font-size:.72rem;color:var(--green);font-weight:600;">✅ ${trato.kgFornecidos.toFixed(1)} kg</span>
-                        <button onclick="reverterTrato(\'${t.num}\',${idx},${trato.kgFornecidos.toFixed(2)})" class="btn-xs btn-amber" style="margin:0;">↩️</button>
+                        <button onclick="reverterTrato(\'${escHtml(t.num)}\',${idx},${trato.kgFornecidos.toFixed(2)})" class="btn-xs btn-amber" style="margin:0;">↩️</button>
                     </div>`;
                 }
             } else {
@@ -6399,11 +6413,11 @@ function renderTratosTanques() {
         });
 
         let acoesBtns = !t.suspenso
-            ? `<button onclick="preencherTodosTratos(\'${t.num}\')" class="btn-sm btn-success" style="margin:0;">🎯 Todos pendentes</button>
-               <button onclick="resetarTratosTanqueRefatorado(\'${t.num}\')" class="btn-sm btn-outline" style="margin:0;">🔄 Resetar</button>
-               <button onclick="reverterDiaTanque(\'${t.num}\')" class="btn-xs btn-amber" style="margin:0;">↩️ Estornar dia</button>
-               <button onclick="suspenderAlimentacaoTanque(\'${t.num}\',\'Despesca\')" class="btn-xs btn-danger" style="margin:0;">⛔ Jejum</button>`
-            : `<button onclick="reativarAlimentacaoTanque(\'${t.num}\')" class="btn-sm btn-success" style="margin:0;">✅ Reativar</button>`;
+            ? `<button onclick="preencherTodosTratos(\'${escHtml(t.num)}\')" class="btn-sm btn-success" style="margin:0;">🎯 Todos pendentes</button>
+               <button onclick="resetarTratosTanqueRefatorado(\'${escHtml(t.num)}\')" class="btn-sm btn-outline" style="margin:0;">🔄 Resetar</button>
+               <button onclick="reverterDiaTanque(\'${escHtml(t.num)}\')" class="btn-xs btn-amber" style="margin:0;">↩️ Estornar dia</button>
+               <button onclick="suspenderAlimentacaoTanque(\'${escHtml(t.num)}\',\'Despesca\')" class="btn-xs btn-danger" style="margin:0;">⛔ Jejum</button>`
+            : `<button onclick="reativarAlimentacaoTanque(\'${escHtml(t.num)}\')" class="btn-sm btn-success" style="margin:0;">✅ Reativar</button>`;
 
         let coposTotalDia = pesoCopo > 0 ? (razaoPorTrato / pesoCopo * horariosTratos.length).toFixed(1) : "—";
         let editadoHoje = kgEditadoPref !== null;
@@ -6412,9 +6426,9 @@ function renderTratosTanques() {
             : `background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.35);color:#818cf8;`;
         let btnEditLabel = editadoHoje ? `✏️ ${coposPorTrato}×${horariosTratos.length}` : `🥤 ${coposPorTrato}×${horariosTratos.length}`;
         html += `<div class="tank-card ${cardClass}">
-            <div class="tank-header" onclick="toggleTank(\'${t.num}\')">
+            <div class="tank-header" onclick="toggleTank(\'${escHtml(t.num)}\')">
                 <div class="tank-info">
-                    <div class="tank-name">🏞️ Tanque ${t.num}
+                    <div class="tank-name">🏞️ Tanque ${escHtml(t.num)}
                         <small style="font-weight:500;color:var(--text3);font-size:.65rem;display:inline;margin-left:5px;">Lote #${t.loteId}</small>
                         <small style="font-weight:700;color:var(--cyan);font-size:.68rem;display:inline;margin-left:6px;background:var(--cyan-l);padding:1px 7px;border-radius:20px;">🥤 ${coposPorTrato} copos/trato · ${coposTotalDia} copos/dia</small>
                     </div>
@@ -6427,7 +6441,7 @@ function renderTratosTanques() {
                     </div>
                 </div>
                 <div class="tank-right">
-                    ${!t.suspenso ? `<button onclick="event.stopPropagation();abrirEditarCoposTanque(\'${t.num}\',${t.racaoDiariaRecomendada.toFixed(2)},${pesoCopo},${horariosTratos.length})" style="display:flex;align-items:center;gap:4px;background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.35);color:#818cf8;border-radius:20px;padding:5px 10px;font-size:.68rem;font-weight:700;cursor:pointer;white-space:nowrap;">🥤 ${coposPorTrato}×${horariosTratos.length}</button>` : ''}
+                    ${!t.suspenso ? `<button onclick="event.stopPropagation();abrirEditarCoposTanque(\'${escHtml(t.num)}\',${t.racaoDiariaRecomendada.toFixed(2)},${pesoCopo},${horariosTratos.length})" style="display:flex;align-items:center;gap:4px;background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.35);color:#818cf8;border-radius:20px;padding:5px 10px;font-size:.68rem;font-weight:700;cursor:pointer;white-space:nowrap;">🥤 ${coposPorTrato}×${horariosTratos.length}</button>` : ''}
                     <span class="status-pill ${statusClass}">${statusLabel}</span>
                     <span class="tank-chevron ${isOpen ? "open" : ""}" id="${chevronId}">▼</span>
                 </div>
@@ -6666,8 +6680,12 @@ function preencherTodosTratos(tanqueNum) {
         : (tratos.length > 0 ? racaoDiaria / tratos.length : 0);
     let estoque = loadData("estoqueRacao");
     let totalNecessario = tratos.filter(t => !t.tratado).length * kgPorTrato;
-    let totalEstoque = estoque.reduce((s, i) => s + i.kgTotal, 0);
-    if (totalEstoque < totalNecessario) { showMessage(`Estoque insuficiente! Necessário: ${totalNecessario.toFixed(1)}kg`, true); return; }
+    // v22: checar só o estoque COMPATÍVEL com o pellet do tanque
+    let _tipoChk = null;
+    try { _tipoChk = info ? tipoRacaoEfetivo(info.tanque?.ultimoPesoMedio || info.lote?.pesoMedioAlevino || 5, info.lote, info.tanque) : null; } catch(e) {}
+    let _idxChk = _tipoChk ? buscarItensEstoqueCompativeis(estoque, _tipoChk).indices : estoque.map((_,i)=>i);
+    let totalEstoque = _idxChk.reduce((s, i) => s + (estoque[i].kgTotal||0), 0);
+    if (totalEstoque < totalNecessario - 0.001) { showMessage(`Estoque compatível insuficiente! Necessário: ${totalNecessario.toFixed(1)}kg, disponível: ${totalEstoque.toFixed(1)}kg`, true); return; }
     // Acumular consumoDetalhado para salvar no lote
     let detalhesConsumoAcum = [];
     // ── BUG 3 FIX: usar biometria específica do tanque para tipo de ração ─
@@ -6708,6 +6726,7 @@ function preencherTodosTratos(tanqueNum) {
                 estoque[idx].kgTotal -= kgConsumido;
                 consumoRestante -= kgConsumido;
             }
+            if (consumoRestante > 0.001) { showMessage(`❌ Estoque compatível acabou no trato ${i+1} do tanque ${tanqueNum} — nada foi lançado.`, true); return; }
             tratos[i] = { ...tratos[i], tratado: true, kgFornecidos: kgPorTrato, dataFornecido: new Date().toLocaleDateString() };
         }
     }
@@ -6852,7 +6871,7 @@ async function _executarDiaTodo(numTratos) {
                 }
                 if (restante > 0.01) { // sem estoque compatível: desfaz este trato
                     detalhes.forEach(d => { const it = estoque.find(e => e.pellet === d.tipo && (e.marca||'Sem marca') === d.marca); if (it) it.kgTotal += d.kg; });
-                    avisos.push(`Tanque ${tanque.num}: sem estoque de ${tipoNec}`);
+                    avisos.push(`Tanque ${escHtml(tanque.num)}: sem estoque de ${tipoNec}`);
                     break;
                 }
                 detalhes.forEach(d => tanque.consumoDetalhado.push(d));
@@ -6887,6 +6906,7 @@ async function _executarDiaTodo(numTratos) {
 }
 
 function fornecerUmTratoParaTodosTanques() {
+    if (window._tratoTodosTrava && Date.now()-window._tratoTodosTrava < 2000) return; window._tratoTodosTrava = Date.now(); // v22 anti duplo-toque
     let tanquesOcupados = [];
     let lotes = loadData("lotes");
     let caSelecionado = parseFloat(document.getElementById("caSelectRacao")?.value) || 1.4;
@@ -6972,14 +6992,14 @@ function fornecerUmTratoParaTodosTanques() {
             for(let i=0;i<estoqueAtual.length;i++){
                 if(estoqueAtual[i].kgTotal>0) idxCompat.push(i);
             }
-            if(idxCompat.length===0){ erros.push(`Tanque ${t.num}: estoque vazio`); continue; }
+            if(idxCompat.length===0){ erros.push(`Tanque ${escHtml(t.num)}: estoque vazio`); continue; }
         }
         for (let i = 0; i < idxCompat.length && consumoRestante > 0.001; i++) {
             let idx=idxCompat[i];
             let kg=Math.min(estoqueAtual[idx].kgTotal, consumoRestante);
             estoqueAtual[idx].kgTotal -= kg; consumoRestante -= kg;
         }
-        if (consumoRestante > 0.01) { erros.push(`Tanque ${t.num}: faltou ${consumoRestante.toFixed(1)}kg no estoque`); continue; }
+        if (consumoRestante > 0.01) { erros.push(`Tanque ${escHtml(t.num)}: faltou ${consumoRestante.toFixed(1)}kg no estoque`); continue; }
         tratos[primeiroTratoIndex] = { ...tratos[primeiroTratoIndex], tratado: true, kgFornecidos: kgPorTrato, registradoEm: new Date().toLocaleString(), dataFornecido: new Date().toLocaleDateString() };
         tSave(t.num, tratos);
         let info = getInfoTanqueOcupado(t.num);
@@ -7213,23 +7233,28 @@ window.invalidarPreferenciaCoposSeMudou = invalidarPreferenciaCoposSeMudou;
 // tratoIndex: número 1-based do trato (c.trato) ou null para estornar tudo do dia.
 function _devolverRacaoAoEstoque(estoque, tanque, kgTotal, tratoIndexOneBased, loteIdOrigem) {
     // loteIdOrigem: opcional, lote do qual a ração está sendo devolvida
+    // v22: só registros de HOJE (dia local) — antes o estorno de um trato
+    // devolvia o histórico inteiro daquele número de trato.
+    const _hojeLoc = (typeof _hojeLocalISO === 'function') ? _hojeLocalISO() : new Date().toISOString().slice(0,10);
+    const _ehHoje = c => {
+        if (!c.data) return true;
+        const d = new Date(c.data);
+        if (isNaN(d)) return String(c.data).startsWith(_hojeLoc);
+        return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') === _hojeLoc;
+    };
     let registros = (tanque.consumoDetalhado || []).filter(c => {
         if (c.origem && c.origem.startsWith('Transferido via classificação')) return false;
-        if (tratoIndexOneBased !== null && tratoIndexOneBased !== undefined) {
-            return c.trato === tratoIndexOneBased;
-        }
-        // null = devolver tudo do dia
-        let hoje = new Date().toISOString().slice(0, 10);
-        return !c.data || c.data.startsWith(hoje);
+        if (!_ehHoje(c)) return false;
+        if (tratoIndexOneBased !== null && tratoIndexOneBased !== undefined) return c.trato === tratoIndexOneBased;
+        return true; // null = devolver tudo do dia
     });
 
     let kgDevolvido = 0;
     for (let reg of registros) {
+        if (kgDevolvido >= kgTotal - 0.001) break; // nunca devolver além do estornado
+        let kgReg = Math.min(reg.kg || 0, kgTotal - kgDevolvido);
         let item = estoque.find(e => e.pellet === reg.tipo && e.marca === reg.marca);
-        if (item) {
-            item.kgTotal += reg.kg;
-            kgDevolvido += reg.kg;
-        }
+        if (item) { item.kgTotal += kgReg; kgDevolvido += kgReg; }
     }
 
     // Fallback: se sobrou kg não devolvido (item sumiu do estoque), criar entrada genérica mínima
@@ -7263,13 +7288,17 @@ function _devolverRacaoAoEstoque(estoque, tanque, kgTotal, tratoIndexOneBased, l
 // (ou todos os registros de hoje quando tratoIndex é null).
 function _removerConsumoDetalhado(tanque, tratoIndex) {
     if (!tanque.consumoDetalhado) return;
+    const _hojeLoc = (typeof _hojeLocalISO === 'function') ? _hojeLocalISO() : new Date().toISOString().slice(0,10);
+    const _ehHoje = c => {
+        if (!c.data) return true;
+        const d = new Date(c.data);
+        if (isNaN(d)) return String(c.data).startsWith(_hojeLoc);
+        return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') === _hojeLoc;
+    };
     if (tratoIndex !== null && tratoIndex !== undefined) {
-        // Estorno de trato individual: remover registros do trato específico
-        tanque.consumoDetalhado = tanque.consumoDetalhado.filter(c => c.trato !== (tratoIndex + 1));
+        tanque.consumoDetalhado = tanque.consumoDetalhado.filter(c => !(c.trato === (tratoIndex + 1) && _ehHoje(c)));
     } else {
-        // Estorno de dia inteiro: remover todos os registros de hoje
-        let hoje = new Date().toISOString().slice(0, 10);
-        tanque.consumoDetalhado = tanque.consumoDetalhado.filter(c => !c.data || !c.data.startsWith(hoje));
+        tanque.consumoDetalhado = tanque.consumoDetalhado.filter(c => !_ehHoje(c));
     }
 }
 
@@ -7511,7 +7540,7 @@ function atualizarSelectRacaoManual() {
     sel.innerHTML = estoque.map(item => {
         const diam = extrairDiametroPellet(item.pellet || '');
         const ehRec = diamRec && diam === diamRec;
-        const rotulo = `${ehRec ? '⭐ ' : ''}${item.marca || 'Sem marca'} · ${item.pellet || '—'}` +
+        const rotulo = `${ehRec ? '⭐ ' : ''}${escHtml(item.marca || 'Sem marca')} · ${escHtml(item.pellet || '—')}` +
                        ` · ${fmtBR(item.kgTotal, 1)}kg · R$${(item.valorKg || 0).toFixed(2)}/kg`;
         return `<option value="${escHtml(String(item.id))}" ${ehRec ? 'selected' : ''}>${escHtml(rotulo)}</option>`;
     }).join('');
@@ -7871,7 +7900,7 @@ function _detectarDiaPendente() {
     const chaves = Object.keys(porData);
     if (!chaves.length) return null;
     // Se houver mais de uma data pendente, tratar a mais antiga primeiro
-    chaves.sort();
+    chaves.sort((a,b)=>{const p=x=>{const[d,m,y]=x.split('/').map(Number);return y*10000+m*100+d;};return p(a)-p(b);}); // v22 cronológico
     return porData[chaves[0]];
 }
 
@@ -8300,7 +8329,7 @@ function renderBiometrias() {
         return `<div class='card' style="padding:12px;${b.origem === 'venda' ? 'border-left:3px solid rgba(59,130,246,.4);' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                 <div>
-                    <span style="font-size:.65rem;font-weight:800;color:var(--blue);letter-spacing:.5px;">🐟 LOTE ${b.loteId} · TANQUE ${b.tanque || '?'}</span>${origemBadge}
+                    <span style="font-size:.65rem;font-weight:800;color:var(--blue);letter-spacing:.5px;">🐟 LOTE ${b.loteId} · TANQUE ${escHtml(b.tanque || '?')}</span>${origemBadge}
                     <div style="font-size:.7rem;color:var(--text3);">${b.data}</div>
                     ${obsVenda}
                 </div>
@@ -8571,7 +8600,7 @@ function renderModelosRacao() {
     div.innerHTML = modelos.map(m => `
         <div class="modelo-item" style="background:var(--surf2); border-radius:20px; padding:8px 12px; margin:6px 0; display:flex; justify-content:space-between; align-items:center; gap:8px; border:1px solid var(--border);">
             <div><strong style="color:var(--blue);">${escHtml(m.marca)}</strong> <small>${escHtml(m.pellet)} | PB ${m.proteina}% | Saco ${m.pesoSaco}kg</small></div>
-            <button class="btn-danger btn-sm" onclick="excluirModeloRacao(${m.id})">🗑️</button>
+            <button class="btn-danger btn-sm" onclick=\"excluirModeloRacao(${escId(m.id)})\">🗑️</button>
         </div>
     `).join('');
     select.innerHTML = '<option value="">-- Selecione um modelo para pré-preencher --</option>' + modelos.map(m => `<option value="${m.id}">${escHtml(m.marca)} - ${escHtml(m.pellet)} (PB ${m.proteina}%, ${m.pesoSaco}kg/saco)</option>`).join('');
@@ -8653,7 +8682,7 @@ function renderItensCarrada() {
         📦 Total: ${totalSacos} sacos | 💰 Total: R$ ${totalValor.toFixed(2)}<br>
         <hr style="margin:8px 0;">
         ${itensCarrada.map((i, idx) => 
-            `${idx+1}. ${i.marca} | ${i.pellet} | ${i.qtd} sacos x R$ ${i.valor.toFixed(2)} = R$ ${(i.qtd * i.valor).toFixed(2)}
+            `${idx+1}. ${escHtml(i.marca)} | ${escHtml(i.pellet)} | ${i.qtd} sacos x R$ ${i.valor.toFixed(2)} = R$ ${(i.qtd * i.valor).toFixed(2)}
             <button onclick="removerItemCarrada(${idx})" class="btn-danger btn-sm" style="margin-left:8px;">🗑️</button>`
         ).join('<br>')}
         <br><button class="btn-outline btn-sm" onclick="limparCarrada()" style="margin-top:8px;">🗑️ Limpar carrada</button>
@@ -8690,19 +8719,20 @@ function finalizarCarrada() {
 
     let frete = parseFloat(document.getElementById("freteTotal").value) || 0;
     let totalSacos = itensCarrada.reduce((a, i) => a + i.qtd, 0);
-    let fretePorSaco = totalSacos > 0 ? frete / totalSacos : 0;
+    let _kgCarrada = itensCarrada.reduce((a,i)=>a+(i.qtd||0)*(i.peso||25),0);
+    let fretePorKg = _kgCarrada > 0 ? frete / _kgCarrada : 0; // v22: frete por kg, não por saco
     let estoque = loadData("estoqueRacao");
     let itensAdicionados = 0;
     let valorTotalCompra = 0;
     let descItens = [];
 
     for (let i of itensCarrada) {
-        let custoPorSaco = i.valor + fretePorSaco;
+        let custoPorSaco = i.valor + fretePorKg * (i.peso || 25);
         let custoKg = custoPorSaco / i.peso;
         let kgTotal = i.qtd * i.peso;
         let valorItem = i.valor * i.qtd;
         valorTotalCompra += valorItem;
-        descItens.push(`${i.marca||'Ração'} ${i.pellet||''} ${i.qtd}x${i.peso}kg`);
+        descItens.push(`${escHtml(i.marca||'Ração')} ${escHtml(i.pellet||'')} ${i.qtd}x${i.peso}kg`);
         estoque.push({ id: _novoId() + Math.random() * 1000 + itensAdicionados, marca: i.marca, pb: i.pb, pellet: i.pellet, kgTotal: kgTotal, valorKg: custoKg, data: new Date().toLocaleDateString(), quantidadeSacos: i.qtd, pesoPorSaco: i.peso });
         itensAdicionados++;
     }
@@ -8837,7 +8867,7 @@ function renderEstoqueRacao() {
     </div>` + estoque.map((i, idx) => {
         let safeId = String(i.id).replace(/['"]/g,'');
         return `<div class='card' style="position:relative;padding-right:60px;">
-        <div>🥣 <strong>${i.marca||'—'}</strong> | ${i.pellet||'—'} | PB ${i.pb||0}%<br>
+        <div>🥣 <strong>${escHtml(i.marca||'—')}</strong> | ${escHtml(i.pellet||'—')} | PB ${i.pb||0}%<br>
         📦 ${i.kgTotal.toFixed(1)}kg | 💰 R$ ${(i.valorKg||0).toFixed(2)}/kg<br>
         📅 ${i.data||'—'} | ${(() => {
             // Sacos atuais = kg disponível / kg por saco (dinâmico, muda conforme uso)
@@ -9028,7 +9058,7 @@ function confirmarAjusteEstoque(itemId) {
 
     let diff = kgReal - kgAtual;
     let absDiff = Math.abs(diff);
-    let descItem = `${item.marca || '—'} · ${item.pellet || '—'}`;
+    let descItem = `${escHtml(item.marca || '—')} · ${escHtml(item.pellet || '—')}`;
 
     // Atualizar estoque — só o item correto, identificado por id
     estoque[idx] = { ...item, kgTotal: kgReal };
@@ -9168,8 +9198,8 @@ function renderColab() {
                     <div style="font-size:.7rem;color:var(--text3);">ID: ${col.id} · ${tipoLabel} · Base: ${fmtR$(valorBase)}</div>
                 </div>
                 <div style="display:flex;gap:6px;">
-                    <button onclick="abrirEditarColab(${col.id})" class="btn-outline btn-sm" style="margin:0;">✏️</button>
-                    <button onclick="excluirColab(${col.id})" class="btn-danger btn-sm" style="margin:0;">🗑️</button>
+                    <button onclick=\"abrirEditarColab(${escId(col.id)})\" class="btn-outline btn-sm" style="margin:0;">✏️</button>
+                    <button onclick=\"excluirColab(${escId(col.id)})\" class="btn-danger btn-sm" style="margin:0;">🗑️</button>
                 </div>
             </div>
 
@@ -9831,7 +9861,7 @@ function relCustosDetalhados() {
             let isDp = !!t.despescado;
             return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--surf3);font-size:.75rem;">
                 <span style="${isDp?'opacity:.5;text-decoration:line-through;':''}">
-                    🏞️ <strong>${t.num}</strong> · ${t.qtdPeixes} peixes · ${(t.consumoRacao||0).toFixed(1)} kg ração
+                    🏞️ <strong>${escHtml(t.num)}</strong> · ${t.qtdPeixes} peixes · ${(t.consumoRacao||0).toFixed(1)} kg ração
                 </span>
                 <span style="color:var(--blue);font-weight:700;">R$ ${ct.custoPorKg.toFixed(2)}/kg</span>
             </div>`;
@@ -9853,7 +9883,7 @@ function relCustosDetalhados() {
             <div style="background:rgba(59,158,255,.08);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
                 <div>
                     <span style="font-size:.9rem;font-weight:800;">🐟 Lote #${l.id}</span>
-                    <span style="font-size:.7rem;color:var(--text3);margin-left:8px;">📅 ${l.dataEstocagem} · ${l.fornecedor||'—'}</span>
+                    <span style="font-size:.7rem;color:var(--text3);margin-left:8px;">📅 ${l.dataEstocagem} · ${escHtml(l.fornecedor||'—')}</span>
                 </div>
                 <div style="font-size:.78rem;font-weight:700;color:var(--blue);">
                     📦 ${biomassaTotal.toFixed(1)} kg · CA ${ca.toFixed(2)} · R$ ${custos.custoPorKg.toFixed(2)}/kg prod.
@@ -9905,7 +9935,7 @@ function relCustosDetalhados() {
     let outrosHTML = despesasOutros.length > 0
         ? despesasOutros.map(d =>
             `<div style="display:flex;justify-content:space-between;font-size:.73rem;padding:4px 0;border-bottom:1px solid var(--surf3);">
-                <span>📌 ${d.desc||d.cat||'—'} <span style="font-size:.65rem;color:var(--text3);">${d.data||''}</span></span>
+                <span>📌 ${escHtml(d.desc||d.cat||'—')} <span style="font-size:.65rem;color:var(--text3);">${d.data||''}</span></span>
                 <span style="font-weight:700;color:var(--amber);">R$ ${(d.valor||0).toFixed(2)}</span>
             </div>`).join('')
         : `<div style="font-size:.73rem;color:var(--text3);padding:6px 0;">Nenhuma despesa operacional registrada.</div>`;
@@ -10098,8 +10128,11 @@ function relCustos() {
     let kgEstoque    = estoqueReal.reduce((s, i) => s + i.kgTotal, 0);
 
     let biomassaTotal = lotes.reduce((s, l) => s + calcularBiomassaTotalLote(l), 0);
-    let custoPorKg    = biomassaTotal > 0 ? totalProd / biomassaTotal : 0;
-    let custoPorKgTotal = biomassaTotal > 0 ? (totalProd + totalOutros) / biomassaTotal : 0;
+    // v22: custo acumulado divide por kg PRODUZIDO (estoque + vendido)
+    let _kgVendRel = (typeof loadVendas==='function'?loadVendas():[]).reduce((s,v)=>s+(+v.kgVendidos||0),0);
+    let _baseKgRel = biomassaTotal + _kgVendRel;
+    let custoPorKg    = _baseKgRel > 0 ? totalProd / _baseKgRel : 0;
+    let custoPorKgTotal = _baseKgRel > 0 ? (totalProd + totalOutros) / _baseKgRel : 0;
 
     document.getElementById("resultadoRel").innerHTML = `
     <div style="display:flex;flex-direction:column;gap:8px;">
@@ -10426,7 +10459,7 @@ function relCurvaCrescimento() {
     // Opções para Tanques
     tanquesOcupados.sort(_cmpTanque);
     for (let t of tanquesOcupados) {
-        html += `<option value="tanque_${t.num}_${t.loteId}">🏞️ Tanque ${t.num} (Lote #${t.loteId})</option>`;
+        html += `<option value="tanque_${escHtml(t.num)}_${t.loteId}">🏞️ Tanque ${escHtml(t.num)} (Lote #${t.loteId})</option>`;
     }
     
     // Opções para Lotes
@@ -10550,7 +10583,7 @@ function atualizarCurva() {
             
             let infoHtml = `<strong>📊 Informações do Lote #${loteId}</strong><br>
             📅 Data estocagem: ${lote.dataEstocagem || 'N/A'}<br>
-            📍 Origem: ${lote.cidadeOrigem || 'N/A'}<br>
+            📍 Origem: ${escHtml(lote.cidadeOrigem || 'N/A')}<br>
             🏞️ Tanques ativos: ${lote.tanques.filter(t => !t.despescado).length}<br>
             🐟 População total: ${lote.qtdTotal} peixes<br>
             📦 Biomassa total atual: ${biomassaAtual.toFixed(1)} kg<br>
@@ -10558,7 +10591,7 @@ function atualizarCurva() {
             <hr>
             <details><summary style="cursor:pointer;">📋 Tanques deste lote</summary>
             ${lote.tanques.filter(t => !t.despescado).map(t => `
-                <div style="padding:4px 0;">• ${t.num}: ${t.qtdPeixes} peixes | ${t.ultimoPesoMedio ? t.ultimoPesoMedio.toFixed(0)+'g' : (lote.pesoMedioAlevino||0)+'g'} | ${t.ultimaBiomassa ? t.ultimaBiomassa.toFixed(1)+'kg' : 'sem bio'}</div>
+                <div style="padding:4px 0;">• ${escHtml(t.num)}: ${t.qtdPeixes} peixes | ${t.ultimoPesoMedio ? t.ultimoPesoMedio.toFixed(0)+'g' : (lote.pesoMedioAlevino||0)+'g'} | ${t.ultimaBiomassa ? t.ultimaBiomassa.toFixed(1)+'kg' : 'sem bio'}</div>
             `).join('')}
             </details>`;
             document.getElementById("curvaDados").innerHTML = `<div class='card' style="background:rgba(34,197,94,.07);">${infoHtml}</div>`;
@@ -10684,7 +10717,7 @@ function relBiomassaDetalhada() {
         // BUG FIX: use calcularBiomassaTotalLote to avoid null/undefined crashes
         let biomassaAtual = calcularBiomassaTotalLote(l);
         let ganho = biomassaAtual - (l.biomassaInicial || 0);
-        return `<div class='card'><strong>Lote #${l.id}</strong><br>📍 ${l.cidadeOrigem||'—'}<br>⚖️ Biomassa inicial: ${(l.biomassaInicial || 0).toFixed(1)}kg<br>⚖️ Biomassa atual: ${biomassaAtual.toFixed(1)}kg<br>📈 Ganho de biomassa: ${ganho.toFixed(1)}kg</div>`;
+        return `<div class='card'><strong>Lote #${l.id}</strong><br>📍 ${escHtml(l.cidadeOrigem||'—')}<br>⚖️ Biomassa inicial: ${(l.biomassaInicial || 0).toFixed(1)}kg<br>⚖️ Biomassa atual: ${biomassaAtual.toFixed(1)}kg<br>📈 Ganho de biomassa: ${ganho.toFixed(1)}kg</div>`;
     }).join('');
     document.getElementById("resultadoRel").innerHTML = html || "<div class='card'>Nenhum lote</div>";
 }
@@ -10871,7 +10904,7 @@ function atualizarDashboard() {
                 tarefas.push({
                     tipo: diasSemBio > 35 ? "urgent" : "warn",
                     ico: "📏",
-                    head: `Biometria necessária — Tanque ${t.num} (Lote #${l.id})`,
+                    head: `Biometria necessária — Tanque ${escHtml(t.num)} (Lote #${l.id})`,
                     sub:  `${diasSemBio} dias sem biometria. Peso estimado: ${peso.toFixed(0)}g`
                 });
             }
@@ -10881,7 +10914,7 @@ function atualizarDashboard() {
                 tarefas.push({
                     tipo: "ok",
                     ico: "🎣",
-                    head: `Pronto para despesca — Tanque ${t.num} (Lote #${l.id})`,
+                    head: `Pronto para despesca — Tanque ${escHtml(t.num)} (Lote #${l.id})`,
                     sub:  `Peso médio: ${peso.toFixed(0)}g ≥ ${getPesoDespesca()}g · Biomassa: ${(t.ultimaBiomassa || (peso/1000)*t.qtdPeixes).toFixed(1)} kg`
                 });
             }
@@ -10898,7 +10931,7 @@ function atualizarDashboard() {
                         tarefas.push({
                             tipo: "info",
                             ico: "🔀",
-                            head: `Classificação recomendada — Tanque ${t.num} (Lote #${l.id})`,
+                            head: `Classificação recomendada — Tanque ${escHtml(t.num)} (Lote #${l.id})`,
                             sub:  `Peso ${peso.toFixed(0)}g · ${diasSemBio} dias sem revisão · Ração atual: ${faseAtual.label}`
                         });
                     }
@@ -10973,8 +11006,8 @@ function atualizarDashboard() {
                     <div class="task-item task-${t.tipo}" style="display:flex;align-items:flex-start;gap:8px;">
                         <div class="task-ico">${t.ico}</div>
                         <div class="task-body" style="flex:1;min-width:0;">
-                            <div class="task-head">${t.head}</div>
-                            <div class="task-sub">${t.sub}</div>
+                            <div class="task-head">${escHtml(t.head)}</div>
+                            <div class="task-sub">${escHtml(t.sub)}</div>
                         </div>
                         <button onclick="_marcarTarefaRealizada('${t.head.replace(/'/g,"&#39;")}')" title="Marcar como realizada"
                             style="flex-shrink:0;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.3);color:var(--green);border-radius:var(--r-sm);padding:4px 8px;font-size:.68rem;font-weight:700;cursor:pointer;white-space:nowrap;">
@@ -11150,7 +11183,7 @@ function renderClassesContainer() {
                     <span style="font-size:1.2rem;">${cl.emoji}</span>
                     <strong style="font-size:.9rem;color:${corTexto};">${escHtml(cl.label)} — ${escHtml(cl.descricao)}</strong>
                 </div>
-                ${classesClassificacao.length > 1 ? `<button onclick="removerClasse(${cl.id})" class="btn-danger btn-xs" style="margin:0;">🗑️</button>` : ''}
+                ${classesClassificacao.length > 1 ? `<button onclick=\"removerClasse(${escId(cl.id)})\" class="btn-danger btn-xs" style="margin:0;">🗑️</button>` : ''}
             </div>
 
             <!-- Qtd contada + Peso médio estimado -->
@@ -11176,13 +11209,13 @@ function renderClassesContainer() {
                     <span style="font-size:.7rem;color:var(--text3);min-width:16px;">${tidx+1}.</span>
                     <select id="td_num_${td.id}" onchange="lerValoresClasses();renderClassesContainer();" style="flex:2;padding:6px 8px;font-size:.78rem;">
                         <option value="">— Tanque —</option>
-                        ${tanquesParaEsteSlot.map(t => { let lbl = t.ocupado ? `${t.num} (${t.vol}m³) 🐟 Lote#${String(t.loteId).slice(-4)} [OCUPADO]` : `${t.num} (${t.vol}m³) ✅ Livre`; return `<option value="${t.num}" ${td.num===t.num?'selected':''}>${lbl}</option>`; }).join('')}
+                        ${tanquesParaEsteSlot.map(t => { let lbl = t.ocupado ? `${escHtml(t.num)} (${t.vol}m³) 🐟 Lote#${String(t.loteId).slice(-4)} [OCUPADO]` : `${escHtml(t.num)} (${t.vol}m³) ✅ Livre`; return `<option value="${escHtml(t.num)}" ${td.num===t.num?'selected':''}>${lbl}</option>`; }).join('')}
                     </select>
                     <input type="number" id="td_cap_${td.id}" placeholder="Cap. máx." value="${td.capMax||''}" step="1" style="flex:1;padding:6px 8px;font-size:.78rem;" title="Capacidade máxima de peixes neste tanque (0 = sem limite)">
-                    ${cl.tanquesDestino.length > 1 ? `<button onclick="removerTanqueDaClasse(${cl.id},${td.id})" class="btn-xs btn-danger" style="margin:0;padding:4px 8px;">✕</button>` : ''}
+                    ${cl.tanquesDestino.length > 1 ? `<button onclick=\"removerTanqueDaClasse(${escId(cl.id)},${td.id})" class="btn-xs btn-danger" style="margin:0;padding:4px 8px;">✕</button>` : ''}
                 </div>`;
             }).join('')}
-            <button onclick="adicionarTanqueNaClasse(${cl.id})" class="btn-xs btn-outline" style="margin-top:4px;">➕ + Tanque neste tamanho</button>
+            <button onclick=\"adicionarTanqueNaClasse(${escId(cl.id)})\" class="btn-xs btn-outline" style="margin-top:4px;">➕ + Tanque neste tamanho</button>
         </div>`;
     }).join('');
     atualizarPreviewClassificacao();
@@ -11316,8 +11349,8 @@ function executarClassificacaoNova() {
     for (let cl of classesValidas) {
         for (let td of cl.tanquesDestino) {
             if (!td.num) continue;
-            if (todosDestNums.includes(td.num)) { showMessage(`❌ Tanque ${td.num} está selecionado em mais de uma classe!`, true); return; }
-            if (origens.includes(td.num)) { showMessage(`❌ Tanque ${td.num} é origem e destino ao mesmo tempo!`, true); return; }
+            if (todosDestNums.includes(td.num)) { showMessage(`❌ Tanque ${escHtml(td.num)} está selecionado em mais de uma classe!`, true); return; }
+            if (origens.includes(td.num)) { showMessage(`❌ Tanque ${escHtml(td.num)} é origem e destino ao mesmo tempo!`, true); return; }
             // Tanques ocupados agora são permitidos como destino (lote híbrido)
             todosDestNums.push(td.num);
         }
@@ -11438,7 +11471,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
     // totalClassificadoReal = número real contado na classificação (pode ser diferente do registrado)
     // Usar o real como base: ficamNaOrigem pode ser 0 ou positivo (nunca negativo)
     let totalRealParaCalculo = totalClassificadoReal || totalAlocadoTotal;
-    let ficamNaOrigem = Math.max(0, totalRealParaCalculo - totalAlocadoTotal + (sobras > 0 ? sobras : 0));
+    let ficamNaOrigem = Math.max(0, totalRealParaCalculo - totalAlocadoTotal); // v22: sobra de capacidade já está nesta diferença
     // Se contagem real > registrado, atualizar o total do lote antes de processar
     if (totalRealParaCalculo > totalOrigem) {
         // Ajustar qtdPeixes na origem para refletir a contagem real
@@ -13228,7 +13261,20 @@ function calcularCustoTanque(lote, tanqueNum, opcoes) {
         else if (v.loteId===lote.id && v.tanqueOrigem===tanqueNum) _qtdVendTq += v.qtdPeixes||0;
     }
     let qtdRef = (tanque.qtdPeixes||0) + _qtdVendTq + (tanque.mortalidade||0);
-    let qtdTotalLote = Math.max(lote.qtdTotal||0, qtdRef, 1);
+    // v22: denominador = peixes produzidos em TODOS os tanques do lote
+    // (atuais + vendidos + mortalidade), não a quantidade atual restante —
+    // senão cada tanque podia somar 100% dos alevinos.
+    let _qtdProduzidosLote = 0;
+    for (let _tq of (lote.tanques||[])) {
+        let _vend = 0;
+        for (let v of _vendasTq) {
+            if (Array.isArray(v.origens)&&v.origens.length)
+                _vend += v.origens.filter(o=>o.loteId===lote.id&&o.tanque===_tq.num).reduce((a,o)=>a+(+o.qtdPeixes||0),0);
+            else if (v.loteId===lote.id && v.tanqueOrigem===_tq.num) _vend += v.qtdPeixes||0;
+        }
+        _qtdProduzidosLote += (_tq.qtdPeixes||0) + _vend + (_tq.mortalidade||0);
+    }
+    let qtdTotalLote = Math.max(_qtdProduzidosLote, qtdRef, 1);
     let proporcaoPeixes = Math.min(1, qtdRef / qtdTotalLote);
     let custoAlevinosProporcional = (lote.valorAlevinos || 0) * proporcaoPeixes;
     // Se filtro de período: excluir alevinos comprados fora do período
@@ -13594,7 +13640,7 @@ function relEficienciaDesempenho() {
     }
 
     // Seletor de lote
-    let loteOptions = lotes.map(l => `<option value="${l.id}">Lote #${l.id} — ${l.cidadeOrigem || 'sem origem'} (${l.qtdTotal} peixes)</option>`).join('');
+    let loteOptions = lotes.map(l => `<option value="${l.id}">Lote #${l.id} — ${escHtml(l.cidadeOrigem || 'sem origem')} (${l.qtdTotal} peixes)</option>`).join('');
 
     div.innerHTML = `
     <div class="card" style="padding:16px;">
@@ -13659,7 +13705,7 @@ function renderEficienciaLote() {
             }
             return `<tr style="border-bottom:1px solid #f1f5f9;font-size:.72rem;">
                 <td style="padding:6px 4px;color:var(--text2);">${b.data ? b.data.split(',')[0] : '?'}</td>
-                <td style="padding:6px 4px;">${b.tanque || '?'}</td>
+                <td style="padding:6px 4px;">${escHtml(b.tanque || '?')}</td>
                 <td style="padding:6px 4px;font-weight:700;">${(b.pesoMedio||0).toFixed(0)}g</td>
                 <td style="padding:6px 4px;">${(b.biomassa||0).toFixed(1)} kg</td>
                 <td style="padding:6px 4px;color:${densColor};font-weight:700;">${dens} kg/m³</td>
@@ -13952,7 +13998,7 @@ function abrirFinTab(aba) {
         renderHistoricoProLabore();
         // preencher data de hoje no campo de retirada
         let dInput = document.getElementById('plRetData');
-        if (dInput && !dInput.value) dInput.value = new Date().toISOString().slice(0,10);
+        if (dInput && !dInput.value) dInput.value = _hojeLocalISO();
     }
 }
 
@@ -13972,14 +14018,14 @@ function atualizarSelectVenda() {
     sel.innerHTML = '<option value="">— Selecione o tanque —</option>';
     tanques.forEach(t => {
         if (isTanqueOcupado && isTanqueOcupado(t.num)) {
-            sel.innerHTML += `<option value="${t.num}">${t.num} (${t.vol||'—'}m³) 🐟 Ocupado</option>`;
+            sel.innerHTML += `<option value="${escHtml(t.num)}">${escHtml(t.num)} (${t.vol||'—'}m³) 🐟 Ocupado</option>`;
         }
     });
     // também preencher select de tanque nas despesas
     let dSel = document.getElementById('dTanque');
     if (dSel) {
         dSel.innerHTML = '<option value="">— Sem tanque —</option>';
-        tanques.forEach(t => { dSel.innerHTML += `<option value="${t.num}">${t.num}</option>`; });
+        tanques.forEach(t => { dSel.innerHTML += `<option value="${escHtml(t.num)}">${escHtml(t.num)}</option>`; });
     }
 }
 
@@ -14222,7 +14268,7 @@ function _calcularFileAutoImpl(campoEditado) {
     let elInfo = document.getElementById('autoCalcFileInfo');
     if (!elQtd || !elPeso || !elKg) return;
 
-    let rendimento = parseFloat(document.getElementById('vRendimento')?.value) || 33;
+    let rendimento = Math.min(100, Math.max(1, parseFloat(document.getElementById('vRendimento')?.value) || 33)); // v22 faixa 1-100
     let qtd  = parseInt(elQtd.value) || 0;
     let peso = formatarNumeroReal(elPeso.value);   // gramas
     let kgF  = formatarNumeroReal(elKg.value);      // kg de filé
@@ -14341,7 +14387,7 @@ function _calcularVendaAutoImpl() {
     } else if (tipo === 'file') {
         let kgFile    = formatarNumeroReal(document.getElementById('vKgFile')?.value);
         let precoFile = formatarNumeroReal(document.getElementById('vValorKgFile')?.value);
-        let rendimento = parseFloat(document.getElementById('vRendimento')?.value) || 33;
+        let rendimento = Math.min(100, Math.max(1, parseFloat(document.getElementById('vRendimento')?.value) || 33)); // v22 faixa 1-100
         let pm = formatarNumeroReal(document.getElementById('vPesoMedioFile')?.value);
         let qtdInformada = parseInt(document.getElementById('vQtdPeixesFile')?.value) || 0;
         if (kgFile <= 0 || precoFile <= 0) { prev.style.display = 'none'; return; }
@@ -15131,9 +15177,9 @@ function renderVendas() {
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
                     <div>
                         <div style="font-weight:800;font-size:1rem;color:var(--blue);">👤 ${escHtml(cliente)}</div>
-                        <div style="font-size:.72rem;color:var(--text3);margin-top:2px;">${ultimaVenda?.telefone||''} ${ultimaVenda?.cidade?'· '+ultimaVenda.cidade:''}</div>
+                        <div style="font-size:.72rem;color:var(--text3);margin-top:2px;">${escHtml(ultimaVenda?.telefone||'')} ${escHtml(ultimaVenda?.cidade?'· '+ultimaVenda.cidade:'')}</div>
                     </div>
-                    <button onclick="abrirOpcoesDemonstrativo('${cliente.replace(/'/g,"\\'")}')" style="background:linear-gradient(135deg,#7c3aed,#5b21b6);padding:8px 14px;font-size:.75rem;border-radius:var(--r-full);">📄 Demonstrativo</button>
+                    <button onclick="abrirOpcoesDemonstrativo('${escJsAttr(cliente)}')" style="background:linear-gradient(135deg,#7c3aed,#5b21b6);padding:8px 14px;font-size:.75rem;border-radius:var(--r-full);">📄 Demonstrativo</button>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;">
                     <div style="background:rgba(255,255,255,.06);border-radius:var(--r-sm);padding:8px;text-align:center;">
@@ -15205,7 +15251,7 @@ function renderVendas() {
             <div class="venda-header" onclick="toggleVendaCard('vc_${v.id}')">
                 <div style="flex:1;min-width:0;">
                     <div style="font-weight:800;font-size:.88rem;">${escHtml(v.cliente)} <span style="font-size:.7rem;color:var(--text3);">· ${dt}</span></div>
-                    <div style="font-size:.73rem;color:var(--text3);margin-top:2px;">${catInfo.emoji} ${catInfo.label} · ${(v.kgVendidos||0).toFixed(1)}kg · ${v.tanqueOrigem||'—'}</div>
+                    <div style="font-size:.73rem;color:var(--text3);margin-top:2px;">${catInfo.emoji} ${catInfo.label} · ${(v.kgVendidos||0).toFixed(1)}kg · ${escHtml(v.tanqueOrigem||'—')}</div>
                 </div>
                 <div style="text-align:right;flex-shrink:0;">
                     <div style="font-weight:800;color:var(--green);">${fmtR$(v.valorTotal)}</div>
@@ -15222,14 +15268,14 @@ function renderVendas() {
                         ${v.valorTotal > 0 ? ` · Margem: <strong>${fmtPct(_lucroV/v.valorTotal*100)}</strong>` : ''}</div>
                     ${saldoHTML}
                     <div>💳 ${v.formaPagamento}</div>
-                    <div>${v.cidade||'—'} · ${v.telefone||'—'}</div>
+                    <div>${escHtml(v.cidade||'—')} · ${escHtml(v.telefone||'—')}</div>
                     ${v.observacoes ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${escHtml(v.observacoes)}</div>` : ''}
                 </div>
                 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-                    ${v.pago !== 'pago' ? `<button onclick="marcarVendaPaga(${v.id})" class="btn-success btn-xs">✅ Marcar como Pago</button>` : ''}
-                    ${v.pago === 'pendente' || v.pago === 'parcial' ? `<button onclick="marcarVendaParcialComValor(${v.id})" class="btn-xs btn-amber">🔶 Registrar Pagamento</button>` : ''}
-                    <button onclick="editarVenda(${v.id})" class="btn-xs" style="background:rgba(59,158,255,.15);color:var(--blue);border:1px solid rgba(59,158,255,.4);">✏️ Editar</button>
-                    <button onclick="excluirVenda(${v.id})" class="btn-danger btn-xs">🗑️ Excluir</button>
+                    ${v.pago !== 'pago' ? `<button onclick=\"marcarVendaPaga(${escId(v.id)})\" class="btn-success btn-xs">✅ Marcar como Pago</button>` : ''}
+                    ${v.pago === 'pendente' || v.pago === 'parcial' ? `<button onclick=\"marcarVendaParcialComValor(${escId(v.id)})\" class="btn-xs btn-amber">🔶 Registrar Pagamento</button>` : ''}
+                    <button onclick=\"editarVenda(${escId(v.id)})\" class="btn-xs" style="background:rgba(59,158,255,.15);color:var(--blue);border:1px solid rgba(59,158,255,.4);">✏️ Editar</button>
+                    <button onclick=\"excluirVenda(${escId(v.id)})\" class="btn-danger btn-xs">🗑️ Excluir</button>
                 </div>
             </div>
         </div>`;
@@ -15251,7 +15297,7 @@ function marcarVendaPaga(id) {
         msg:`Confirma o recebimento de ${fmtR$(v.valorTotal)} de ${v.cliente}?`,
         okLabel:'✅ Confirmar Pagamento', type:'success',
         onConfirm: () => {
-            let jaRecebido = v.valorPago || 0;
+            let jaRecebido = _valorRecebidoVenda(v); // v22 base única
             let faltaReceber = (v.valorTotal || 0) - jaRecebido;
             v.pago = 'pago';
             v.valorPago = v.valorTotal;
@@ -15273,7 +15319,7 @@ function marcarVendaParcialComValor(id) {
     let v = vendas.find(x => x.id === id);
     if (!v) return;
 
-    let jaFoi = v.valorPago || 0;
+    let jaFoi = _valorRecebidoVenda(v); // v22 base única
     let falta = (v.valorTotal||0) - jaFoi;
 
     showConfirm({
@@ -15540,7 +15586,7 @@ function gerarRelatorioPDFCliente(nomeCliente, dataInicio, dataFim, modo) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relatório de Compras — ${nomeCliente}</title>
+<title>Relatório de Compras — ${escHtml(nomeCliente)}</title>
 <style>
   *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
   html{background:#f1f5f9}
@@ -15737,7 +15783,7 @@ function gerarRelatorioPDFCliente(nomeCliente, dataInicio, dataFim, modo) {
   <!-- Cabeçalho -->
   <div class="rpt-header">
     <div class="logo-area">
-      <h1>🐟 ${piscNome}</h1>
+      <h1>🐟 ${escHtml(piscNome)}</h1>
       <p>${modo === 'pendentes' ? 'Demonstrativo de Pendências' : 'Demonstrativo de Compras do Cliente'}<br>Período: <strong style="color:#1e293b">${periodoStr}</strong></p>
     </div>
     <div class="doc-info">
@@ -15748,10 +15794,10 @@ function gerarRelatorioPDFCliente(nomeCliente, dataInicio, dataFim, modo) {
 
   <!-- Dados do cliente -->
   <div class="client-box">
-    <h2>👤 ${nomeCliente}</h2>
+    <h2>👤 ${escHtml(nomeCliente)}</h2>
     <div class="client-grid">
-      <div class="client-info"><strong>Telefone</strong>${ultimaVenda?.telefone || 'Não informado'}</div>
-      <div class="client-info"><strong>Cidade</strong>${ultimaVenda?.cidade || 'Não informada'}</div>
+      <div class="client-info"><strong>Telefone</strong>${escHtml(ultimaVenda?.telefone || 'Não informado')}</div>
+      <div class="client-info"><strong>Cidade</strong>${escHtml(ultimaVenda?.cidade || 'Não informada')}</div>
       <div class="client-info"><strong>Nº de Compras</strong>${todasVendas.length} pedido(s)</div>
       <div class="client-info"><strong>Total de kg</strong>${fmtBR(totalKg,1)} kg</div>
     </div>
@@ -15826,7 +15872,7 @@ function gerarRelatorioPDFCliente(nomeCliente, dataInicio, dataFim, modo) {
 
   <!-- Rodapé -->
   <div class="rpt-footer">
-    <span>Gerado por AquaGestor PRO — ${piscNome}</span>
+    <span>Gerado por AquaGestor PRO — ${escHtml(piscNome)}</span>
     <span>Data de emissão: ${hoje}</span>
   </div>
 </div>
@@ -15889,9 +15935,9 @@ function salvarComoImagem() {
 
     _relTexto =
 `${_tituloTxt}
-${piscNome}
+${escHtml(piscNome)}
 
-👤 Cliente: ${nomeCliente}
+👤 Cliente: ${escHtml(nomeCliente)}
 🗓️ Período: ${periodoStr}
 📅 Emitido em: ${hoje}
 ${'─'.repeat(28)}
@@ -15951,7 +15997,7 @@ function calcularStatusPagamentoColab(col) {
     let hoje = new Date();
     let anoAtual = hoje.getFullYear(), mesAtual = hoje.getMonth();
 
-    let pagamentosColab = despesas.filter(d => d.cat === 'mao_de_obra' && d.colabId === col.id);
+    let pagamentosColab = despesas.filter(d => _despesaPaga(d) && d.cat === 'mao_de_obra' && d.colabId === col.id);
     let adiantamentosColab = adiantamentos.filter(a => a.idColab === col.id);
 
     function _doMes(dataStr) {
@@ -15987,7 +16033,7 @@ function popularSelectColaboradoresDespesa() {
     let colabs = loadData("colab") || [];
     let valorAtual = sel.value;
     sel.innerHTML = '<option value="">— Selecione —</option>' +
-        colabs.map(c => `<option value="${c.id}">${c.nome} (${c.tipo === 'mensal' ? 'Mensalista' : 'Diarista'})</option>`).join('');
+        colabs.map(c => `<option value="${c.id}">${escHtml(c.nome)} (${c.tipo === 'mensal' ? 'Mensalista' : 'Diarista'})</option>`).join('');
     if (valorAtual && colabs.some(c => String(c.id) === valorAtual)) sel.value = valorAtual;
 }
 
@@ -16094,7 +16140,7 @@ function registrarDespesa() {
         let retiradas = loadData(plKey) || [];
         retiradas.push({
             id: novaDespesa.id,
-            data, valor,
+            data, valor, origem,
             resp: 'Não informado',
             obs: desc,
             origemDespesaId: novaDespesa.id
@@ -16164,11 +16210,11 @@ function renderDespesas() {
             return `<div class="list-item">
                 <div class="list-item-main">
                     <div class="list-item-title">${ico} ${escHtml(d.desc)}</div>
-                    <div class="list-item-sub">${dt} · ${d.tipo==='fixo'?'📌 Fixo':'📊 Variável'} · <span style="color:${pagoColor};">${d.pago==='pago'?'✅ Pago':'⏳ Pendente'}</span>${d.tanque?' · '+d.tanque:''}</div>
+                    <div class="list-item-sub">${dt} · ${d.tipo==='fixo'?'📌 Fixo':'📊 Variável'} · <span style="color:${pagoColor};">${d.pago==='pago'?'✅ Pago':'⏳ Pendente'}</span>${d.tanque?' · '+escHtml(d.tanque):''}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;">
                     <strong style="color:var(--red);white-space:nowrap;">${fmtR$(d.valor)}</strong>
-                    <button onclick="excluirDespesa(${d.id})" class="btn-danger btn-xs">🗑️</button>
+                    <button onclick=\"excluirDespesa(${escId(d.id)})\" class="btn-danger btn-xs">🗑️</button>
                 </div>
             </div>`;
         }).join('');
@@ -16440,7 +16486,7 @@ function _resolverPeriodoOpcoes() {
 function _valorRecebidoVenda(v){ if(!v) return 0; const t=+v.valorTotal||0;
   if(v.pago==='pago') return t; if(v.pago==='parcial') return Math.min(t,Math.max(0,+v.valorPago||0)); return 0; }
 function _valorAReceberVenda(v){ return Math.max(0,(+v?.valorTotal||0)-_valorRecebidoVenda(v)); }
-function _despesaPaga(d){ return !!d && d.pago!=='pendente'; }
+function _despesaPaga(d){ return !!d && d.pago!=='pendente' && d.tipoAjuste!=='inventario_sobra'; } // v22: sobra de inventário não é saída de caixa
 function _saldoCapitalReal(){ try{ const c=loadCapital(); if(c&&(c.caixa!==undefined||c.banco!==undefined)) return (+c.caixa||0)+(+c.banco||0); }catch(e){} return null; }
 function _ultimos12Meses(){ const a=[],h=new Date(); for(let i=11;i>=0;i--){const d=new Date(h.getFullYear(),h.getMonth()-i,1);
   a.push({ano:d.getFullYear(),mes:d.getMonth(),rotulo:d.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('.','')});} return a; }
@@ -16554,7 +16600,7 @@ function gerarAlertasFinanceiros(receita, despesa, lucro, margem, pendente) {
     let alertas = [];
     if (margem < 0)  alertas.push({t:'danger', txt:'⛔ Operação com prejuízo! Receita abaixo dos custos.'});
     if (margem >= 0 && margem < 15) alertas.push({t:'warn', txt:'⚠️ Margem de lucro baixa (abaixo de 15%). Revise preços e custos.'});
-    if (pendente > receita * 0.3) alertas.push({t:'warn', txt:`⚠️ Alto volume pendente: ${fmtR$(pendente)} (${((pendente/receita)*100).toFixed(0)}% da receita ainda a receber).`});
+    if (pendente > receita * 0.3) alertas.push({t:'warn', txt:`⚠️ Alto volume pendente: ${fmtR$(pendente)} (${receita>0 ? ((pendente/receita)*100).toFixed(0) : '—'}% da receita ainda a receber).`});
     if (despesa > receita && receita > 0) alertas.push({t:'danger', txt:'⚠️ Despesas acima da receita! Capital de giro em risco.'});
     if (margem >= 25) alertas.push({t:'ok', txt:`✅ Boa margem de lucro (${fmtPct(margem)}). Operação saudável.`});
     div.innerHTML = alertas.map(a => `<div class="alerta-fin ${a.t}">${a.txt}</div>`).join('');
@@ -16782,13 +16828,22 @@ function calcularProLabore() {
     // Custo mensal: despesas pagas (sem pró-labore) dos últimos 6 meses,
     // agrupadas por ano-mês — janeiro de anos diferentes não se somam.
     let despPorMes = {}; let _limite6 = new Date(hoje.getFullYear(), hoje.getMonth()-5, 1);
+    let _primeiraDesp = null;
     despesas.filter(d=>_despesaPaga(d)&&d.cat!=='prolabore').forEach(d => {
-        let dt = _parseDateDRE(d.data||d.dataISO); if(!dt||dt<_limite6) return;
+        let dt = _parseDateDRE(d.data||d.dataISO); if(!dt||dt<_limite6||dt>hoje) return; // v22: sem data futura
+        if (!_primeiraDesp || dt < _primeiraDesp) _primeiraDesp = dt;
         let k = dt.getFullYear()+'-'+dt.getMonth();
         despPorMes[k] = (despPorMes[k]||0) + (d.valor||0);
     });
-    let mesesComDesp     = Math.max(1, Math.min(6, Object.keys(despPorMes).length));
-    let custoMensalMedio = Object.values(despPorMes).reduce((s,v)=>s+v,0) / mesesComDesp;
+    // v22: média por mês de CALENDÁRIO (não só meses com despesa — uma
+    // carrada num mês só zerava o pró-labore seguro). Janela menor se o
+    // registro começou há menos de 6 meses.
+    let _mesesJanela = 6;
+    if (_primeiraDesp) {
+        _mesesJanela = Math.max(1, Math.min(6,
+            (hoje.getFullYear()-_primeiraDesp.getFullYear())*12 + (hoje.getMonth()-_primeiraDesp.getMonth()) + 1));
+    }
+    let custoMensalMedio = Object.values(despPorMes).reduce((s,v)=>s+v,0) / _mesesJanela;
 
     // Parcelas futuras (próximos 3 meses) — da versão Inteligente
     let parcelasFuturas = 0;
@@ -16820,9 +16875,28 @@ function calcularProLabore() {
         _contaPL.inicioTs = Date.now();
         saveData('prolaboreConta', _contaPL);
     }
-    if (_contaPL.creditos && !_contaPL.creditos.some(c => c.mes === _mesAtualPL)) {
-        _contaPL.creditos.push({ mes: _mesAtualPL, valor: proLaboreSeguro });
-        saveData('prolaboreConta', _contaPL);
+    if (_contaPL.creditos) {
+        // v22: meses sem abrir o app também creditam (pelo valor seguro
+        // atual, teto de 12 meses) e o crédito do mês corrente acompanha
+        // o cálculo se ele crescer — abrir dia 1º não congela o mês.
+        let _mudouPL = false;
+        const _ultimoMes = _contaPL.creditos.map(c=>c.mes).sort().pop();
+        if (_ultimoMes && _ultimoMes < _mesAtualPL) {
+            let [ _ay, _am ] = _ultimoMes.split('-').map(Number);
+            for (let _i = 0; _i < 12; _i++) {
+                _am++; if (_am > 12) { _am = 1; _ay++; }
+                const _mk = _ay + '-' + String(_am).padStart(2,'0');
+                if (_mk >= _mesAtualPL) break;
+                if (!_contaPL.creditos.some(c => c.mes === _mk)) {
+                    _contaPL.creditos.push({ mes: _mk, valor: proLaboreSeguro, retroativo: true });
+                    _mudouPL = true;
+                }
+            }
+        }
+        const _credAtual = _contaPL.creditos.find(c => c.mes === _mesAtualPL);
+        if (!_credAtual) { _contaPL.creditos.push({ mes: _mesAtualPL, valor: proLaboreSeguro }); _mudouPL = true; }
+        else if (proLaboreSeguro > (_credAtual.valor||0)) { _credAtual.valor = proLaboreSeguro; _mudouPL = true; }
+        if (_mudouPL) saveData('prolaboreConta', _contaPL);
     }
     let _creditoMesPL = (_contaPL.creditos.find(c => c.mes === _mesAtualPL) || {}).valor || 0;
     let _totalCreditosPL = _contaPL.creditos.reduce((s2,c)=>s2+(c.valor||0),0);
@@ -17189,8 +17263,11 @@ function renderDRE() {
     try { const _mesesPer = _pSel==='mes'?1:_pSel==='trim'?3:_pSel==='ano'?12:null;
         (typeof loadAtivos==='function'?loadAtivos():[]).forEach(a=>{
             const dep = calcularDepreciacaoAtivo(a);
-            depreciacao += _mesesPer===null ? Math.min(dep.depMensal*dep.mesesUso,(+a.valorAquisicao||0)-(+a.valorResidual||0))
-                                            : dep.depMensal*_mesesPer; });
+            // v22: período só cobra meses dentro da vida útil e após a aquisição
+            const _tetoDep = Math.max(0,(+a.valorAquisicao||0)-(+a.valorResidual||0));
+            const _mesesCobrar = _mesesPer===null ? dep.mesesUso
+                : Math.max(0, Math.min(_mesesPer, dep.mesesRestantes + Math.min(_mesesPer, dep.mesesUso), dep.mesesUso));
+            depreciacao += Math.max(0, Math.min(dep.depMensal*_mesesCobrar, _tetoDep)); });
     } catch(e) {}
     const ebitda = lucroBruto - totalDespOp;
     const ebit = ebitda - depreciacao;
@@ -17324,10 +17401,12 @@ function loadAtivos()      { return loadData('ativos_fixos') || []; }
 function saveAtivos(lista) { saveData('ativos_fixos', lista); }
 
 function calcularDepreciacaoAtivo(a) {
-    const va=Number(a.valorAquisicao)||0, vr=Number(a.valorResidual)||0, vu=Number(a.vidaUtilAnos)||1;
-    const depMensal=(va-vr)/(vu*12);
+    const va=Math.max(0,Number(a.valorAquisicao)||0);
+    const vr=Math.min(va,Math.max(0,Number(a.valorResidual)||0));
+    const vu=Math.max(0.01,Number(a.vidaUtilAnos)||1);
+    const depMensal=Math.max(0,(va-vr)/(vu*12));
     const dataAq=new Date(a.dataAquisicao+'T12:00:00'), agora=new Date();
-    const mesesUso=Math.max(0,Math.floor((agora.getFullYear()-dataAq.getFullYear())*12+(agora.getMonth()-dataAq.getMonth())));
+    const mesesUso=isNaN(dataAq)?0:Math.max(0,Math.floor((agora.getFullYear()-dataAq.getFullYear())*12+(agora.getMonth()-dataAq.getMonth())));
     const mesesTotais=vu*12, mesesRestantes=Math.max(0,mesesTotais-mesesUso);
     const depAcumulada=Math.min(depMensal*mesesUso,va-vr);
     return { depMensal, valorAtual:Math.max(vr,va-depAcumulada), mesesUso, mesesRestantes,
@@ -17354,6 +17433,7 @@ function cadastrarAtivo() {
     if(!va)   {showMessage('❌ Informe o valor',true);return;}
     if(!data) {showMessage('❌ Informe a data',true);return;}
     if(!vu)   {showMessage('❌ Informe a vida útil',true);return;}
+    if(va<0||vu<=0||vr<0||vr>va) {showMessage('❌ Valor, vida útil ou residual inválidos',true);return;} // v22
     const ativos=loadAtivos();
     ativos.push({id:_novoId(),nome,categoria:cat,valorAquisicao:va,dataAquisicao:data,vidaUtilAnos:vu,valorResidual:vr,dataISO:new Date().toISOString()});
     saveAtivos(ativos);
@@ -17380,7 +17460,7 @@ function renderAtivosFixos() {
           <div style="display:flex;justify-content:space-between;align-items:flex-start;">
             <div><div style="font-weight:700;font-size:.88rem;">${ico[a.categoria]||'📦'} ${escHtml(a.nome)}</div>
             <div style="font-size:.7rem;color:var(--text3);">${a.dataAquisicao} · ${a.vidaUtilAnos} anos</div></div>
-            <button onclick="excluirAtivo(${a.id})" class="btn-danger btn-sm">🗑️</button>
+            <button onclick=\"excluirAtivo(${escId(a.id)})\" class="btn-danger btn-sm">🗑️</button>
           </div>
           <div style="background:rgba(255,255,255,.06);border-radius:4px;height:5px;margin:8px 0;overflow:hidden;">
             <div style="height:100%;width:${Math.min(100,dep.pctVida).toFixed(0)}%;background:${barCor};border-radius:4px;"></div>
@@ -17424,7 +17504,7 @@ window.registrarDespesa = registrarDespesa;
 function registrarRetiradaProLabore() {
     let valor = parseFloat(document.getElementById('plRetValor').value);
     if (!valor || valor <= 0) { showMessage('Informe um valor válido para a retirada.', 'error'); return; }
-    let data  = document.getElementById('plRetData').value || new Date().toISOString().slice(0,10);
+    let data  = document.getElementById('plRetData').value || _hojeLocalISO();
     let resp  = document.getElementById('plRetResp').value.trim() || 'Não informado';
     let obs   = document.getElementById('plRetObs').value.trim();
     let piscAtual = getPisciculturaAtual ? getPisciculturaAtual() : null;
@@ -17475,10 +17555,10 @@ function renderHistoricoProLabore() {
       <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--surf3);gap:8px;">
         <div style="flex:1;min-width:0;">
           <div style="font-size:.82rem;font-weight:700;color:var(--green);">${fmtR(r.valor)}</div>
-          <div style="font-size:.72rem;color:var(--text2);">${fmtData(r.data)} · ${r.resp}</div>
-          ${r.obs ? `<div style="font-size:.68rem;color:var(--text3);">${r.obs}</div>` : ''}
+          <div style="font-size:.72rem;color:var(--text2);">${fmtData(r.data)} · ${escHtml(r.resp)}</div>
+          ${r.obs ? `<div style="font-size:.68rem;color:var(--text3);">${escHtml(r.obs)}</div>` : ''}
         </div>
-        <button onclick="excluirRetiradaProLabore(${r.id})" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#f87171;border-radius:6px;padding:4px 8px;font-size:.7rem;cursor:pointer;">🗑️</button>
+        <button onclick=\"excluirRetiradaProLabore(${escId(r.id)})\" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#f87171;border-radius:6px;padding:4px 8px;font-size:.7rem;cursor:pointer;">🗑️</button>
       </div>`).join('');
     if (divTotal) divTotal.innerHTML = `<strong style="color:var(--green);">Total retirado: ${fmtR(total)}</strong>`;
 }
@@ -17561,7 +17641,7 @@ function init() {
 // ── Helpers ──────────────────────────────────────────────────────────
 function loadDividas()  { return loadData('dividas')  || []; }
 function saveDividas(d) { saveData('dividas', d); }
-function loadCapital()  { return loadData('capitalAtual') || {}; }
+function loadCapital()  { const c = loadData('capitalAtual'); return (c && !Array.isArray(c) && typeof c === 'object') ? c : {}; } // v22
 function saveCapital(c) { saveData('capitalAtual', c); }
 
 // ── Ajuste automático de saldo de caixa/banco ─────────────────────────────
@@ -17688,7 +17768,7 @@ function registrarDivida() {
     let dtBase = vencimento ? new Date(vencimento + 'T12:00:00') : new Date();
     for (let i = 0; i < nparcelas; i++) {
         let dt = new Date(dtBase);
-        dt.setMonth(dt.getMonth() + i);
+        { const _dia = dt.getDate(); dt.setDate(1); dt.setMonth(dt.getMonth() + i); const _ult = new Date(dt.getFullYear(), dt.getMonth()+1, 0).getDate(); dt.setDate(Math.min(_dia, _ult)); } // v22 clamp
         const _principalParc = saldo / nparcelas;
         parcelas.push({
             num: i + 1, vencimento: dt.toISOString().slice(0, 10),
@@ -17806,7 +17886,7 @@ function _modalConfirmarTanqueVazio(tanqueNum) {
                 O tanque ficou completamente vazio, ou ainda restam peixes que não foram vendidos?
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
-                <button class="btn-danger" style="padding:13px;font-weight:700;" onclick="_confirmarTanqueVazio('${tanqueNum}', true, 0)">
+                <button class="btn-danger" style="padding:13px;font-weight:700;" onclick=\"_confirmarTanqueVazio('${escJsAttr(tanqueNum)}', true, 0)">
                     ✅ Tanque esvaziado — despescar
                 </button>
                 <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:12px;">
@@ -17820,7 +17900,7 @@ function _modalConfirmarTanqueVazio(tanqueNum) {
                             style="flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--surf2);color:var(--text);font-size:.9rem;">
                     </div>
                     <button class="btn-success" style="width:100%;margin-top:8px;padding:11px;font-weight:700;"
-                        onclick="_confirmarTanqueVazio('${tanqueNum}', false, parseInt(document.getElementById('_qtdRestante').value)||0, parseInt(document.getElementById('_pesoRestante').value)||0)">
+                        onclick=\"_confirmarTanqueVazio('${escJsAttr(tanqueNum)}', false, parseInt(document.getElementById('_qtdRestante').value)||0, parseInt(document.getElementById('_pesoRestante').value)||0)">
                         🐟 Corrigir — manter peixes no tanque
                     </button>
                 </div>
@@ -17997,7 +18077,7 @@ function renderModuloDividas() {
             let dtStr = dt.toLocaleDateString('pt-BR');
             let cls = p.paga ? 'paga' : dt < hoje ? 'atrasada' : dt <= m7 ? 'vencendo' : '';
             let statusP = p.paga ? '✅' : dt < hoje ? '🚨 Atrasada' : dt <= m7 ? '⚠️ Vencendo' : '📅';
-            let btnPagar = !p.paga ? `<button onclick="pagarParcela(${d.id},${p.num})" class="btn-success btn-xs">✓ Pagar</button>` : '';
+            let btnPagar = !p.paga ? `<button onclick=\"pagarParcela(${escId(d.id)},${p.num})" class="btn-success btn-xs">✓ Pagar</button>` : '';
             return `<div class="parcela-row ${cls}">
                 <span>${statusP} Parcela ${p.num}/${total}</span>
                 <span>${dtStr}</span>
@@ -18022,11 +18102,11 @@ function renderModuloDividas() {
                     <div>🏦 Entrada: <strong>${fmtR$(d.entrada||0)}</strong></div>
                     <div>💸 Saldo: <strong style="color:var(--red);">${fmtR$(d.saldo)}</strong></div>
                     <div>📊 Juros: <strong>${d.juros||0}% a.m.</strong></div>
-                    ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${d.obs}</div>` : ''}
+                    ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${escHtml(d.obs)}</div>` : ''}
                 </div>
                 <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin-bottom:6px;">PARCELAS</div>
                 <div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);">${parcelasHTML}</div>
-                <button onclick="excluirDivida(${d.id})" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir dívida</button>
+                <button onclick=\"excluirDivida(${escId(d.id)})\" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir dívida</button>
             </div>
         </div>`;
     }).join('');
@@ -18173,7 +18253,7 @@ function registrarDivida2() {
     let dtBase = vencimento ? new Date(vencimento + 'T12:00:00') : new Date();
     for (let i = 0; i < nparcelas; i++) {
         let dt = new Date(dtBase);
-        dt.setMonth(dt.getMonth() + i);
+        { const _dia = dt.getDate(); dt.setDate(1); dt.setMonth(dt.getMonth() + i); const _ult = new Date(dt.getFullYear(), dt.getMonth()+1, 0).getDate(); dt.setDate(Math.min(_dia, _ult)); } // v22 clamp
         const _principalParc = saldo / nparcelas;
         parcelas.push({
             num: i + 1, vencimento: dt.toISOString().slice(0, 10),
@@ -18304,7 +18384,7 @@ function renderModuloDividas2() {
             let dtStr = dt.toLocaleDateString('pt-BR');
             let cls = p.paga ? 'paga' : dt < hoje ? 'atrasada' : dt <= m7 ? 'vencendo' : '';
             let statusP = p.paga ? '✅' : dt < hoje ? '🚨 Atrasada' : dt <= m7 ? '⚠️ Vencendo' : '📅';
-            let btnPagar = !p.paga ? `<button onclick="pagarParcela(${d.id},${p.num})" class="btn-success btn-xs">✓ Pagar</button>` : '';
+            let btnPagar = !p.paga ? `<button onclick=\"pagarParcela(${escId(d.id)},${p.num})" class="btn-success btn-xs">✓ Pagar</button>` : '';
             return `<div class="parcela-row ${cls}"><span>${statusP} ${p.num}/${total}</span><span>${dtStr}</span><strong>${fmtR$(p.valor)}</strong>${btnPagar}</div>`;
         }).join('');
         return `<div class="divida-card ${classCard}">
@@ -18320,10 +18400,10 @@ function renderModuloDividas2() {
                     <div>🏦 Entrada: <strong>${fmtR$(d.entrada||0)}</strong></div>
                     <div>💸 Saldo: <strong style="color:var(--red);">${fmtR$(d.saldo)}</strong></div>
                     <div>📊 Juros: <strong>${d.juros||0}% a.m.</strong></div>
-                    ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${d.obs}</div>` : ''}
+                    ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${escHtml(d.obs)}</div>` : ''}
                 </div>
                 <div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);">${parcelasHTML}</div>
-                <button onclick="excluirDivida(${d.id});renderModuloDividas2();" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir</button>
+                <button onclick=\"excluirDivida(${escId(d.id)})\"renderModuloDividas2();" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir</button>
             </div>
         </div>`;
     }).join('');
@@ -18405,7 +18485,7 @@ function calcularProjecao2() {
     let dividas = loadDividas();
     let hoje = new Date();
     let labels = [], lucros = [], caixas = [], divSaldos = [];
-    let caixaAcum = 0;
+    let caixaAcum = (typeof _saldoCapitalReal==='function' && _saldoCapitalReal()!==null) ? _saldoCapitalReal() : 0; // v22 parte do caixa real
     let dividaAtual = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
 
     for (let i = 0; i < meses; i++) {
@@ -18417,7 +18497,8 @@ function calcularProjecao2() {
             _parcelasArr(d).forEach(p => {
                 if (p.paga) return;
                 let pdt = new Date(p.vencimento+'T12:00:00');
-                if (pdt.getMonth()===dt.getMonth() && pdt.getFullYear()===dt.getFullYear()) parcelasMes2 += p.valor;
+                const _mesParc = (pdt < new Date(hoje.getFullYear(), hoje.getMonth(), 1)) ? 0 : null; // atrasada cai no 1º mês
+                if ((_mesParc===0 && i===0) || (pdt.getMonth()===dt.getMonth() && pdt.getFullYear()===dt.getFullYear())) parcelasMes2 += p.valor;
             });
         });
         let lucroMes = r - custoMes - parcelasMes2;
@@ -20003,7 +20084,7 @@ function _migrarTidTanques() {
                 // Preservar mortalidade
                 ex.mortalidade = (ex.mortalidade || 0) + (t.mortalidade || 0);
                 alterou = true;
-                console.log(`[AquaGestor] Consolidando T${t.num} no Lote #${lote.id}: ${qtdA}+${qtdB}=${qtdTotal} peixes`);
+                console.log(`[AquaGestor] Consolidando T${escHtml(t.num)} no Lote #${lote.id}: ${qtdA}+${qtdB}=${qtdTotal} peixes`);
             }
         }
         lote.tanques = Array.from(porNum.values());
@@ -20011,7 +20092,7 @@ function _migrarTidTanques() {
         // ── Atribuir tid a tanques sem ele ──
         for (let t of lote.tanques) {
             if (!t.tid) {
-                t.tid = `${lote.id}_${t.num}`;
+                t.tid = `${lote.id}_${escHtml(t.num)}`;
                 alterou = true;
             }
         }
@@ -20187,15 +20268,17 @@ function _persistirSyncQueue() {
         // Sem espaço para duplicar os dados na fila: guardar só as chaves;
         // o conteúdo é relido do localStorage na hora do envio.
         try { localStorage.setItem(_SYNC_QUEUE_STORAGE_KEY, JSON.stringify(
-            _syncQueue.map(q=>({chave:q.chave, ts:q.ts, tentativas:q.tentativas||0,
+            _syncQueue.map(q=>({chave:q.chave, ts:q.ts, tentativas:q.tentativas||0, uid:q.uid||null,
                                 exclusao:q.dados===null, semDados:q.dados!==null})))); } catch(e2) {}
     }
 }
+const _SEM_DADO = Symbol('sem-dado');
 function _dadosDaOperacao(op) {
     if (!op.semDados) return op.dados;
     if (op.exclusao) return null;
-    try { const v = localStorage.getItem(op.chave); return v===null ? null : JSON.parse(v); }
-    catch(e) { return localStorage.getItem(op.chave); }
+    // v22: chave ausente NÃO é exclusão — abortar a operação, nunca deletar na nuvem
+    try { const v = localStorage.getItem(op.chave); return v===null ? _SEM_DADO : JSON.parse(v); }
+    catch(e) { const v = localStorage.getItem(op.chave); return v===null ? _SEM_DADO : v; }
 }
 function _restaurarSyncQueue() {
     try {
@@ -20225,7 +20308,7 @@ window._sbQueueSave = function(chave, dados) {
     }
     const idx = _syncQueue.findIndex(q => q.chave === chave);
     if (idx !== -1) _syncQueue.splice(idx, 1);
-    _syncQueue.push({ chave, dados, ts: new Date().toISOString(), tentativas: 0 });
+    _syncQueue.push({ chave, dados, ts: new Date().toISOString(), tentativas: 0, uid: (typeof _sbUser !== 'undefined' && _sbUser) ? (_sbUser.uid||_sbUser.id||null) : null });
     _persistirSyncQueue();
     clearTimeout(_syncTimer);
     _syncTimer = setTimeout(_flushSyncQueue, 3000);
@@ -20245,7 +20328,17 @@ async function _flushSyncQueue() {
     try {
         const token = _sbSession?.access_token || _SB_KEY;
         for (const op of batch) {
+            if (op.uid && op.uid !== uid) { // v22: fila de outra conta não sobe nesta
+                const i0 = _syncQueue.indexOf(op); if (i0 !== -1) _syncQueue.splice(i0,1);
+                console.warn(`[Sync] Pendência de outra conta descartada: '${op.chave}'`);
+                continue;
+            }
             const dados = _dadosDaOperacao(op);
+            if (dados === _SEM_DADO) {
+                console.warn(`[Sync] '${op.chave}' sem dado local — operação abortada (nada apagado na nuvem)`);
+                const i1 = _syncQueue.indexOf(op); if (i1 !== -1) _syncQueue.splice(i1,1);
+                continue;
+            }
             const _ehExclusao = dados === null;
             try {
                 const res = await fetch(
@@ -20267,9 +20360,10 @@ async function _flushSyncQueue() {
                     try { if (_ehExclusao) localStorage.removeItem('__ts__'+op.chave);
                           else localStorage.setItem('__ts__'+op.chave, op.ts); } catch(e) {}
                 } else {
-                    falhas++; op.tentativas = (op.tentativas||0) + 1;
+                    falhas++;
+                    if (res.status===401) { console.warn('[Sync] Sessão expirada — tentativas preservadas'); break; }
+                    op.tentativas = (op.tentativas||0) + 1;
                     console.warn(`[Sync] Falha '${op.chave}': HTTP ${res.status} (tentativa ${op.tentativas})`);
-                    if (res.status===401) break; // sessão expirada: não queimar tentativas
                 }
             } catch(reqErr) {
                 falhas++; op.tentativas = (op.tentativas||0) + 1;
@@ -20297,6 +20391,7 @@ async function _flushSyncQueue() {
 // ── Restauração forçada da nuvem (ignora timestamps locais) ───────────
 async function forceRestoreFromSupabase() {
     if (!_sbUser || !_sbUser.id) { showMessage('❌ Faça login primeiro', true); return; }
+    if (!confirm('⚠️ Restaurar TUDO da nuvem?\n\nOs dados deste aparelho serão substituídos pelos da nuvem, inclusive lançamentos ainda não sincronizados. Faça um backup antes se quiser poder voltar.\n\nContinuar?')) return;
     const uid = _sbUser.id;
     _showSyncStatus('⏳ Restaurando da nuvem…');
     try {
@@ -20305,6 +20400,7 @@ async function forceRestoreFromSupabase() {
         if (Array.isArray(rows)) {
             for (const row of rows) {
                 try {
+                    if (typeof _chaveDeBackupValida === 'function' && !_chaveDeBackupValida(row.full_key)) continue;
                     // Força gravação independente de timestamp
                     localStorage.setItem(row.full_key, JSON.stringify(row.data_value));
                     localStorage.setItem('__ts__'+row.full_key, row.updated_at);
@@ -20361,11 +20457,16 @@ async function syncFromSupabase(uid) {
         if (Array.isArray(rows)) {
             for (const row of rows) {
                 try {
+                    if (typeof _chaveDeBackupValida === 'function' && !_chaveDeBackupValida(row.full_key)) continue;
                     const localTS = localStorage.getItem('__ts__'+row.full_key) || '0';
                     // Comparar como datas para evitar que correções manuais no banco sejam ignoradas
                     const remoteNewer = new Date(row.updated_at) > new Date(localTS);
                     if (remoteNewer) {
-                        localStorage.setItem(row.full_key, JSON.stringify(_mesclarComLocal(row.full_key, row.data_value)));
+                        const _mesclado = _mesclarComLocal(row.full_key, row.data_value);
+                        localStorage.setItem(row.full_key, JSON.stringify(_mesclado));
+                        // v22: se o merge manteve edição local, ela precisa subir
+                        if (JSON.stringify(_mesclado) !== JSON.stringify(row.data_value) && typeof _sbQueueSave === 'function')
+                            _sbQueueSave(row.full_key, _mesclado);
                         localStorage.setItem('__ts__'+row.full_key, row.updated_at);
                         if (typeof _dataCache !== 'undefined') delete _dataCache[row.full_key];
                         importados++;
@@ -20478,7 +20579,7 @@ async function _authInit() {
         authMsg('⚠️ Não foi possível carregar o login (sem internet?). Verifique a conexão e recarregue, ou use offline neste aparelho.', 'erro');
         if (!document.getElementById('authBtnOffline')) {
             var b = document.createElement('button');
-            b.id = 'authBtnOffline'; b.textContent = '📴 Usar offline neste aparelho';
+            b.id = 'authBtnOffline'; b.textContent = '📴 Usar offline neste aparelho'; b.onclick = function(){ if (confirm('⚠️ Modo offline abre TODOS os dados deste aparelho sem senha.\n\nSó continue se o aparelho for seu. Continuar?')) _iniciarApp({id:'local', email:'offline', nome:'Offline'}); };
             b.style.cssText = 'margin-top:10px;padding:12px;width:100%;border-radius:10px;cursor:pointer;';
             b.onclick = function(){ _iniciarApp({ id:'local', email:'local@aquagestor', user_metadata:{ nome:'Usuário Local' } }); };
             (document.getElementById('authMsg') || ov0)?.after?.(b);
@@ -20689,7 +20790,7 @@ window.forceSyncToSupabase = async function() {
     const _skipKeys = new Set([
         '__ts__', 'sb-', 'aquagestor_session', '__cmpm', '__config_app__',
         '__aq_sessao__', '__aq_sessao_sb__', '__aqua_session__', '__aqua_users__',
-        '__aqugestor_users__', '__aqua_users__'
+        '__aquagestor_users__', '__aqua_users__'
     ]);
     const _skipPrefixes = ['null_', '"pisc_', '__syncQueuePendente__', '__ts__'];
     let count = 0;
@@ -20772,9 +20873,9 @@ window.navTo = function(id) {
 // sessão/tokens, fila pendente e marcas de sincronização.
 function _chaveDeBackupValida(k) {
     if (!k || typeof k !== 'string') return false;
-    const proibidas = ['aquagestor_session','__syncQueuePendente__','__aqua_users__','__aqugestor_users__'];
+    const proibidas = ['aquagestor_session','__syncQueuePendente__','__aqua_users__','__aquagestor_users__','__jaLogou__','__aqua_session__','__aq_sessao_sb__'];
     if (proibidas.includes(k)) return false;
-    if (k.startsWith('sb-') || k.startsWith('__ts__') || k.startsWith('__aq_sessao')) return false;
+    if (k.startsWith('sb-') || k.startsWith('__ts__') || k.startsWith('__aq_sessao') || k.startsWith('__aqua_')) return false;
     return true;
 }
 async function exportarBackupJSON() {
@@ -20878,6 +20979,7 @@ function toCSV(colunas, linhas) {
     const escapar = (v) => {
         if (v === null || v === undefined) return '';
         let texto = (typeof v === 'object') ? JSON.stringify(v) : String(v);
+        if (typeof v === 'string' && /^[=+\-@\t\r]/.test(texto)) texto = "'" + texto; // v22: anti-fórmula
         if (/[";\n\r]/.test(texto)) texto = '"' + texto.replace(/"/g, '""') + '"';
         return texto;
     };
@@ -21693,7 +21795,7 @@ function _estilizarCabecalho(ws, cols) {
   var _origSaveData = window.saveData;
   if (!_origSaveData) return;
   window.saveData = function(chave, dados) {
-    _origSaveData(chave, dados);
+    var _retSave = _origSaveData(chave, dados);
     // Auto-export Excel só se Supabase estiver DESATIVADO (modo offline)
     var supabaseAtivo = (typeof _supabaseAtivo === 'function') ? _supabaseAtivo() : false;
     if (supabaseAtivo) return; // dados na nuvem — sem export automático
@@ -21704,6 +21806,7 @@ function _estilizarCabecalho(ws, cols) {
     if (agora - _ultimoSave < 8000) return;
     window._ultimoSaveExcel = agora;
     setTimeout(function() { exportarExcel(true); }, 500);
+    return _retSave;
   };
 })();
 

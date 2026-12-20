@@ -3856,7 +3856,7 @@ function getCMPMPersistido() {
 const CONFIG_DEFAULTS = {
     pesoDespescaG:      600,
     margemMinimaAlerta: 15,
-    funruralPctPadrao:  2.3,
+    funruralPctPadrao:  0,
     pmrMaxDias:         15,
     storageAlertaPct:   80,
     alertaRenovacaoPct: 15,
@@ -16486,7 +16486,7 @@ function renderDashboardFinanceiro() {
     let totalOutrosDesp = despesas.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat))
                                   .reduce((s,d)=>s+(d.valor||0),0);
     let totalProLaboreDesp = despesas.filter(d=>d.cat==='prolabore').reduce((s,d)=>s+(d.valor||0),0);
-    let _funPct = (typeof getConfig==='function' ? +getConfig('funruralPctPadrao')||0 : 0);
+    let _funPct = 0; // FUNRURAL removido a pedido do Jeferson (v21)
     let totalFunrural = totalReceita * _funPct / 100;
     let totalDesp = totalCMV + totalMaoObraDesp + totalOutrosDesp + totalProLaboreDesp + totalFunrural;
     let totalLucro = totalReceita - totalDesp;
@@ -17200,7 +17200,7 @@ function renderDRE() {
         if (periodoSel!=='all') { let dt=p.dataPagamento?new Date(p.dataPagamento+'T12:00:00'):null;
             if(!dt||isNaN(dt)||!_noPerDRE(dt)) return; }
         jurosDividas += _jurosParcela(d,p); }); });
-    const _funPctDRE = (typeof getConfig==='function' ? +getConfig('funruralPctPadrao')||0 : 0);
+    const _funPctDRE = 0; // FUNRURAL removido (v21)
     const funrural = receitaBruta * _funPctDRE / 100;
     const prolaboreDRE = despesas.filter(d=>d.cat==='prolabore').reduce((s,d)=>s+(d.valor||0),0);
     const lucroLiquido = ebit - jurosDividas - funrural - prolaboreDRE;
@@ -17284,7 +17284,7 @@ function exportarDREExcel() {
     const mo  = d.filter(x=>x.cat==='mao_de_obra').reduce((s,x)=>s+(x.valor||0),0);
     const dop = d.filter(x=>!['racao','alevinos','mao_de_obra','prolabore'].includes(x.cat)).reduce((s,x)=>s+(x.valor||0),0);
     const pl  = d.filter(x=>x.cat==='prolabore').reduce((s,x)=>s+(x.valor||0),0);
-    const fun = rec * ((typeof getConfig==='function'?+getConfig('funruralPctPadrao')||0:0)/100);
+    const fun = 0; // FUNRURAL removido (v21)
     let juros=0; (typeof loadDividas==='function'?loadDividas():[]).forEach(dv=>{
         _parcelasArr(dv).filter(p=>p.paga).forEach(p=>{
             if(per!=='all'){ const dt=p.dataPagamento?new Date(p.dataPagamento+'T12:00:00'):null;
@@ -17305,7 +17305,7 @@ function exportarDREExcel() {
         ['(-) Mão de obra direta',mo.toFixed(2),p(mo)],['(=) Lucro Bruto',lb.toFixed(2),p(lb)],
         ['(-) Desp. Operacionais',dop.toFixed(2),p(dop)],['(=) EBITDA',ebitda.toFixed(2),p(ebitda)],
         ['(-) Depreciação',dep.toFixed(2),p(dep)],['(=) EBIT',ebit.toFixed(2),p(ebit)],
-        ['(-) Juros financeiros',juros.toFixed(2),p(juros)],['(-) FUNRURAL estimado',fun.toFixed(2),p(fun)],
+        ['(-) Juros financeiros',juros.toFixed(2),p(juros)],
         ['(-) Pró-labore',pl.toFixed(2),p(pl)],['(=) Lucro Líquido',ll.toFixed(2),p(ll)]];
     const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
     const a=document.createElement('a');

@@ -2855,6 +2855,10 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
                 </div>
             </div>
             <div id="listaAmostras" class="scroll-list" style="max-height: 200px; margin: 8px 0;"></div>
+            <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.85rem;font-weight:600;cursor:pointer;">
+                <input type="checkbox" id="bioEstimada" style="width:20px;height:20px;">
+                👀 Peso estimado (visual, sem pesar) — ex.: amostra de 0,150 kg × 1 peixe = ~150 g
+            </label>
             <div class="flex-row">
                 <button onclick="calcularMediaAmostras()" class="btn-success">📊 Calcular Média e Registrar</button>
                 <button onclick="limparAmostras()" class="btn-outline">🗑️ Limpar Amostras</button>
@@ -6040,34 +6044,10 @@ function aplicarRacaoTanque(tanqueNum, kgRacao) {
     let tipoRacaoNecessario = tipoRacaoEfetivo(pesoMedio, info.lote, info.tanque);
     let estoque = loadData("estoqueRacao");
 
-    let { indices: idxCompativeis, isFallback } = buscarItensEstoqueCompativeis(estoque, tipoRacaoNecessario);
-    if (idxCompativeis.length === 0) {
-        showMessage(`❌ Sem estoque compatível com ${tipoRacaoNecessario}! Compre essa ração ou uma fase vizinha.`, true);
-        return false;
-    }
-    let totalDisp = idxCompativeis.reduce((s, i) => s + estoque[i].kgTotal, 0);
-    if (totalDisp < kgRacao) {
-        showMessage(`❌ Estoque insuficiente! Disponível: ${totalDisp.toFixed(1)}kg`, true);
-        return false;
-    }
-
-    let consumoRestante = kgRacao;
-    let detalhesConsumo = [];
-    for (let i = 0; i < idxCompativeis.length && consumoRestante > 0.001; i++) {
-        let idx = idxCompativeis[i];
-        let kgConsumido = Math.min(estoque[idx].kgTotal, consumoRestante);
-        if (kgConsumido <= 0) continue;
-        detalhesConsumo.push({
-            tipo: estoque[idx].pellet,
-            tipoIdeal: tipoRacaoNecessario,
-            marca: estoque[idx].marca || 'Sem marca',
-            kg: kgConsumido,
-            valorPorKg: estoque[idx].valorKg || 0,
-            custoTotal: kgConsumido * (estoque[idx].valorKg || 0)
-        });
-        estoque[idx].kgTotal -= kgConsumido;
-        consumoRestante -= kgConsumido;
-    }
+    // v23: baixa única respeitando a mistura do tanque (atômica)
+    let _cons = _consumirRacaoEstoque(estoque, info.tanque, tipoRacaoNecessario, kgRacao);
+    if (!_cons.ok) { showMessage(`❌ ${_cons.erro}`, true); return false; }
+    let detalhesConsumo = _cons.detalhes;
     saveData("estoqueRacao", estoque.filter(item => item.kgTotal > 0.001));
 
     let lotes = loadData("lotes");
@@ -6088,7 +6068,8 @@ function aplicarRacaoTanque(tanqueNum, kgRacao) {
             kg: det.kg,
             valorPorKg: det.valorPorKg,
             custoTotal: det.custoTotal,
-            origem: "Cálculo automático"
+            origem: "Cálculo automático",
+            ...(det.mistura ? { mistura: true } : {})
         });
     }
     tanque.consumoRacao = (tanque.consumoRacao || 0) + kgRacao;
@@ -6318,6 +6299,7 @@ function renderTratosTanques() {
                     num: tanque.num, qtdPeixes: tanque.qtdPeixes, pesoMedio, loteId: lote.id,
                     gpd, ca, racaoDiariaRecomendada,
                     tipoRacao: tipoRacaoEfetivo(pesoMedio, lote, tanque), tratos: tratosSalvos,
+                    misturaLabel: _labelMistura(tanque, tipoRacaoEfetivo(pesoMedio, lote, tanque)),
                     suspenso: suspensos.includes(tanque.num)
                 });
             }
@@ -6416,6 +6398,7 @@ function renderTratosTanques() {
             ? `<button onclick="preencherTodosTratos(\'${escHtml(t.num)}\')" class="btn-sm btn-success" style="margin:0;">🎯 Todos pendentes</button>
                <button onclick="resetarTratosTanqueRefatorado(\'${escHtml(t.num)}\')" class="btn-sm btn-outline" style="margin:0;">🔄 Resetar</button>
                <button onclick="reverterDiaTanque(\'${escHtml(t.num)}\')" class="btn-xs btn-amber" style="margin:0;">↩️ Estornar dia</button>
+               <button onclick="abrirMisturaTanque(\'${escJsAttr(t.num)}\',${escId(t.loteId)})" class="btn-sm btn-outline" style="margin:0;">🥣 Mistura</button>
                <button onclick="suspenderAlimentacaoTanque(\'${escHtml(t.num)}\',\'Despesca\')" class="btn-xs btn-danger" style="margin:0;">⛔ Jejum</button>`
             : `<button onclick="reativarAlimentacaoTanque(\'${escHtml(t.num)}\')" class="btn-sm btn-success" style="margin:0;">✅ Reativar</button>`;
 
@@ -6432,7 +6415,7 @@ function renderTratosTanques() {
                         <small style="font-weight:500;color:var(--text3);font-size:.65rem;display:inline;margin-left:5px;">Lote #${t.loteId}</small>
                         <small style="font-weight:700;color:var(--cyan);font-size:.68rem;display:inline;margin-left:6px;background:var(--cyan-l);padding:1px 7px;border-radius:20px;">🥤 ${coposPorTrato} copos/trato · ${coposTotalDia} copos/dia</small>
                     </div>
-                    <div class="tank-meta">${t.qtdPeixes} peixes · ${(t.pesoMedio||0).toFixed(0)}g · ${t.tipoRacao}</div>
+                    <div class="tank-meta">${t.qtdPeixes} peixes · ${(t.pesoMedio||0).toFixed(0)}g · ${t.tipoRacao}${t.misturaLabel ? `<br>${escHtml(t.misturaLabel)}` : ''}</div>
                     <div class="tank-progress-wrap">
                         <div class="tank-progress-bar">
                             <div class="tank-progress-fill ${barClass}" style="width:${progPct.toFixed(1)}%"></div>
@@ -6471,6 +6454,7 @@ function toggleTank(num) {
 // Normaliza qualquer descrição de ração para chave canônica comparável
 function extrairDiametroPellet(tipoRacao) {
     if (!tipoRacao) return null;
+    if (/(^|[^a-zà-ÿ])p[óo]([^a-zà-ÿ]|$)/i.test(String(tipoRacao))) return "po"; // v23
     // Normaliza: substitui en-dash/em-dash por hífen, remove não-ASCII (emojis)
     let texto = tipoRacao
         .replace(/\u2013|\u2014/g, '-')
@@ -6535,6 +6519,142 @@ function buscarItensEstoqueCompativeis(estoque, tipoNecessario) {
 }
 
 
+// [v23-mistura:inicio]
+// ── Mistura de rações por tanque ─────────────────────────────────────────
+// tanque.misturaRacao = { tipo: "🍼 Pó (55% PB)", pct: 50 } — pct é a parte
+// (%) do pellet SECUNDÁRIO em cada trato; o resto é o pellet principal
+// (tipoRacaoEfetivo). Sem misturaRacao, o tanque se comporta como antes.
+// A baixa é atômica: planeja numa cópia e só debita se os dois pellets
+// tiverem estoque exato suficiente — nunca lança metade do trato.
+const _TIPO_POR_DIAMETRO = {
+    "po": "🍼 Pó (55% PB)", "0.8-1mm": "⚫ 0.8–1mm (45% PB)",
+    "1.3-1.5mm": "🟤 1.3–1.5mm (45% PB)", "1.8-2.3mm": "🟠 1.8–2.3mm (40% PB)",
+    "2-3mm": "🟡 2–3mm (36% PB)", "4-6mm": "🟢 4–6mm (32% PB)", "6-8mm": "🔵 6–8mm (32% PB)"
+};
+function _misturaDoTanque(tanque) {
+    let m = tanque && tanque.misturaRacao;
+    if (!m || !m.tipo) return null;
+    let pct = parseFloat(m.pct);
+    if (!(pct > 0 && pct < 100)) return null;
+    if (!extrairDiametroPellet(m.tipo)) return null;
+    return { tipo: m.tipo, pct };
+}
+function _labelMistura(tanque, tipoPrincipal) {
+    let m = _misturaDoTanque(tanque);
+    if (!m) return '';
+    return `🥣 ${100 - m.pct}% ${tipoPrincipal || 'principal'} + ${m.pct}% ${m.tipo}`;
+}
+// Debita kgTotal do estoque (mutando o array recebido) respeitando a mistura.
+// Retorna { ok, detalhes, isFallback, tipoDisp, erro }. Em erro, NÃO debita nada.
+function _consumirRacaoEstoque(estoque, tanque, tipoPrincipal, kgTotal) {
+    let mistura = _misturaDoTanque(tanque);
+    if (mistura && extrairDiametroPellet(mistura.tipo) === extrairDiametroPellet(tipoPrincipal)) mistura = null;
+    let partes = mistura
+        ? [{ tipo: tipoPrincipal, kg: kgTotal * (100 - mistura.pct) / 100 },
+           { tipo: mistura.tipo,  kg: kgTotal * mistura.pct / 100 }]
+        : [{ tipo: tipoPrincipal, kg: kgTotal }];
+    let sim = estoque.map(i => ({ ...i }));
+    let plano = [], isFallback = false, tipoDisp = null;
+    for (let parte of partes) {
+        let indices;
+        if (mistura) {
+            // Mistura exige o pellet exato dos dois lados — sem vizinho,
+            // senão a proporção real deixa de ser a configurada.
+            let dNec = extrairDiametroPellet(parte.tipo);
+            indices = sim.map((it, idx) => idx)
+                .filter(idx => sim[idx].kgTotal > 0 && extrairDiametroPellet(sim[idx].pellet) === dNec);
+        } else {
+            let r = buscarItensEstoqueCompativeis(sim, parte.tipo);
+            indices = r.indices; isFallback = r.isFallback;
+            if (indices.length) tipoDisp = sim[indices[0]].pellet;
+        }
+        let restante = parte.kg;
+        for (let idx of indices) {
+            if (restante <= 0.001) break;
+            let kg = Math.min(sim[idx].kgTotal, restante);
+            if (kg <= 0) continue;
+            plano.push({ idx, tipo: sim[idx].pellet, tipoIdeal: parte.tipo,
+                marca: sim[idx].marca || 'Sem marca', kg,
+                valorPorKg: sim[idx].valorKg || 0,
+                custoTotal: kg * (sim[idx].valorKg || 0),
+                ...(mistura ? { mistura: true } : {}) });
+            sim[idx].kgTotal -= kg; restante -= kg;
+        }
+        if (restante > 0.001) {
+            return { ok: false, detalhes: [], isFallback, tipoDisp,
+                erro: `Estoque insuficiente de ${parte.tipo}! Faltam ${restante.toFixed(2)} kg` };
+        }
+    }
+    for (let p of plano) estoque[p.idx].kgTotal -= p.kg;
+    return { ok: true, detalhes: plano.map(({ idx, ...d }) => d), isFallback, tipoDisp, erro: null };
+}
+window._misturaDoTanque = _misturaDoTanque;
+window._consumirRacaoEstoque = _consumirRacaoEstoque;
+
+// Configurar/remover a mistura de um tanque (botão 🥣 no card do trato)
+let _misturaCtx = { tanqueNum: null, loteId: null };
+function abrirMisturaTanque(tanqueNum, loteId) {
+    _misturaCtx = { tanqueNum, loteId };
+    let lotes = loadData("lotes");
+    let lote = lotes.find(l => l.id === loteId);
+    let tanque = lote ? _acharTanqueNoLote(lote, tanqueNum) : null;
+    let atual = _misturaDoTanque(tanque);
+    document.getElementById('modalMisturaTanque')?.remove();
+    let modal = document.createElement('div');
+    modal.id = 'modalMisturaTanque';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    let opcoes = _ORDEM_PELLETS.map(d =>
+        `<option value="${escHtml(_TIPO_POR_DIAMETRO[d])}" ${atual && extrairDiametroPellet(atual.tipo) === d ? 'selected' : ''}>${escHtml(_LABEL_PELLETS[d] || d)}</option>`).join('');
+    modal.innerHTML = `
+        <div style="background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:400px;box-shadow:0 8px 32px rgba(0,0,0,.4);">
+            <div style="font-size:1rem;font-weight:800;color:var(--text);margin-bottom:4px;">🥣 Mistura de rações — Tanque ${escHtml(tanqueNum)}</div>
+            <div style="font-size:.78rem;color:var(--text2);margin-bottom:14px;">
+                Cada trato baixa dos dois estoques na proporção. Ex.: principal 1,3–1,5mm + 50% pó = meio a meio.
+                ${atual ? `<br><strong>Atual:</strong> ${escHtml(_labelMistura(tanque, 'principal'))}` : '<br>Sem mistura hoje — usa só o pellet principal.'}
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+                <label style="font-size:.78rem;font-weight:600;">Pellet secundário da mistura</label>
+                <select id="misturaTipo">${opcoes}</select>
+            </div>
+            <div class="field" style="margin-bottom:14px;">
+                <label style="font-size:.78rem;font-weight:600;">% do pellet secundário em cada trato</label>
+                <input type="text" inputmode="decimal" id="misturaPct" value="${atual ? atual.pct : 50}"
+                    style="font-size:1.1rem;font-weight:700;text-align:center;">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button onclick="salvarMisturaTanque()" class="btn-success" style="flex:1;font-weight:700;">✅ Salvar mistura</button>
+                ${atual ? `<button onclick="removerMisturaTanque()" class="btn-outline" style="flex:.7;">🗑️ Sem mistura</button>` : ''}
+                <button onclick="document.getElementById('modalMisturaTanque').remove()" class="btn-outline" style="flex:.5;">✕</button>
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
+}
+function _gravarMisturaTanque(mistura) {
+    let lotes = loadData("lotes");
+    let lote = lotes.find(l => l.id === _misturaCtx.loteId);
+    let tanque = lote ? _acharTanqueNoLote(lote, _misturaCtx.tanqueNum) : null;
+    if (!tanque) { showMessage('❌ Tanque não encontrado no lote', true); return false; }
+    if (mistura) tanque.misturaRacao = mistura; else delete tanque.misturaRacao;
+    saveData("lotes", lotes);
+    document.getElementById('modalMisturaTanque')?.remove();
+    renderTratosTanques();
+    return true;
+}
+function salvarMisturaTanque() {
+    let tipo = document.getElementById('misturaTipo')?.value || '';
+    let pct = formatarNumeroReal(document.getElementById('misturaPct')?.value || '');
+    if (!tipo || !(pct > 0 && pct < 100)) { showMessage('❌ Informe o pellet e uma % entre 1 e 99', true); return; }
+    if (_gravarMisturaTanque({ tipo, pct }))
+        showMessage(`✅ Tanque ${_misturaCtx.tanqueNum}: mistura com ${pct}% de ${tipo} em cada trato`);
+}
+function removerMisturaTanque() {
+    if (_gravarMisturaTanque(null))
+        showMessage(`✅ Tanque ${_misturaCtx.tanqueNum}: mistura removida — volta ao pellet principal`);
+}
+window.abrirMisturaTanque = abrirMisturaTanque;
+window.salvarMisturaTanque = salvarMisturaTanque;
+window.removerMisturaTanque = removerMisturaTanque;
+// [v23-mistura:fim]
 
 function registrarTrato(tanqueNum, tratoIndex, kgRecomendado) {
     let tratos = tLoad(tanqueNum);
@@ -6561,43 +6681,14 @@ function registrarTrato(tanqueNum, tratoIndex, kgRecomendado) {
 
     let estoque = loadData("estoqueRacao");
 
-    // FIX: usar busca com fallback para não travar quando não há match exato
-    let { indices: idxCompativeis, isFallback } = buscarItensEstoqueCompativeis(estoque, tipoRacaoNecessario);
-
-    if (idxCompativeis.length === 0) {
-        showMessage(`❌ Sem estoque compatível com ${tipoRacaoNecessario}! Compre essa ração ou uma fase vizinha.`, true);
-        return;
+    // v23: baixa única respeitando a mistura do tanque (atômica; sem
+    // mistura mantém o fallback para pellet vizinho de antes)
+    let _cons = _consumirRacaoEstoque(estoque, info.tanque, tipoRacaoNecessario, kgRecomendado);
+    if (!_cons.ok) { showMessage(`❌ ${_cons.erro}`, true); return; }
+    if (_cons.isFallback && _cons.tipoDisp) {
+        showMessage(`⚠️ Tipo ideal (${tipoRacaoNecessario}) sem estoque. Usando: ${_cons.tipoDisp}`, 'warning');
     }
-
-    let totalCompativel = idxCompativeis.reduce((s, i) => s + estoque[i].kgTotal, 0);
-    if (totalCompativel < kgRecomendado) {
-        showMessage(`❌ Estoque insuficiente! Disponível: ${totalCompativel.toFixed(1)}kg, necessário: ${kgRecomendado.toFixed(1)}kg`, true);
-        return;
-    }
-
-    if (isFallback) {
-        let tipoDisp = estoque[idxCompativeis[0]].pellet;
-        showMessage(`⚠️ Tipo ideal (${tipoRacaoNecessario}) sem estoque. Usando: ${tipoDisp}`, 'warning');
-    }
-
-    // Descontar do estoque e registrar consumo detalhado por item
-    let consumoRestante = kgRecomendado;
-    let detalhesConsumo = [];
-
-    for (let i = 0; i < idxCompativeis.length && consumoRestante > 0.001; i++) {
-        let idx = idxCompativeis[i];
-        let kgConsumido = Math.min(estoque[idx].kgTotal, consumoRestante);
-        if (kgConsumido <= 0) continue;
-        detalhesConsumo.push({
-            tipo: estoque[idx].pellet,
-            marca: estoque[idx].marca || 'Sem marca',
-            kg: kgConsumido,
-            valorPorKg: estoque[idx].valorKg || 0,
-            custoTotal: kgConsumido * (estoque[idx].valorKg || 0)
-        });
-        estoque[idx].kgTotal -= kgConsumido;
-        consumoRestante -= kgConsumido;
-    }
+    let detalhesConsumo = _cons.detalhes;
 
     saveData("estoqueRacao", estoque.filter(item => item.kgTotal > 0.001));
 
@@ -6614,12 +6705,13 @@ function registrarTrato(tanqueNum, tratoIndex, kgRecomendado) {
         tanque.consumoDetalhado.push({
             data: new Date().toISOString(),
             tipo: det.tipo,
-            tipoIdeal: tipoRacaoNecessario,
+            tipoIdeal: det.tipoIdeal || tipoRacaoNecessario,
             marca: det.marca,
             kg: det.kg,
             valorPorKg: det.valorPorKg,
             custoTotal: det.custoTotal,
-            trato: tratoIndex + 1
+            trato: tratoIndex + 1,
+            ...(det.mistura ? { mistura: true } : {})
         });
     }
 
@@ -6683,9 +6775,20 @@ function preencherTodosTratos(tanqueNum) {
     // v22: checar só o estoque COMPATÍVEL com o pellet do tanque
     let _tipoChk = null;
     try { _tipoChk = info ? tipoRacaoEfetivo(info.tanque?.ultimoPesoMedio || info.lote?.pesoMedioAlevino || 5, info.lote, info.tanque) : null; } catch(e) {}
-    let _idxChk = _tipoChk ? buscarItensEstoqueCompativeis(estoque, _tipoChk).indices : estoque.map((_,i)=>i);
-    let totalEstoque = _idxChk.reduce((s, i) => s + (estoque[i].kgTotal||0), 0);
-    if (totalEstoque < totalNecessario - 0.001) { showMessage(`Estoque compatível insuficiente! Necessário: ${totalNecessario.toFixed(1)}kg, disponível: ${totalEstoque.toFixed(1)}kg`, true); return; }
+    // v23: com mistura, confere cada pellet exato na sua proporção
+    let _mistChk = info ? _misturaDoTanque(info.tanque) : null;
+    if (_mistChk && _tipoChk && extrairDiametroPellet(_mistChk.tipo) !== extrairDiametroPellet(_tipoChk)) {
+        for (let parte of [{ tipo: _tipoChk, kg: totalNecessario * (100 - _mistChk.pct) / 100 },
+                           { tipo: _mistChk.tipo, kg: totalNecessario * _mistChk.pct / 100 }]) {
+            let disp = estoque.filter(i => extrairDiametroPellet(i.pellet) === extrairDiametroPellet(parte.tipo))
+                              .reduce((s, i) => s + (i.kgTotal || 0), 0);
+            if (disp < parte.kg - 0.001) { showMessage(`Estoque insuficiente de ${parte.tipo}! Necessário: ${parte.kg.toFixed(1)}kg, disponível: ${disp.toFixed(1)}kg`, true); return; }
+        }
+    } else {
+        let _idxChk = _tipoChk ? buscarItensEstoqueCompativeis(estoque, _tipoChk).indices : estoque.map((_,i)=>i);
+        let totalEstoque = _idxChk.reduce((s, i) => s + (estoque[i].kgTotal||0), 0);
+        if (totalEstoque < totalNecessario - 0.001) { showMessage(`Estoque compatível insuficiente! Necessário: ${totalNecessario.toFixed(1)}kg, disponível: ${totalEstoque.toFixed(1)}kg`, true); return; }
+    }
     // Acumular consumoDetalhado para salvar no lote
     let detalhesConsumoAcum = [];
     // ── BUG 3 FIX: usar biometria específica do tanque para tipo de ração ─
@@ -6699,34 +6802,24 @@ function preencherTodosTratos(tanqueNum) {
 
     for (let i = 0; i < tratos.length; i++) {
         if (!tratos[i].tratado) {
-            // Buscar itens compatíveis no estoque (tipo correto ou fallback)
-            let { indices: idxCompat, isFallback } = buscarItensEstoqueCompativeis(estoque, tipoNecGlobal);
-            if(idxCompat.length===0){
-                showMessage(`❌ Estoque de ração vazio para tanque ${tanqueNum}!`, true);
-                return;
-            }
-            if(isFallback) showMessage(`⚠️ Sem ração "${tipoNecGlobal}" no estoque. Usando ração disponível.`, 'warning');
-
-            let consumoRestante = kgPorTrato;
-            for (let j = 0; j < idxCompat.length && consumoRestante > 0.001; j++) {
-                let idx = idxCompat[j];
-                let kgConsumido = Math.min(estoque[idx].kgTotal, consumoRestante);
-                if (kgConsumido <= 0) continue;
-                let valorKg = estoque[idx].valorKg || 0;
+            // v23: baixa única com mistura (atômica por trato; nada é
+            // salvo se algum trato falhar — estoque/tratos só gravam no fim)
+            let _cons = _consumirRacaoEstoque(estoque, info?.tanque, tipoNecGlobal, kgPorTrato);
+            if (!_cons.ok) { showMessage(`❌ ${_cons.erro} — nada foi lançado.`, true); return; }
+            if (_cons.isFallback) showMessage(`⚠️ Sem ração "${tipoNecGlobal}" no estoque. Usando ração disponível.`, 'warning');
+            for (let det of _cons.detalhes) {
                 detalhesConsumoAcum.push({
                     data: new Date().toISOString(),
-                    tipo: estoque[idx].pellet,
-                    tipoIdeal: tipoNecGlobal || estoque[idx].pellet,
-                    marca: estoque[idx].marca || 'Sem marca',
-                    kg: kgConsumido,
-                    valorPorKg: valorKg,
-                    custoTotal: kgConsumido * valorKg,
-                    trato: i + 1
+                    tipo: det.tipo,
+                    tipoIdeal: det.tipoIdeal || tipoNecGlobal || det.tipo,
+                    marca: det.marca,
+                    kg: det.kg,
+                    valorPorKg: det.valorPorKg,
+                    custoTotal: det.custoTotal,
+                    trato: i + 1,
+                    ...(det.mistura ? { mistura: true } : {})
                 });
-                estoque[idx].kgTotal -= kgConsumido;
-                consumoRestante -= kgConsumido;
             }
-            if (consumoRestante > 0.001) { showMessage(`❌ Estoque compatível acabou no trato ${i+1} do tanque ${tanqueNum} — nada foi lançado.`, true); return; }
             tratos[i] = { ...tratos[i], tratado: true, kgFornecidos: kgPorTrato, dataFornecido: new Date().toLocaleDateString() };
         }
     }
@@ -6856,24 +6949,16 @@ async function _executarDiaTodo(numTratos) {
             let fezNeste = 0;
             for (let i = 0; i < tratos.length; i++) {
                 if (tratos[i].tratado) continue;
-                const { indices } = buscarItensEstoqueCompativeis(estoque, tipoNec);
-                let restante = kgPorTrato;
-                const detalhes = [];
-                for (const idx of indices) {
-                    if (restante <= 0.001) break;
-                    const kg = Math.min(estoque[idx].kgTotal, restante);
-                    if (kg <= 0) continue;
-                    detalhes.push({ data: agoraISO, tipo: estoque[idx].pellet, tipoIdeal: tipoNec,
-                        marca: estoque[idx].marca || 'Sem marca', kg,
-                        valorPorKg: estoque[idx].valorKg || 0,
-                        custoTotal: kg * (estoque[idx].valorKg || 0), trato: i + 1 });
-                    estoque[idx].kgTotal -= kg; restante -= kg;
-                }
-                if (restante > 0.01) { // sem estoque compatível: desfaz este trato
-                    detalhes.forEach(d => { const it = estoque.find(e => e.pellet === d.tipo && (e.marca||'Sem marca') === d.marca); if (it) it.kgTotal += d.kg; });
-                    avisos.push(`Tanque ${escHtml(tanque.num)}: sem estoque de ${tipoNec}`);
+                // v23: baixa com mistura, atômica (sem estoque = nada debita)
+                const _cons = _consumirRacaoEstoque(estoque, tanque, tipoNec, kgPorTrato);
+                if (!_cons.ok) {
+                    avisos.push(`Tanque ${escHtml(tanque.num)}: ${_cons.erro}`);
                     break;
                 }
+                const detalhes = _cons.detalhes.map(d => ({ data: agoraISO, tipo: d.tipo,
+                    tipoIdeal: d.tipoIdeal || tipoNec, marca: d.marca, kg: d.kg,
+                    valorPorKg: d.valorPorKg, custoTotal: d.custoTotal, trato: i + 1,
+                    ...(d.mistura ? { mistura: true } : {}) }));
                 detalhes.forEach(d => tanque.consumoDetalhado.push(d));
                 tanque.consumoRacao = (tanque.consumoRacao || 0) + kgPorTrato;
                 tratos[i] = { ...tratos[i], tratado: true, kgFornecidos: kgPorTrato,
@@ -6980,62 +7065,32 @@ function fornecerUmTratoParaTodosTanques() {
         let _loteFinDia = lotes.find(l=>l.tanques.some(tk=>tk.num===t.num && _tanqueAtivo(tk)));
         let _tqFinDia  = _acharTanqueNoLote(_loteFinDia, t.num);
         let tipoNec = tipoRacaoEfetivo(t.pesoMedio, _loteFinDia, _tqFinDia);
-        let diaNec = extrairDiametroPellet(tipoNec);
-        let consumoRestante = kgPorTrato;
-        let idxCompat = [];
-        for(let i=0;i<estoqueAtual.length;i++){
-            let d=extrairDiametroPellet(estoqueAtual[i].pellet);
-            if(diaNec && d && diaNec===d && estoqueAtual[i].kgTotal>0) idxCompat.push(i);
-        }
-        if(idxCompat.length===0){
-            // Tentar fallback com qualquer ração disponível
-            for(let i=0;i<estoqueAtual.length;i++){
-                if(estoqueAtual[i].kgTotal>0) idxCompat.push(i);
-            }
-            if(idxCompat.length===0){ erros.push(`Tanque ${escHtml(t.num)}: estoque vazio`); continue; }
-        }
-        for (let i = 0; i < idxCompat.length && consumoRestante > 0.001; i++) {
-            let idx=idxCompat[i];
-            let kg=Math.min(estoqueAtual[idx].kgTotal, consumoRestante);
-            estoqueAtual[idx].kgTotal -= kg; consumoRestante -= kg;
-        }
-        if (consumoRestante > 0.01) { erros.push(`Tanque ${escHtml(t.num)}: faltou ${consumoRestante.toFixed(1)}kg no estoque`); continue; }
+        // v23: baixa única com mistura (atômica). Sem mistura, mantém o
+        // comportamento anterior (pellet exato; vizinho só via helper).
+        let _cons = _consumirRacaoEstoque(estoqueAtual, _tqFinDia, tipoNec, kgPorTrato);
+        if (!_cons.ok) { erros.push(`Tanque ${escHtml(t.num)}: ${_cons.erro}`); continue; }
         tratos[primeiroTratoIndex] = { ...tratos[primeiroTratoIndex], tratado: true, kgFornecidos: kgPorTrato, registradoEm: new Date().toLocaleString(), dataFornecido: new Date().toLocaleDateString() };
         tSave(t.num, tratos);
         let info = getInfoTanqueOcupado(t.num);
         if (info) {
-            let lotesData = lotes; // mesma referência em memória — salva 1x no fim
-            let lote = lotesData.find(l => l.id === info.loteId);
+            let lote = lotes.find(l => l.id === info.loteId);
             if (lote) {
                 let tanque = _acharTanqueNoLote(lote, t.num);
                 if (tanque) {
                     tanque.consumoRacao = (tanque.consumoRacao || 0) + kgPorTrato;
-                    // Reconstruir detalhes do consumo desta rodada a partir do estoqueAtual snapshot pré-desconto
-                    // Usar idxCompat já calculado acima para rastrear o custo real
                     if (!tanque.consumoDetalhado) tanque.consumoDetalhado = [];
-                    // ── BUG 5 FIX: usar estoqueAtual (já descontado) e remover dead code ──
-                    let restParaDet = kgPorTrato;
-                    // Snapshot dos valores ANTES do desconto desta rodada para o custo correto
-                    let estoqueSnap = idxCompat.map(i => ({
-                        pellet: estoque[i].pellet,
-                        marca:  estoque[i].marca || 'Sem marca',
-                        kgDisp: estoqueAtual[i].kgTotal + (idxCompat.indexOf(i) >= 0
-                                ? Math.min(estoque[i].kgTotal, kgPorTrato) : 0),
-                        valorKg: estoque[i].valorKg || 0
-                    }));
-                    for (let si = 0; si < idxCompat.length && restParaDet > 0.001; si++) {
-                        let kgD = Math.min(estoque[idxCompat[si]].kgTotal, restParaDet);
-                        if (kgD <= 0) continue;
-                        let vkg = estoque[idxCompat[si]].valorKg || 0;
+                    for (let det of _cons.detalhes) {
                         tanque.consumoDetalhado.push({
                             data: new Date().toISOString(),
-                            tipo: estoque[idxCompat[si]].pellet,
-                            tipoIdeal: tipoNec,
-                            marca: estoque[idxCompat[si]].marca || 'Sem marca',
-                            kg: kgD, valorPorKg: vkg, custoTotal: kgD * vkg,
-                            trato: primeiroTratoIndex + 1
+                            tipo: det.tipo,
+                            tipoIdeal: det.tipoIdeal || tipoNec,
+                            marca: det.marca,
+                            kg: det.kg,
+                            valorPorKg: det.valorPorKg,
+                            custoTotal: det.custoTotal,
+                            trato: primeiroTratoIndex + 1,
+                            ...(det.mistura ? { mistura: true } : {})
                         });
-                        restParaDet -= kgD;
                     }
                 }
             }
@@ -8320,6 +8375,9 @@ function renderBiometrias() {
             ? `<br><span style="font-size:.68rem;color:var(--text3);">📊 ${b.amostras.length} amostra(s) · ${b.totalPeixesAmostrados || 0} peixes amostrados</span>`
             : '';
 
+        let estimadaBadge = b.estimada
+            ? `<span style="background:rgba(245,158,11,.15);color:#fbbf24;border-radius:6px;padding:1px 7px;font-size:.63rem;font-weight:700;margin-left:6px;">👀 estimada</span>`
+            : '';
         let origemBadge = b.origem === 'venda'
             ? `<span style="background:rgba(59,130,246,.15);color:#60a5fa;border-radius:6px;padding:1px 7px;font-size:.63rem;font-weight:700;margin-left:6px;">📦 Venda</span>`
             : '';
@@ -8329,12 +8387,12 @@ function renderBiometrias() {
         return `<div class='card' style="padding:12px;${b.origem === 'venda' ? 'border-left:3px solid rgba(59,130,246,.4);' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                 <div>
-                    <span style="font-size:.65rem;font-weight:800;color:var(--blue);letter-spacing:.5px;">🐟 LOTE ${b.loteId} · TANQUE ${escHtml(b.tanque || '?')}</span>${origemBadge}
+                    <span style="font-size:.65rem;font-weight:800;color:var(--blue);letter-spacing:.5px;">🐟 LOTE ${b.loteId} · TANQUE ${escHtml(b.tanque || '?')}</span>${origemBadge}${estimadaBadge}
                     <div style="font-size:.7rem;color:var(--text3);">${b.data}</div>
                     ${obsVenda}
                 </div>
                 <div style="text-align:right;flex-shrink:0;">
-                    <div style="font-size:1rem;font-weight:800;color:var(--text);">${pm}g</div>
+                    <div style="font-size:1rem;font-weight:800;color:var(--text);">${b.estimada ? '~' : ''}${pm}g${b.estimada ? ' est.' : ''}</div>
                     <div style="font-size:.7rem;color:var(--text2);">⚖️ ${bio} kg</div>
                 </div>
             </div>
@@ -8503,7 +8561,9 @@ function calcularMediaAmostras() {
         alertaDensidade: alertaDensidade,
         // Ambientais (opcionais)
         temperatura: temperatura,
-        oxigenio: oxigenio
+        oxigenio: oxigenio,
+        // v23: peso estimado visual (registros antigos sem o campo = pesado)
+        estimada: !!document.getElementById("bioEstimada")?.checked
     };
     lote.biometrias.push(novaBio);
     lote.biometrias.sort(_compararBiometriasAsc);
@@ -8541,9 +8601,10 @@ function calcularMediaAmostras() {
     if (gpdReal !== null)  extras.push(`GPD Real: ${gpdReal.toFixed(2)}g/dia`);
     if (caReal  !== null)  extras.push(`CA Real: ${caReal.toFixed(2)}`);
     if (densidadeKgM3 !== null) extras.push(`Dens: ${densidadeKgM3.toFixed(1)}kg/m³`);
+    let _pmTxt = (novaBio.estimada ? '~' : '') + pesoMedioGramas.toFixed(0) + 'g' + (novaBio.estimada ? ' est.' : '');
     let msgBio = horariosTratos.length > 0
-        ? `✅ Biometria registrada! ${tanqueNum} · ${pesoMedioGramas.toFixed(0)}g · ${biomassa.toFixed(1)}kg · Ração/dia: ${novaRacaoDiaria.toFixed(2)}kg` + (extras.length ? ` · ${extras.join(' · ')}` : '')
-        : `✅ Biometria registrada! ${tanqueNum} · ${pesoMedioGramas.toFixed(0)}g · ${biomassa.toFixed(1)}kg` + (extras.length ? ` · ${extras.join(' · ')}` : '');
+        ? `✅ Biometria registrada! ${tanqueNum} · ${_pmTxt} · ${biomassa.toFixed(1)}kg · Ração/dia: ${novaRacaoDiaria.toFixed(2)}kg` + (extras.length ? ` · ${extras.join(' · ')}` : '')
+        : `✅ Biometria registrada! ${tanqueNum} · ${_pmTxt} · ${biomassa.toFixed(1)}kg` + (extras.length ? ` · ${extras.join(' · ')}` : '');
     showMessage(msgBio);
 
     renderBiometrias();
@@ -8555,6 +8616,7 @@ function calcularMediaAmostras() {
     // Limpar campos ambientais
     if (tempEl) tempEl.value = "";
     if (oxiEl)  oxiEl.value  = "";
+    let _estEl = document.getElementById("bioEstimada"); if (_estEl) _estEl.checked = false;
     atualizarSelectTanques("bioTanque", "ocupados");
     carregarInfoTanqueBiometria();
 }
@@ -8966,6 +9028,13 @@ function abrirAjusteEstoque(idOuIdx) {
             </div>
 
             <div class="field" style="margin-bottom:6px;">
+                <label style="font-size:.78rem;font-weight:600;">Quantidade REAL em sacos de ${item.pesoPorSaco || 25} kg</label>
+                <input type="text" inputmode="decimal" id="ajusteSacosReal"
+                    placeholder="ex: 74,5"
+                    style="font-size:1.1rem;font-weight:700;text-align:center;"
+                    oninput="sacosParaKgAjuste('${itemId}')">
+            </div>
+            <div class="field" style="margin-bottom:6px;">
                 <label style="font-size:.78rem;font-weight:600;">Quantidade REAL em estoque (kg) *</label>
                 <input type="text" inputmode="decimal" id="ajusteKgReal"
                     placeholder="ex: 320,5"
@@ -8976,7 +9045,7 @@ function abrirAjusteEstoque(idOuIdx) {
 
             <div class="field" style="margin-bottom:14px;">
                 <label style="font-size:.78rem;font-weight:600;">Data do inventário</label>
-                <input type="date" id="ajusteData" value="${new Date().toISOString().slice(0,10)}">
+                <input type="date" id="ajusteData" value="${_hojeLocalISO()}">
             </div>
             <div class="field" style="margin-bottom:14px;">
                 <label style="font-size:.78rem;font-weight:600;">Observação (opcional)</label>
@@ -8994,6 +9063,18 @@ function abrirAjusteEstoque(idOuIdx) {
     setTimeout(() => document.getElementById('ajusteKgReal')?.focus(), 100);
 }
 
+// v23: contagem em sacos -> kg (saco do item, padrão 25 kg). 74,5 sacos = 1.862,5 kg.
+function _sacosParaKg(sacos, pesoPorSaco) { return (parseFloat(sacos) || 0) * (parseFloat(pesoPorSaco) || 25); }
+function sacosParaKgAjuste(itemId) {
+    let estoque = loadData("estoqueRacao");
+    let item = estoque.find(i => String(i.id) === String(itemId));
+    let sacos = formatarNumeroReal(document.getElementById('ajusteSacosReal')?.value || '');
+    let kgEl = document.getElementById('ajusteKgReal');
+    if (kgEl) kgEl.value = sacos > 0 ? String(_sacosParaKg(sacos, item?.pesoPorSaco || 25)).replace('.', ',') : '';
+    previewAjusteEstoque(itemId);
+}
+window.sacosParaKgAjuste = sacosParaKgAjuste;
+
 function previewAjusteEstoque(itemId) {
     // SEMPRE relê o estoque fresco pelo id estável — nunca usa valores
     // "congelados" capturados na abertura do modal, evitando que uma
@@ -9007,6 +9088,10 @@ function previewAjusteEstoque(itemId) {
 
     let raw = document.getElementById('ajusteKgReal')?.value || '';
     let kgReal = formatarNumeroReal(raw);
+    // v23: kg digitado reflete em sacos (sem brigar com quem está digitando sacos)
+    let sacosEl = document.getElementById('ajusteSacosReal');
+    if (sacosEl && document.activeElement !== sacosEl && raw)
+        sacosEl.value = (kgReal / (item.pesoPorSaco || 25)).toFixed(2).replace(/0+$/,'').replace(/\.$/,'').replace('.', ',');
     let prev = document.getElementById('ajustePreview');
     if (!prev) return;
     if (!raw || kgReal < 0) { prev.innerHTML = ''; return; }
@@ -9034,7 +9119,7 @@ function previewAjusteEstoque(itemId) {
             <div style="background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);border-radius:8px;padding:10px 12px;font-size:.78rem;">
                 <div style="font-weight:700;color:var(--green);margin-bottom:4px;">📈 Sobra de +${absDiff.toFixed(2)} kg</div>
                 <div style="color:var(--text2);">O sistema será aumentado em <strong>${absDiff.toFixed(2)} kg</strong></div>
-                <div style="color:var(--text3);margin-top:3px;">Despesa adicional: <strong style="color:var(--amber);">+R$ ${custoImpacto.toFixed(2)}</strong> lançada na produção</div>
+                <div style="color:var(--text3);margin-top:3px;">Ajuste de inventário: <strong style="color:var(--green);">sem despesa</strong> — não mexe em caixa, banco nem DRE</div>
             </div>`;
     }
 }
@@ -9042,7 +9127,7 @@ function previewAjusteEstoque(itemId) {
 function confirmarAjusteEstoque(itemId) {
     let raw  = document.getElementById('ajusteKgReal')?.value || '';
     let kgReal = formatarNumeroReal(raw);
-    let data = document.getElementById('ajusteData')?.value || new Date().toISOString().slice(0,10);
+    let data = document.getElementById('ajusteData')?.value || _hojeLocalISO();
     let obs  = document.getElementById('ajusteObs')?.value || '';
 
     if (!raw || kgReal < 0) { showMessage('❌ Informe a quantidade real em kg', true); return; }
@@ -9065,16 +9150,16 @@ function confirmarAjusteEstoque(itemId) {
     saveData("estoqueRacao", estoque);
     calcularCMPMEstoque();
 
-    // Se houver sobra → lançar despesa de ração na produção
+    // v23: ajuste de inventário é só contábil — registra a sobra com valor
+    // ZERO, sem despesa/caixa/banco/DRE (a ração já foi comprada e paga).
     if (diff > 0.05) {
-        let custoAdicional = absDiff * (item.valorKg || 0);
         let despesas = loadDespesas();
         despesas.push({
             id: _novoId(),
             cat: 'racao',
             data,
-            desc: `⚖️ Ajuste de Inventário — ${descItem}${obs ? ' · ' + obs : ''} (+${absDiff.toFixed(2)} kg)`,
-            valor: custoAdicional,
+            desc: `⚖️ Ajuste de Inventário — ${descItem}${obs ? ' · ' + obs : ''} (+${absDiff.toFixed(2)} kg · sem custo)`,
+            valor: 0,
             tanque: '',
             tipo: 'variavel',
             pago: 'pago',
@@ -9083,7 +9168,7 @@ function confirmarAjusteEstoque(itemId) {
             tipoAjuste: 'inventario_sobra'
         });
         saveDespesas(despesas);
-        showMessage(`✅ Estoque ajustado +${absDiff.toFixed(2)} kg · Despesa R$ ${custoAdicional.toFixed(2)} lançada na produção`);
+        showMessage(`✅ Estoque ajustado +${absDiff.toFixed(2)} kg · Ajuste registrado sem despesa`);
     } else if (diff < -0.05) {
         // Perda: apenas registrar como observação — custo já foi contabilizado na compra
         let despesas = loadDespesas();
@@ -13706,7 +13791,7 @@ function renderEficienciaLote() {
             return `<tr style="border-bottom:1px solid #f1f5f9;font-size:.72rem;">
                 <td style="padding:6px 4px;color:var(--text2);">${b.data ? b.data.split(',')[0] : '?'}</td>
                 <td style="padding:6px 4px;">${escHtml(b.tanque || '?')}</td>
-                <td style="padding:6px 4px;font-weight:700;">${(b.pesoMedio||0).toFixed(0)}g</td>
+                <td style="padding:6px 4px;font-weight:700;">${b.estimada ? '~' : ''}${(b.pesoMedio||0).toFixed(0)}g${b.estimada ? ' est.' : ''}</td>
                 <td style="padding:6px 4px;">${(b.biomassa||0).toFixed(1)} kg</td>
                 <td style="padding:6px 4px;color:${densColor};font-weight:700;">${dens} kg/m³</td>
                 <td style="padding:6px 4px;color:${gpdRColor};font-weight:800;">${gpdR}${corrDensGpd}</td>
@@ -21170,14 +21255,15 @@ window.exportarBackupCSV = async function() {
           caTeorico:            b.caTeorico || 0,
           densidadeKgM3:        b.densidadeKgM3 || 0,
           temperatura:          b.temperatura || '',
-          oxigenio:             b.oxigenio || ''
+          oxigenio:             b.oxigenio || '',
+          estimada:             b.estimada ? 'sim' : ''
         });
       });
     });
     if (bioRows.length > 0) {
       baixarArquivo(prefixo + 'biometrias.csv', toCSV(
         ['loteId','data','dataISO','tanque','pesoMedio','biomassa','totalPeixesAmostrados',
-         'gpdReal','caReal','diasEntreBio','gpdTeorico','caTeorico','densidadeKgM3','temperatura','oxigenio'],
+         'gpdReal','caReal','diasEntreBio','gpdTeorico','caTeorico','densidadeKgM3','temperatura','oxigenio','estimada'],
         bioRows
       ));
       arquivos++;

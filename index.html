@@ -18528,6 +18528,11 @@ function calcularCapitalTotal2() {
     let sv2 = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
     sv2('capitalTotalVal2',    fmtR$(capitalTotal));
     sv2('capitalTotalSub2',    `Liquidez: ${fmtR$(liquidez)} + Biomassa: ${fmtR$(valBiomassa)}`);
+    // v24: a receber em conta aparte, fora do Capital Total (expectativa/inadimplência)
+    let aReceber2 = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
+    let qtdAReceber2 = vendas.filter(v=>_valorAReceberVenda(v)>0).length;
+    sv2('capitalAReceber2', fmtR$(aReceber2));
+    sv2('capitalAReceber2Sub', `Expectativa — pode haver inadimplência · ${qtdAReceber2} venda(s) pendente(s) · se tudo entrar: ${fmtR$(capitalTotal+aReceber2)}`);
     let elCL2 = document.getElementById('capitalLivre2');
     if (elCL2) { elCL2.textContent = fmtR$(capitalLivre); elCL2.style.color = capitalLivre < 0 ? 'var(--red)' : 'var(--green)'; }
     sv2('capitalComprometido2',fmtR$(dividaTotal));
@@ -18839,6 +18844,11 @@ function calcularCapitalTotal() {
     let s = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
     s('capitalTotalVal', fmtR$(capitalTotal));
     s('capitalTotalSub', `Liquidez: ${fmtR$(liquidez)} + Biomassa: ${fmtR$(valBiomassa)}`);
+    // v24: a receber em conta aparte, fora do Capital Total (expectativa/inadimplência)
+    let aReceber = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
+    let qtdAReceber = vendas.filter(v=>_valorAReceberVenda(v)>0).length;
+    s('capitalAReceber', fmtR$(aReceber));
+    s('capitalAReceberSub', `Expectativa — pode haver inadimplência · ${qtdAReceber} venda(s) pendente(s) · se tudo entrar: ${fmtR$(capitalTotal+aReceber)}`);
     // Capital livre — mostrar negativo em vermelho quando endividado
     let elCL = document.getElementById('capitalLivre');
     if (elCL) { elCL.textContent = fmtR$(capitalLivre); elCL.style.color = capitalLivre < 0 ? 'var(--red)' : 'var(--green)'; }
@@ -18856,7 +18866,7 @@ function calcularCapitalTotal() {
         ? `Dívidas superam liquidez em ${fmtR$(Math.abs(capitalOperacional))}`
         : `Caixa + Banco — Dívidas`);
 
-    return { liquidez, capitalTotal, capitalLivre, capitalComprometido, capitalGiro, capitalOperacional, valBiomassa, valEstoque, dividaTotal, biomassaTotal, precoMedioKg };
+    return { liquidez, capitalTotal, aReceber, capitalLivre, capitalComprometido, capitalGiro, capitalOperacional, valBiomassa, valEstoque, dividaTotal, biomassaTotal, precoMedioKg };
 }
 
 function salvarCapital() {
@@ -19533,6 +19543,11 @@ window.addEventListener('popstate', function(e) {
                 <div class="capital-item"><div class="capital-item-val" id="capitalBiomassa">R$ 0,00</div><div class="capital-item-lbl">🐟 Biomassa Viva</div></div>
                 <div class="capital-item"><div class="capital-item-val" id="capitalEstoque">R$ 0,00</div><div class="capital-item-lbl">🌾 Estoque Ração</div></div>
             </div>
+            <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.35);opacity:.85;">
+                <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.8px;">⏳ A receber de clientes (fora do total)</div>
+                <div style="font-size:1.05rem;font-weight:700;" id="capitalAReceber">R$ 0,00</div>
+                <div style="font-size:.72rem;opacity:.85;" id="capitalAReceberSub">Expectativa — pode haver inadimplência</div>
+            </div>
         </div>
 
         <!-- Capacidade de investimento -->
@@ -19768,6 +19783,11 @@ window.addEventListener('popstate', function(e) {
         <div class="capital-item"><div class="capital-item-val" id="capitalComprometido2">R$ 0,00</div><div class="capital-item-lbl">🔴 Comprometido</div></div>
         <div class="capital-item"><div class="capital-item-val" id="capitalBiomassa2">R$ 0,00</div><div class="capital-item-lbl">🐟 Biomassa Viva</div></div>
         <div class="capital-item"><div class="capital-item-val" id="capitalEstoque2">R$ 0,00</div><div class="capital-item-lbl">🌾 Estoque Ração</div></div>
+      </div>
+      <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.35);opacity:.85;">
+        <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.8px;">⏳ A receber de clientes (fora do total)</div>
+        <div style="font-size:1.05rem;font-weight:700;" id="capitalAReceber2">R$ 0,00</div>
+        <div style="font-size:.72rem;opacity:.85;" id="capitalAReceber2Sub">Expectativa — pode haver inadimplência</div>
       </div>
     </div>
     <div class="fin-kpi-grid">

@@ -3416,18 +3416,18 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
           <div class="field"><label id="lblVValorKg">Valor por kg (R$) *</label><input autocomplete="off" autocorrect="off" spellcheck="false" id="vValorKg" placeholder="ex: 12,50" inputmode="decimal" oninput="_agendarCalcVenda('venda')"></div>
           </div>
         </div>
-        <!-- Grupo Eviscerado (v26): rendimento; kg/preco sao os do VIVO -->
+        <!-- Grupo Eviscerado (v27): kg/preco sao os do PRODUTO PRONTO (morto); vivo e calculado -->
         <div id="grupoEviscerado" style="display:none;">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <div class="field"><label>Rendimento eviscerado (%)</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="decimal" id="vRendimentoEvisc" value="89" oninput="_agendarCalcVenda('venda')"><small style="color:var(--text3);font-size:.68rem;">Padrão 89% (88–90%). Por dentro registra como vivo; o cliente vê o peso eviscerado.</small></div>
-          <div class="field"><label>Para o cliente</label><div id="infoEviscerado" style="font-size:.8rem;padding:10px 0;color:var(--text3);">Informe kg vivo e preço vivo acima.</div></div>
+          <div class="field"><label>Rendimento eviscerado (%)</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="decimal" id="vRendimentoEvisc" value="89" oninput="_agendarCalcVenda('medida')"><small style="color:var(--text3);font-size:.68rem;">Padrão 89% (88–90%), editável pelo rendimento real. Informe kg e preço do eviscerado; o vivo é calculado para a baixa do lote.</small></div>
+          <div class="field"><label>Base interna (vivo calculado)</label><div id="infoEviscerado" style="font-size:.8rem;padding:10px 0;color:var(--text3);">Informe kg e preço do eviscerado acima.</div></div>
           </div>
         </div>
-        <!-- Grupo Postas (v26): rendimento; kg/preco sao os do VIVO -->
+        <!-- Grupo Postas (v27): kg/preco sao os do PRODUTO PRONTO (morto); vivo e calculado -->
         <div id="grupoPostas" style="display:none;">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <div class="field"><label>Rendimento em postas (%)</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="decimal" id="vRendimentoPostas" value="63" oninput="_agendarCalcVenda('venda')"><small style="color:var(--text3);font-size:.68rem;">Padrão 63%. Por dentro registra como vivo; o cliente vê o peso em postas.</small></div>
-          <div class="field"><label>Para o cliente</label><div id="infoPostas" style="font-size:.8rem;padding:10px 0;color:var(--text3);">Informe kg vivo e preço vivo acima.</div></div>
+          <div class="field"><label>Rendimento em postas (%)</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="decimal" id="vRendimentoPostas" value="63" oninput="_agendarCalcVenda('medida')"><small style="color:var(--text3);font-size:.68rem;">Padrão 63%, editável pelo rendimento real. Informe kg e preço das postas; o vivo é calculado para a baixa do lote.</small></div>
+          <div class="field"><label>Base interna (vivo calculado)</label><div id="infoPostas" style="font-size:.8rem;padding:10px 0;color:var(--text3);">Informe kg e preço das postas acima.</div></div>
           </div>
         </div>
         <!-- Grupo Filé (inicialmente oculto) -->
@@ -14253,25 +14253,54 @@ function aplicarMascaraNumero(id) {
 }
 
 // ── Alternar grupos do formulário de venda ─────────────────────────────
-// v26: eviscerado = vivo por dentro, eviscerado pro cliente.
-function _calcEviscerado(kgVivo, precoVivo, rendimento) {
-    const rend = Math.min(95, Math.max(80, parseFloat(rendimento) || 89));
-    const total = (kgVivo || 0) * (precoVivo || 0);
-    const kgEviscerado = (kgVivo || 0) * rend / 100;
-    return { rendimento: rend, kgEviscerado,
-             valorKgEviscerado: kgEviscerado > 0 ? total / kgEviscerado : 0,
-             valorTotal: total };
+// v27: o preco negociado e o do produto PRONTO (morto). Entrada = kg e
+// preco do eviscerado/postas; o vivo (baixa do lote, custo, DRE) e calculado
+// para tras pelo rendimento. Demonstrativo do cliente: so o produto.
+function _calcProdutoPronto(tipo, kgProduto, precoProduto, rendimento, opcoes) {
+    const padrao = tipo === 'postas' ? 63 : 89;
+    const min = tipo === 'postas' ? 30 : 80, max = tipo === 'postas' ? 85 : 95;
+    let rend = parseFloat(rendimento) || padrao;
+    if (!(opcoes && opcoes.semClamp)) rend = Math.min(max, Math.max(min, rend));
+    const kgProd = kgProduto || 0, precoProd = precoProduto || 0;
+    const total = kgProd * precoProd;
+    const kgVivo = rend > 0 ? kgProd / (rend / 100) : 0;
+    const valorKgVivo = kgVivo > 0 ? total / kgVivo : 0;
+    const r = { rendimento: rend, kgProdutoCliente: kgProd,
+                valorKgProdutoCliente: precoProd,
+                kgVivo, valorKgVivo, valorTotal: total };
+    if (tipo === 'postas') { r.kgPostas = kgProd; r.valorKgPostas = precoProd; }
+    else { r.kgEviscerado = kgProd; r.valorKgEviscerado = precoProd; }
+    return r;
+}
+window._calcProdutoPronto = _calcProdutoPronto;
+function _calcEviscerado(kgProduto, precoProduto, rendimento) {
+    return _calcProdutoPronto('eviscerado', kgProduto, precoProduto, rendimento);
 }
 window._calcEviscerado = _calcEviscerado;
-function _calcPostas(kgVivo, precoVivo, rendimento) {
-    const rend = Math.min(85, Math.max(30, parseFloat(rendimento) || 63));
-    const total = (kgVivo || 0) * (precoVivo || 0);
-    const kgPostas = (kgVivo || 0) * rend / 100;
-    return { rendimento: rend, kgPostas, kgProdutoCliente: kgPostas,
-             valorKgProdutoCliente: kgPostas > 0 ? total / kgPostas : 0,
-             valorTotal: total };
+function _calcPostas(kgProduto, precoProduto, rendimento) {
+    return _calcProdutoPronto('postas', kgProduto, precoProduto, rendimento);
 }
 window._calcPostas = _calcPostas;
+// Base do calculo gravada nas observacoes da venda (uso interno; NAO vai
+// para o demonstrativo do cliente). Marcador = rotulo + "vivo calculado:".
+function _resumoObsProduto(tipo, calc) {
+    if (!calc) return null;
+    const rotulo = tipo === 'postas' ? '🍽️ Postas' : '🔪 Eviscerado';
+    const rendTxt = Number.isInteger(calc.rendimento)
+        ? String(calc.rendimento) : fmtBR(calc.rendimento, 1);
+    return `${rotulo}: ${fmtBR(calc.kgProdutoCliente, 1)} kg a R$ ${fmtBR(calc.valorKgProdutoCliente)}/kg (morto) · vivo calculado: ${fmtBR(calc.kgVivo, 1)} kg a R$ ${fmtBR(calc.valorKgVivo)}/kg · rendimento ${rendTxt}%`;
+}
+window._resumoObsProduto = _resumoObsProduto;
+// Preserva a observacao do usuario e (re)acrescenta o resumo gerado, sem
+// duplicar em edicao: remove qualquer resumo anterior pelo marcador.
+function _aplicarResumoObs(obs, resumo) {
+    let base = String(obs || '')
+        .replace(/(?:^|\n|\s\|\s)(?:🔪 Eviscerado|🍽️ Postas):[^\n]*?vivo calculado:[^\n]*?rendimento [\d.,]+%/g, '')
+        .replace(/\n{2,}/g, '\n').trim();
+    if (!resumo) return base;
+    return base ? base + '\n' + resumo : resumo;
+}
+window._aplicarResumoObs = _aplicarResumoObs;
 // kg/preco que o CLIENTE ve (eviscerado/postas); vivo/file/saco = internos
 function _kgClienteVenda(v) {
     return (v && (v.tipoProduto === 'eviscerado' || v.tipoProduto === 'postas'))
@@ -14298,8 +14327,10 @@ function toggleCamposVenda() {
     if (gp) gp.style.display = tipo === 'postas' ? 'block' : 'none';
     const lblKg = document.getElementById('lblVKg');
     const lblVl = document.getElementById('lblVValorKg');
-    if (lblKg) lblKg.textContent = (tipo === 'eviscerado' || tipo === 'postas') ? 'Peso vivo (kg) *' : 'Kg vendidos *';
-    if (lblVl) lblVl.textContent = (tipo === 'eviscerado' || tipo === 'postas') ? 'Preço vivo (R$/kg) *' : 'Valor por kg (R$) *';
+    if (lblKg) lblKg.textContent = tipo === 'eviscerado' ? 'Peso eviscerado (kg) *'
+        : tipo === 'postas' ? 'Peso em postas (kg) *' : 'Kg vendidos *';
+    if (lblVl) lblVl.textContent = tipo === 'eviscerado' ? 'Preço eviscerado (R$/kg) *'
+        : tipo === 'postas' ? 'Preço das postas (R$/kg) *' : 'Valor por kg (R$) *';
     if (tipo === 'eviscerado' || tipo === 'postas') calcularVendaAuto();
     const preview = document.getElementById('vendaPreview');
     if (preview) preview.style.display = 'none';
@@ -14370,17 +14401,26 @@ function _calcularMedidaPeixeAutoImpl() {
     let pm  = formatarNumeroReal(pmEl?.value);
     let kg  = formatarNumeroReal(kgEl?.value);
     let qtd = parseInt(qtdEl?.value) || 0;
+    // v27: em eviscerado/postas o campo kg e o PRODUTO; qtd/peso medio sao
+    // do vivo. fator = rendimento/100 (vivo = produto / fator).
+    const _tipoMed = document.getElementById('vTipoProduto')?.value || 'vivo';
+    const _fatorMed = _tipoMed === 'eviscerado'
+        ? _calcProdutoPronto('eviscerado', 0, 0, document.getElementById('vRendimentoEvisc')?.value).rendimento / 100
+        : _tipoMed === 'postas'
+        ? _calcProdutoPronto('postas', 0, 0, document.getElementById('vRendimentoPostas')?.value).rendimento / 100
+        : 1;
+    const kgVivoMed = _fatorMed > 0 ? kg / _fatorMed : kg;
 
     // kg + peso médio → sugerir a quantidade (só no placeholder, sem preencher)
     if (pm > 0 && kg > 0 && _ehVazio(qtdEl)) {
-        const qtdEst = Math.round(kg / (pm / 1000));
+        const qtdEst = Math.round(kgVivoMed / (pm / 1000));
         if (qtdEl) qtdEl.placeholder = `≈ ${qtdEst} peixes`;
     }
 
-    // qtd + peso médio → calcular os kg
+    // qtd + peso médio → calcular os kg (do produto, se beneficiado)
     if (pm > 0 && qtd > 0 && _podeAuto(kgEl)) {
-        _marcarAuto(kgEl, ((qtd * pm) / 1000).toFixed(1));
-        kg = (qtd * pm) / 1000;
+        _marcarAuto(kgEl, ((qtd * pm) / 1000 * _fatorMed).toFixed(1));
+        kg = (qtd * pm) / 1000 * _fatorMed;
     }
 
     // kg + qtd → calcular o peso médio.
@@ -14388,7 +14428,7 @@ function _calcularMedidaPeixeAutoImpl() {
     // que foi posto automaticamente, acompanhando o usuário enquanto ele
     // termina de digitar a quantidade.
     if (kg > 0 && qtd > 0 && _podeAuto(pmEl)) {
-        const pmCalc = (kg / qtd) * 1000;
+        const pmCalc = ((kg / _fatorMed) / qtd) * 1000;
         _marcarAuto(pmEl, pmCalc.toFixed(0));
         const catEl = document.getElementById('vCategoria');
         if (catEl) catEl.value = categorizarPeixe(pmCalc);
@@ -14508,13 +14548,19 @@ function _calcularVendaAutoImpl() {
         let kg  = formatarNumeroReal(document.getElementById('vKg')?.value);
         let vKg = formatarNumeroReal(document.getElementById('vValorKg')?.value);
         let qtd = parseInt(document.getElementById('vQtdPeixes')?.value) || 0;
+        const _calcProd = (tipo === 'eviscerado' || tipo === 'postas')
+            ? _calcProdutoPronto(tipo, kg, vKg,
+                document.getElementById(tipo === 'postas' ? 'vRendimentoPostas' : 'vRendimentoEvisc')?.value)
+            : null;
+        const kgVivoPrev = _calcProd ? _calcProd.kgVivo : kg;
+        const precoVivoPrev = _calcProd ? _calcProd.valorKgVivo : vKg;
         if (pm > 0 && kg > 0 && qtd === 0) {
             let qEl = document.getElementById('vQtdPeixes');
-            if (qEl && !qEl.value) qEl.placeholder = `≈ ${Math.round(kg/(pm/1000))} peixes`;
+            if (qEl && !qEl.value) qEl.placeholder = `≈ ${Math.round(kgVivoPrev/(pm/1000))} peixes`;
         }
         if (kg <= 0 || vKg <= 0) { prev.style.display = 'none'; return; }
         let total = kg * vKg;
-        let lucroEstimado = calcularLucroVenda(kg, vKg, custoPorKgProd);
+        let lucroEstimado = calcularLucroVenda(kgVivoPrev, precoVivoPrev, custoPorKgProd);
         let margem = total > 0 ? (lucroEstimado / total * 100) : 0;
         let cat = categorizarPeixe(pm);
         let catInfo = CATEGORIAS_PEIXE[cat] || CATEGORIAS_PEIXE.media;
@@ -14527,22 +14573,17 @@ function _calcularVendaAutoImpl() {
                 <span style="font-size:1.1rem;font-weight:800;color:var(--green);">${fmtR$(total)}</span>
             </div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;font-size:.75rem;">
-                <div><span style="color:var(--text3);">Kg vendidos</span><br><strong>${kg.toFixed(1)} kg</strong></div>
-                ${qtd>0?`<div><span style="color:var(--text3);">Peixes</span><br><strong>${qtd}</strong></div>`:`<div><span style="color:var(--text3);">Qtd est.</span><br><strong>≈${pm>0?Math.round(kg/(pm/1000)):0}</strong></div>`}
+                <div><span style="color:var(--text3);">${_calcProd ? (tipo === 'postas' ? 'Kg em postas' : 'Kg eviscerado') : 'Kg vendidos'}</span><br><strong>${kg.toFixed(1)} kg</strong></div>
+                ${qtd>0?`<div><span style="color:var(--text3);">Peixes</span><br><strong>${qtd}</strong></div>`:`<div><span style="color:var(--text3);">Qtd est.</span><br><strong>≈${pm>0?Math.round(kgVivoPrev/(pm/1000)):0}</strong></div>`}
                 <div><span style="color:var(--text3);">Lucro líquido</span><br><strong style="color:${lucroEstimado>=0?'var(--green)':'var(--red)'};">${fmtR$(lucroEstimado)}</strong></div>
             </div>
             ${margem!==0?`<div style="margin-top:5px;font-size:.72rem;color:var(--text3);">Margem: <strong style="color:${margem>=20?'var(--green)':margem>=10?'var(--amber)':'var(--red)'};">${fmtPct(margem)}</strong></div>`:''}`;
-        if (tipo === 'eviscerado') {
-            const ev = _calcEviscerado(kg, vKg, document.getElementById('vRendimentoEvisc')?.value);
-            const info = document.getElementById('infoEviscerado');
-            if (info) info.innerHTML = `🔪 <strong>${ev.kgEviscerado.toFixed(1)} kg</strong> eviscerado a <strong>${fmtR$(ev.valorKgEviscerado)}/kg</strong> (rendimento ${ev.rendimento}%)`;
-            prev.innerHTML += `<div style="margin-top:6px;font-size:.75rem;color:var(--text3);">🔪 Para o cliente: <strong>${ev.kgEviscerado.toFixed(1)} kg eviscerado</strong> a <strong>${fmtR$(ev.valorKgEviscerado)}/kg</strong> · por dentro: ${kg.toFixed(1)} kg vivo a ${fmtR$(vKg)}/kg</div>`;
-        }
-        if (tipo === 'postas') {
-            const po = _calcPostas(kg, vKg, document.getElementById('vRendimentoPostas')?.value);
-            const infoP = document.getElementById('infoPostas');
-            if (infoP) infoP.innerHTML = `🍽️ <strong>${po.kgPostas.toFixed(1)} kg</strong> em postas a <strong>${fmtR$(po.valorKgProdutoCliente)}/kg</strong> (rendimento ${po.rendimento}%)`;
-            prev.innerHTML += `<div style="margin-top:6px;font-size:.75rem;color:var(--text3);">🍽️ Para o cliente: <strong>${po.kgPostas.toFixed(1)} kg em postas</strong> a <strong>${fmtR$(po.valorKgProdutoCliente)}/kg</strong> · por dentro: ${kg.toFixed(1)} kg vivo a ${fmtR$(vKg)}/kg</div>`;
+        if (_calcProd) {
+            const _ico = tipo === 'postas' ? '🍽️' : '🔪';
+            const _nomeProd = tipo === 'postas' ? 'em postas' : 'eviscerado';
+            const info = document.getElementById(tipo === 'postas' ? 'infoPostas' : 'infoEviscerado');
+            if (info) info.innerHTML = `🐟 vivo calculado: <strong>${_calcProd.kgVivo.toFixed(1)} kg</strong> a <strong>${fmtR$(_calcProd.valorKgVivo)}/kg</strong> (rendimento ${_calcProd.rendimento}%)`;
+            prev.innerHTML += `<div style="margin-top:6px;font-size:.75rem;color:var(--text3);">${_ico} Cliente: <strong>${kg.toFixed(1)} kg ${_nomeProd}</strong> a <strong>${fmtR$(vKg)}/kg</strong> · vivo calculado: ${_calcProd.kgVivo.toFixed(1)} kg a ${fmtR$(_calcProd.valorKgVivo)}/kg</div>`;
         }
 
     } else if (tipo === 'file') {
@@ -14950,10 +14991,17 @@ function editarVenda(id) {
         if (elCat && venda.categoria) elCat.value = venda.categoria;
         set('vPesoMedio', venda.pesoMedio ? Math.round(venda.pesoMedio) : '');
         set('vQtdPeixes', venda.qtdPeixes || '');
-        set('vKg', venda.kgVendidos || '');
-        set('vValorKg', venda.valorKg || '');
-        if (tipo === 'eviscerado') set('vRendimentoEvisc', venda.rendimento || 89);
-        if (tipo === 'postas') set('vRendimentoPostas', venda.rendimento || 63);
+        if (tipo === 'eviscerado' || tipo === 'postas') {
+            // v27: formulario abre com kg/preco do PRODUTO (morto)
+            const _rendEd = venda.rendimento || (tipo === 'postas' ? 63 : 89);
+            if (tipo === 'eviscerado') set('vRendimentoEvisc', _rendEd);
+            if (tipo === 'postas') set('vRendimentoPostas', _rendEd);
+            set('vKg', _kgClienteVenda(venda) || (venda.kgVendidos || 0) * _rendEd / 100 || '');
+            set('vValorKg', _valorKgClienteVenda(venda) || (venda.valorKg || 0) / (_rendEd / 100) || '');
+        } else {
+            set('vKg', venda.kgVendidos || '');
+            set('vValorKg', venda.valorKg || '');
+        }
     } else if (tipo === 'file') {
         set('vRendimento', venda.rendimento || 33);
         set('vQtdPeixesFile', venda.qtdPeixes || '');
@@ -15033,35 +15081,55 @@ function registrarVenda() {
     let categoria = 'grade';
     let pm = formatarNumeroReal(document.getElementById('vPesoMedio')?.value);
     let rendimento = null;
-    let kgEviscerado = null, valorKgEviscerado = null; // v26
+    let kgEviscerado = null, valorKgEviscerado = null; // v26/v27
     let kgPostas = null, valorKgPostas = null, kgProdutoCliente = null, valorKgProdutoCliente = null;
+    let _resumoObsProduto = null; // v27: base do calculo nas observacoes
 
     if (tipoProduto === 'vivo' || tipoProduto === 'eviscerado' || tipoProduto === 'postas') {
-        kgVivo = formatarNumeroReal(document.getElementById('vKg')?.value);
-        valorKgUnit = formatarNumeroReal(document.getElementById('vValorKg')?.value);
+        // v27: em eviscerado/postas, vKg/vValorKg sao do PRODUTO PRONTO
+        // (morto); kgVivo/valorKgUnit internos sao calculados para tras.
+        const kgInput = formatarNumeroReal(document.getElementById('vKg')?.value);
+        const precoInput = formatarNumeroReal(document.getElementById('vValorKg')?.value);
         qtdPeixes = parseInt(document.getElementById('vQtdPeixes')?.value) || 0;
+        const _nomeProdReg = tipoProduto === 'postas' ? 'em postas' : 'eviscerado';
+        if (kgInput <= 0) { showMessage(tipoProduto === 'vivo' ? 'Informe os kg vendidos' : `Informe os kg ${_nomeProdReg} (produto pronto)`, true); return; }
+        if (precoInput <= 0) { showMessage(tipoProduto === 'vivo' ? 'Informe o valor por kg' : `Informe o preço por kg ${_nomeProdReg} (produto pronto)`, true); return; }
+        if (tipoProduto === 'vivo') {
+            kgVivo = kgInput;
+            valorKgUnit = precoInput;
+            valorTotal = kgVivo * valorKgUnit;
+        } else {
+            let calc = _calcProdutoPronto(tipoProduto, kgInput, precoInput,
+                document.getElementById(tipoProduto === 'postas' ? 'vRendimentoPostas' : 'vRendimentoEvisc')?.value);
+            if (_origens.length) {
+                // Multi-tanque: kg de cada linha sao VIVO (baixa). O vivo
+                // total manda e o rendimento efetivo sai da relacao
+                // produto/vivo, sem clamp, para as contas fecharem.
+                const kgVivoOrigens = _origens.reduce((s,o) => s + (o.kg || 0), 0);
+                if (kgVivoOrigens > 0)
+                    calc = _calcProdutoPronto(tipoProduto, kgInput, precoInput,
+                        kgInput / kgVivoOrigens * 100, { semClamp: true });
+            }
+            rendimento = calc.rendimento;
+            kgVivo = calc.kgVivo;
+            valorTotal = calc.valorTotal;
+            valorKgUnit = calc.valorKgVivo;
+            kgProdutoCliente = calc.kgProdutoCliente;
+            valorKgProdutoCliente = calc.valorKgProdutoCliente;
+            if (tipoProduto === 'eviscerado') { kgEviscerado = calc.kgEviscerado; valorKgEviscerado = calc.valorKgEviscerado; }
+            if (tipoProduto === 'postas') { kgPostas = calc.kgPostas; valorKgPostas = calc.valorKgPostas; }
+            _resumoObsProduto = _resumoObsProduto(tipoProduto, calc);
+        }
         if (_origens.length) {
             kgVivo = _origens.reduce((s,o) => s + (o.kg || 0), 0);
             qtdPeixes = _origens.reduce((s,o) => s + (o.qtdPeixes || 0), 0);
             pm = qtdPeixes > 0 ? kgVivo / qtdPeixes * 1000 : 0;
+            if (tipoProduto !== 'vivo' && kgVivo > 0) valorKgUnit = valorTotal / kgVivo;
         }
-        if (kgVivo <= 0) { showMessage('Informe os kg vendidos', true); return; }
-        if (valorKgUnit <= 0) { showMessage('Informe o valor por kg', true); return; }
         if (qtdPeixes === 0 && pm > 0) qtdPeixes = Math.round(kgVivo / (pm / 1000));
         if (!_origens.length && kgVivo > 0 && qtdPeixes > 0) pm = kgVivo / qtdPeixes * 1000;
-        valorTotal = kgVivo * valorKgUnit;
         kgProdutoBruto = kgVivo;
         categoria = categorizarPeixe(pm);
-        if (tipoProduto === 'eviscerado') {
-            const ev = _calcEviscerado(kgVivo, valorKgUnit, document.getElementById('vRendimentoEvisc')?.value);
-            rendimento = ev.rendimento; kgEviscerado = ev.kgEviscerado; valorKgEviscerado = ev.valorKgEviscerado;
-            kgProdutoCliente = ev.kgEviscerado; valorKgProdutoCliente = ev.valorKgEviscerado;
-        }
-        if (tipoProduto === 'postas') {
-            const po = _calcPostas(kgVivo, valorKgUnit, document.getElementById('vRendimentoPostas')?.value);
-            rendimento = po.rendimento; kgPostas = po.kgPostas; valorKgPostas = po.valorKgProdutoCliente;
-            kgProdutoCliente = po.kgProdutoCliente; valorKgProdutoCliente = po.valorKgProdutoCliente;
-        }
 
     } else if (tipoProduto === 'file') {
         let kgFile = formatarNumeroReal(document.getElementById('vKgFile')?.value);
@@ -15180,6 +15248,7 @@ function registrarVenda() {
         saveData('lotes', lotes);
     }
 
+    obs = _aplicarResumoObs(obs, _resumoObsProduto); // v27
     let vendas = loadVendas();
     let venda = {
         id: _editId || _idUnicoNumerico(),

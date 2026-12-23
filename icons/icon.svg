@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AquaGestor PRO">
+  <rect width="512" height="512" fill="#0a0f1e"/>
+  <!-- peixe: corpo azul + cauda ciano (mesmo visual dos PNGs, dentro da zona segura maskable) -->
+  <polygon points="338,225 408,152 408,298" fill="#06d6f0"/>
+  <ellipse cx="238" cy="225" rx="118" ry="68" fill="#3b9eff"/>
+  <circle cx="168" cy="208" r="15" fill="#0a0f1e"/>
+  <!-- ondas -->
+  <path d="M110 382 q36 -26 73 0 t73 0 t73 0 t73 0" fill="none" stroke="#06d6f0" stroke-width="11" stroke-linecap="round"/>
+  <path d="M110 414 q36 -26 73 0 t73 0 t73 0 t73 0" fill="none" stroke="#3b9eff" stroke-width="11" stroke-linecap="round"/>
+</svg>

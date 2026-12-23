@@ -7,16 +7,12 @@
      e apenas arquivos do shell. Dados ficam no localStorage + fila de sync. */
 'use strict';
 
-const CACHE = 'aquagestor-v28';
+const CACHE = 'aquagestor-v28-svg';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-192.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -42,7 +38,7 @@ function _isShellFile(url) {
   return path.endsWith('/') ||
     path.endsWith('/index.html') ||
     path.endsWith('/manifest.webmanifest') ||
-    /\/icons\/[^/]+\.png$/.test(path);
+    /\/icons\/[^/]+\.svg$/.test(path);
 }
 
 self.addEventListener('fetch', (event) => {

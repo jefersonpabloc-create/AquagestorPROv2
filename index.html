@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v29: demonstrativo do cliente em imagem PNG e PDF + v28 PWA offline -->
+<!-- v30: peixinho saltando na introducao + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1963,6 +1963,46 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
 @media (hover: none) {
   .card:hover, .kpi-card:hover, .mod-card:hover, .list-item:hover { transform: none !important; }
 }
+
+/* ══ v30 — peixinho saltando na tela de introdução (decorativo) ══ */
+.aq-salto{display:block;margin:0 auto 2px;width:min(272px,78vw);height:auto;overflow:visible}
+.aq-salto .aq-peixe{transform-box:fill-box;transform-origin:center;opacity:0;
+  animation:aqSalto 2.4s ease-in-out infinite;will-change:transform,opacity}
+@keyframes aqSalto{
+  0%  {transform:translate(48px,106px) rotate(-45deg);opacity:0}
+  6%  {transform:translate(59px,92px)  rotate(-42deg);opacity:1}
+  18% {transform:translate(81px,63px)  rotate(-34deg);opacity:1}
+  32% {transform:translate(107px,40px) rotate(-20deg);opacity:1}
+  50% {transform:translate(140px,28px) rotate(0deg);  opacity:1}
+  68% {transform:translate(173px,40px) rotate(20deg); opacity:1}
+  82% {transform:translate(199px,63px) rotate(34deg); opacity:1}
+  94% {transform:translate(221px,92px) rotate(42deg); opacity:1}
+  100%{transform:translate(232px,106px) rotate(45deg);opacity:0}
+}
+/* respingos: gotinhas + ondinhas na saida (esq.) e na entrada (dir.) */
+.aq-salto .aq-respingo{transform-box:fill-box;transform-origin:center;opacity:0}
+.aq-salto .aq-respingo-sai {animation:aqRespingoSai  2.4s ease-out infinite}
+.aq-salto .aq-respingo-entra{animation:aqRespingoEntra 2.4s ease-out infinite}
+@keyframes aqRespingoSai{
+  0%,2%{transform:scale(.4);opacity:0}
+  8%   {transform:scale(1);opacity:.95}
+  22%  {transform:scale(1.5);opacity:0}
+  100% {transform:scale(1.5);opacity:0}
+}
+@keyframes aqRespingoEntra{
+  0%,86%{transform:scale(.4);opacity:0}
+  94%   {transform:scale(1);opacity:.95}
+  100%  {transform:scale(1.35);opacity:0}
+}
+.aq-salto .aq-gota{transform-box:fill-box;transform-origin:center}
+.aq-salto .aq-onda1{animation:aqOnda 3.2s ease-in-out infinite alternate}
+.aq-salto .aq-onda2{animation:aqOnda 3.2s ease-in-out -1.6s infinite alternate-reverse}
+@keyframes aqOnda{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){
+  .aq-salto .aq-peixe{animation:none;opacity:1;transform:translate(140px,46px)}
+  .aq-salto .aq-respingo,.aq-salto .aq-onda1,.aq-salto .aq-onda2{animation:none}
+  .aq-salto .aq-respingo{opacity:0}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -1979,9 +2019,32 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
 ">
   <div style="width:100%;max-width:400px;">
     <!-- Logo -->
-    <div style="text-align:center;margin-bottom:32px;">
+    <div style="text-align:center;margin-bottom:20px;">
+      <!-- v30: peixinho do icone saltando fora d'agua (decorativo) -->
+      <svg class="aq-salto" viewBox="0 0 280 122" role="img" aria-label="Peixinho saltando fora da água" focusable="false">
+        <g class="aq-peixe">
+          <polygon points="-26,0 -52,-20 -52,20" fill="#06d6f0"/>
+          <ellipse cx="0" cy="0" rx="34" ry="19" fill="#3b9eff"/>
+          <circle cx="19" cy="-5" r="4.2" fill="#0a0f1e"/>
+        </g>
+        <rect x="0" y="96" width="280" height="26" fill="rgba(59,158,255,.16)"/>
+        <path class="aq-onda1" d="M-10 97 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#06d6f0" stroke-width="3.4" stroke-linecap="round"/>
+        <path class="aq-onda2" d="M-10 110 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#3b9eff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>
+        <g class="aq-respingo aq-respingo-sai">
+          <ellipse cx="59" cy="97" rx="17" ry="4.4" fill="none" stroke="#06d6f0" stroke-width="2.4"/>
+          <circle class="aq-gota" cx="45" cy="86" r="2.8" fill="#06d6f0"/>
+          <circle class="aq-gota" cx="59" cy="80" r="3.4" fill="#3b9eff"/>
+          <circle class="aq-gota" cx="73" cy="86" r="2.8" fill="#06d6f0"/>
+        </g>
+        <g class="aq-respingo aq-respingo-entra">
+          <ellipse cx="221" cy="97" rx="17" ry="4.4" fill="none" stroke="#06d6f0" stroke-width="2.4"/>
+          <circle class="aq-gota" cx="207" cy="86" r="2.8" fill="#06d6f0"/>
+          <circle class="aq-gota" cx="221" cy="80" r="3.4" fill="#3b9eff"/>
+          <circle class="aq-gota" cx="235" cy="86" r="2.8" fill="#06d6f0"/>
+        </g>
+      </svg>
       <div style="font-size:2.2rem;font-weight:900;letter-spacing:-1px;">
-        🐟 <span style="color:#fff;">Aqua</span><span style="background:linear-gradient(90deg,#3b9eff,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Gestor PRO</span>
+        <span style="color:#fff;">Aqua</span><span style="background:linear-gradient(90deg,#3b9eff,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Gestor PRO</span>
       </div>
       <div style="color:#64748b;font-size:.8rem;margin-top:4px;">Gestão inteligente de piscicultura</div>
     </div>

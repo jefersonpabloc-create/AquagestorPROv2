@@ -1964,10 +1964,10 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   .card:hover, .kpi-card:hover, .mod-card:hover, .list-item:hover { transform: none !important; }
 }
 
-/* ══ v30 — peixinho saltando na tela de introdução (decorativo) ══ */
+/* ══ v32 — peixinho: UM salto só, no splash de abertura ══ */
 .aq-salto{display:block;margin:0 auto 2px;width:min(272px,78vw);height:auto;overflow:visible}
-.aq-salto .aq-peixe{transform-box:fill-box;transform-origin:center;opacity:0;
-  animation:aqSalto 2.4s ease-in-out infinite;will-change:transform,opacity}
+.aq-salto .aq-peixe{transform-box:fill-box;transform-origin:center;opacity:1;
+  transform:translate(140px,46px);will-change:transform,opacity}
 @keyframes aqSalto{
   0%  {transform:translate(48px,106px) rotate(-45deg);opacity:0}
   6%  {transform:translate(59px,92px)  rotate(-42deg);opacity:1}
@@ -1981,8 +1981,7 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
 }
 /* respingos: gotinhas + ondinhas na saida (esq.) e na entrada (dir.) */
 .aq-salto .aq-respingo{transform-box:fill-box;transform-origin:center;opacity:0}
-.aq-salto .aq-respingo-sai {animation:aqRespingoSai  2.4s ease-out infinite}
-.aq-salto .aq-respingo-entra{animation:aqRespingoEntra 2.4s ease-out infinite}
+/* respingos animam só dentro do splash (regras .aq-splash abaixo) */
 @keyframes aqRespingoSai{
   0%,2%{transform:scale(.4);opacity:0}
   8%   {transform:scale(1);opacity:.95}
@@ -1995,8 +1994,7 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   100%  {transform:scale(1.35);opacity:0}
 }
 .aq-salto .aq-gota{transform-box:fill-box;transform-origin:center}
-.aq-salto .aq-onda1{animation:aqOnda 3.2s ease-in-out infinite alternate}
-.aq-salto .aq-onda2{animation:aqOnda 3.2s ease-in-out -1.6s infinite alternate-reverse}
+/* ondas animam só dentro do splash (regras .aq-splash abaixo) */
 @keyframes aqOnda{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
 @media (prefers-reduced-motion:reduce){
   .aq-salto .aq-peixe{animation:none;opacity:1;transform:translate(140px,46px)}
@@ -2017,6 +2015,10 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
 .aq-splash .aq-salto .aq-peixe{animation:aqSalto 1.5s ease-in-out 1 both}
 .aq-splash .aq-respingo-sai{animation:aqRespingoSai 1.5s ease-out 1 both}
 .aq-splash .aq-respingo-entra{animation:aqRespingoEntra 1.5s ease-out 1 both}
+.aq-splash .aq-onda1{animation:aqOnda 3.2s ease-in-out infinite alternate}
+.aq-splash .aq-onda2{animation:aqOnda 3.2s ease-in-out -1.6s infinite alternate-reverse}
+/* logo parada do login (v32: sem salto em loop) */
+.aq-logo-estatica{display:block;margin:0 auto 2px;width:min(180px,60vw);height:auto}
 .aq-splash-nome{font-size:2.2rem;font-weight:900;letter-spacing:-1px;text-align:center}
 .aq-splash-sub{color:#64748b;font-size:.8rem;text-align:center}
 @media (prefers-reduced-motion:reduce){
@@ -2095,28 +2097,16 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   <div style="width:100%;max-width:400px;">
     <!-- Logo -->
     <div style="text-align:center;margin-bottom:20px;">
-      <!-- v30: peixinho do icone saltando fora d'agua (decorativo) -->
-      <svg class="aq-salto" viewBox="0 0 280 122" role="img" aria-label="Peixinho saltando fora da água" focusable="false">
-        <g class="aq-peixe">
+      <!-- v32: logo parada (o salto acontece uma vez, no splash de abertura) -->
+      <svg class="aq-logo-estatica" viewBox="0 0 280 122" role="img" aria-label="Peixinho do AquaGestor" focusable="false">
+        <g transform="translate(140,52)">
           <polygon points="-26,0 -52,-20 -52,20" fill="#06d6f0"/>
           <ellipse cx="0" cy="0" rx="34" ry="19" fill="#3b9eff"/>
           <circle cx="19" cy="-5" r="4.2" fill="#0a0f1e"/>
         </g>
         <rect x="0" y="96" width="280" height="26" fill="rgba(59,158,255,.16)"/>
-        <path class="aq-onda1" d="M-10 97 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#06d6f0" stroke-width="3.4" stroke-linecap="round"/>
-        <path class="aq-onda2" d="M-10 110 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#3b9eff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>
-        <g class="aq-respingo aq-respingo-sai">
-          <ellipse cx="59" cy="97" rx="17" ry="4.4" fill="none" stroke="#06d6f0" stroke-width="2.4"/>
-          <circle class="aq-gota" cx="45" cy="86" r="2.8" fill="#06d6f0"/>
-          <circle class="aq-gota" cx="59" cy="80" r="3.4" fill="#3b9eff"/>
-          <circle class="aq-gota" cx="73" cy="86" r="2.8" fill="#06d6f0"/>
-        </g>
-        <g class="aq-respingo aq-respingo-entra">
-          <ellipse cx="221" cy="97" rx="17" ry="4.4" fill="none" stroke="#06d6f0" stroke-width="2.4"/>
-          <circle class="aq-gota" cx="207" cy="86" r="2.8" fill="#06d6f0"/>
-          <circle class="aq-gota" cx="221" cy="80" r="3.4" fill="#3b9eff"/>
-          <circle class="aq-gota" cx="235" cy="86" r="2.8" fill="#06d6f0"/>
-        </g>
+        <path d="M-10 97 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#06d6f0" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M-10 110 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#3b9eff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>
       </svg>
       <div style="font-size:2.2rem;font-weight:900;letter-spacing:-1px;">
         <span style="color:#fff;">Aqua</span><span style="background:linear-gradient(90deg,#3b9eff,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Gestor PRO</span>
@@ -4872,6 +4862,16 @@ function _tanqueAtivo(t) {
 }
 window._tanqueAtivo = _tanqueAtivo;
 
+// v32: plantel exibido do lote = só tanques ATIVOS, igual à biomassa.
+// Registros antigos despescados com qtdPeixes>0 (fantasma de classificação/
+// despesca antiga) não são peixe vivo e não entram na contagem exibida.
+// Não altera dado gravado nem custo/CA (que já ignoram despescado).
+function _qtdAtivaLote(lote) {
+    return ((lote && lote.tanques) || []).reduce(
+        (s, t) => s + (_tanqueAtivo(t) ? (t.qtdPeixes || 0) : 0), 0);
+}
+window._qtdAtivaLote = _qtdAtivaLote;
+
 // Conferir saldo: venda/mortalidade zerou a contagem ESTIMADA, mas o
 // piscicultor ainda não confirmou se sobrou peixe no tanque. Nesse estado
 // o tanque NÃO está livre: não pode receber povoamento novo nem sumir das
@@ -5598,7 +5598,7 @@ function liberarTanque(numTanque) {
             tanqueRemovido.motivoDespesca = 'ajuste_contagem';
             tanqueRemovido.qtdPeixes = 0;
             tanqueRemovido.ultimaBiomassa = 0;
-            lote.qtdTotal = lote.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+            lote.qtdTotal = _qtdAtivaLote(lote); // v32: só ativos
             // Se não há mais tanques ativos, encerrar o lote
             let ativos = lote.tanques.filter(t => !t.despescado);
             if (ativos.length === 0) {
@@ -6190,7 +6190,7 @@ function renderLotes() {
                         <span style="font-size:.7rem;color:var(--text3);">📅 ${l.dataEstocagem} · ${escHtml(l.cidadeOrigem||'—')}</span>
                     </div>
                     <div style="display:flex;gap:12px;margin-top:5px;font-size:.75rem;flex-wrap:wrap;">
-                        <span>🐟 <strong>${l.qtdTotal}</strong> peixes</span>
+                        <span>🐟 <strong>${_qtdAtivaLote(l)}</strong> peixes</span>
                         <span>⚖️ <strong>${pesoMedioAtual.toFixed(0)}g</strong></span>
                         <span style="color:var(--text2);">📦 <strong>${biomassaTotalProduzida.toFixed(1)} kg</strong> <span style="font-size:.65rem;color:var(--text3);">(${biomassaEstoque.toFixed(1)}kg + ${biomassaVendida.toFixed(1)}kg)</span></span>
                         <span>💰 <strong>R$ ${custos.custoPorKg.toFixed(2)}/kg</strong></span>
@@ -8331,7 +8331,7 @@ function registrarMortalidade() {
     }
     
     // Recalcular qtdTotal sempre a partir dos tanques (evitar dessincronização acumulada)
-    lote.qtdTotal = lote.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+    lote.qtdTotal = _qtdAtivaLote(lote); // v32: só ativos
     
     let historico = loadData("historicoMortalidade") || [];
     historico.push({
@@ -11210,6 +11210,7 @@ function atualizarCurva() {
             // Calcular biomassa total atual
             let biomassaAtual = 0;
             for (let t of lote.tanques) {
+                if (!_tanqueAtivo(t)) continue; // v32: sem biomassa fantasma
                 if (t.ultimaBiomassa) biomassaAtual += t.ultimaBiomassa;
                 else biomassaAtual += (lote.pesoMedioAlevino / 1000) * t.qtdPeixes;
             }
@@ -11218,7 +11219,7 @@ function atualizarCurva() {
             📅 Data estocagem: ${lote.dataEstocagem || 'N/A'}<br>
             📍 Origem: ${escHtml(lote.cidadeOrigem || 'N/A')}<br>
             🏞️ Tanques ativos: ${lote.tanques.filter(t => !t.despescado).length}<br>
-            🐟 População total: ${lote.qtdTotal} peixes<br>
+            🐟 População total: ${_qtdAtivaLote(lote)} peixes<br>
             📦 Biomassa total atual: ${biomassaAtual.toFixed(1)} kg<br>
             📈 Total de biometrias registradas: ${(lote.biometrias || []).length}<br>
             <hr>
@@ -11362,7 +11363,7 @@ function atualizarDashboard() {
     let setEl = (id, v) => { let el = document.getElementById(id); if (el) el.textContent = v; };
 
     // ── Totais básicos ──────────────────────────────────
-    let totalPeixes = lotes.reduce((s,l)=>s+l.qtdTotal, 0);
+    let totalPeixes = lotes.reduce((s,l)=>s+_qtdAtivaLote(l), 0); // v32: sem fantasma despescado
     let totalRacao  = estoque.reduce((s,i)=>s+i.kgTotal, 0);
     setEl("dashPeixes",  totalPeixes.toLocaleString("pt-BR"));
     setEl("dashLotes",   lotes.length);
@@ -12292,7 +12293,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             tanqueDestObj.qtdPeixes = totalQNovo;
             // Biomassa calculada a partir do peso médio ponderado — evita extrapolação
             tanqueDestObj.ultimaBiomassa = (tanqueDestObj.ultimoPesoMedio / 1000) * totalQNovo;
-            loteDestino.qtdTotal = loteDestino.tanques.reduce((s,t) => s+(t.qtdPeixes||0), 0);
+            loteDestino.qtdTotal = _qtdAtivaLote(loteDestino); // v32: só ativos
 
             // Registrar histórico de transferência recebida no lote destino
             if (!loteDestino.transferenciasRecebidas) loteDestino.transferenciasRecebidas = [];
@@ -12395,7 +12396,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
                         _t.despescado = true;
                         _t.motivoDespesca = 'migrado_para_lote_' + loteOrigem.id;
                         _t.dataClassificacao = dataAgora;
-                        _l.qtdTotal = (_l.tanques || []).reduce((s,t) => s + (t.qtdPeixes||0), 0);
+                        _l.qtdTotal = _qtdAtivaLote(_l); // v32: só ativos
                     }
                 }
 
@@ -12470,7 +12471,7 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
         }
     }
     loteOrigem.tanques = Array.from(_tanqMap.values());
-    loteOrigem.qtdTotal = loteOrigem.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+    loteOrigem.qtdTotal = _qtdAtivaLote(loteOrigem); // v32: só ativos
     loteOrigem.biomassaAtual = loteOrigem.tanques.filter(t => !t.despescado).reduce((s, t) => s + (t.ultimaBiomassa || 0), 0);
 
     saveData("lotes", lotes);
@@ -12888,7 +12889,7 @@ function calcularPesoMedioPonderadoLote(lote) {
     let pesoBase = lote.pesoMedioAlevino || 0;
     if (!lote.tanques) return pesoBase;
     for (let t of lote.tanques) {
-        if (t.qtdPeixes <= 0) continue;
+        if (!_tanqueAtivo(t)) continue; // v32: despescado fantasma fora da média
         let peso = t.ultimoPesoMedio || pesoBase;
         somaPesoQtd += peso * t.qtdPeixes;
         totalPeixes  += t.qtdPeixes;
@@ -14273,7 +14274,7 @@ function relEficienciaDesempenho() {
     }
 
     // Seletor de lote
-    let loteOptions = lotes.map(l => `<option value="${l.id}">Lote #${l.id} — ${escHtml(l.cidadeOrigem || 'sem origem')} (${l.qtdTotal} peixes)</option>`).join('');
+    let loteOptions = lotes.map(l => `<option value="${l.id}">Lote #${l.id} — ${escHtml(l.cidadeOrigem || 'sem origem')} (${_qtdAtivaLote(l)} peixes)</option>`).join('');
 
     div.innerHTML = `
     <div class="card" style="padding:16px;">
@@ -14356,7 +14357,7 @@ function renderEficienciaLote() {
     // Peso médio atual
     let ultimaBio = bios.length ? [...bios].sort((a,b) => new Date(b.dataISO||b.data) - new Date(a.dataISO||a.data))[0] : null;
     let pesoAtual = ultimaBio ? ultimaBio.pesoMedio : (lote.pesoMedioAlevino || 50);
-    let qtdAtual  = lote.qtdTotal || 0;
+    let qtdAtual  = _qtdAtivaLote(lote); // v32: cenário sobre peixe vivo
     let caEl = document.getElementById("caSelectRacao");
     let caSel = caEl ? (parseFloat(caEl.value) || 1.4) : 1.4;
 
@@ -15427,7 +15428,7 @@ function _estornarOrigensVendaEmMemoria(venda, lotes) {
                     String(b.observacao || '').includes((d.qtdVenda ?? d.qtd) + ' peixes'));
             });
         }
-        if (mexeu) novo.qtdTotal = novo.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+        if (mexeu) novo.qtdTotal = _qtdAtivaLote(novo); // v32: só ativos
         return novo;
     });
 }
@@ -15750,7 +15751,7 @@ function registrarVenda() {
                 });
             });
 
-            loteAtualizado.qtdTotal = loteAtualizado.tanques.reduce((s,t) => s+(t.qtdPeixes||0), 0);
+            loteAtualizado.qtdTotal = _qtdAtivaLote(loteAtualizado); // v32: só ativos
             return loteAtualizado;
         });
         saveData('lotes', lotesAtualizado);
@@ -16197,7 +16198,7 @@ function excluirVenda(id) {
                                     String(b.observacao || '').includes((d.qtdVenda ?? d.qtd) + ' peixes'));
                             });
                         }
-                        if (mexeu) novo.qtdTotal = novo.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+                        if (mexeu) novo.qtdTotal = _qtdAtivaLote(novo); // v32: só ativos
                         return novo;
                     });
                     saveData('lotes', loteAtualizado);
@@ -18759,7 +18760,7 @@ function _confirmarTanqueVazio(tanqueNum, esvaziado, qtdRestante, pesoRestante) 
                 return corrigido;
             }
         });
-        loteAtualizado.qtdTotal = loteAtualizado.tanques.reduce((s,t) => s+(t.qtdPeixes||0), 0);
+        loteAtualizado.qtdTotal = _qtdAtivaLote(loteAtualizado); // v32: só ativos
         return loteAtualizado;
     });
 
@@ -20867,7 +20868,7 @@ function _migrarTidTanques() {
         }
 
         // Recalcular total do lote
-        lote.qtdTotal = lote.tanques.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+        lote.qtdTotal = _qtdAtivaLote(lote); // v32: só ativos
     }
 
     if (alterou) {

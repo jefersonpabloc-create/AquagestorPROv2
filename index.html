@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v28 PWA: app instalável, offline com sincronização ao voltar a rede -->
+<!-- v29: demonstrativo do cliente em imagem PNG e PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2096,9 +2096,383 @@ window.fecharRelatorio = function() {
   if (sr) sr.innerHTML = '';
   _relHtml = '';
   _relTexto = '';
+  _relDados = null;
 };
 
 var _relTexto = '';   /* versão em texto, para compartilhar via WhatsApp etc. */
+
+/* ══ v29 — Demonstrativo do cliente em IMAGEM (PNG) e PDF de verdade ══
+   Pedido do Jeferson (23/12/2026): além de WhatsApp/texto, salvar o
+   demonstrativo em PDF e enviar como imagem direto da folha de envio.
+   Sem biblioteca externa: PDF manual (texto vetorial, Helvetica,
+   paginação) e PNG desenhado em canvas a partir dos MESMOS dados
+   estruturados do demonstrativo (_relDados) — eviscerado/postas mostram
+   kg/preço do produto, nunca o peso vivo. */
+var _relDados = null;   /* dados estruturados do demonstrativo aberto */
+
+function _demoFmt(n, dec) {
+  return Number(n || 0).toLocaleString('pt-BR', {
+    minimumFractionDigits: (dec == null ? 2 : dec),
+    maximumFractionDigits: (dec == null ? 2 : dec)
+  });
+}
+function _demoNomeArquivo(d, ext) {
+  var nome = String((d && d.nomeCliente) || 'cliente')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'cliente';
+  var data = String((d && d.hoje) || '').replace(/\//g, '-');
+  return 'demonstrativo-' + nome + (data ? '-' + data : '') + '.' + ext;
+}
+/* Texto seguro p/ PDF (WinAnsi/latin1): acentos ficam, emoji/símbolos saem */
+function _demoTxtPdf(s) {
+  return String(s == null ? '' : s)
+    .replace(/\u00a0/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u00b7/g, '.')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[^\x20-\x7e\xa1-\xff]/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+function _demoEscPdf(s) {
+  return _demoTxtPdf(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+}
+
+/* ── PDF manual: A4 retrato, Helvetica, tabela com paginação ──
+   Retorna string latin1 (1 char = 1 byte) pronta p/ Blob. */
+function _gerarPdfDemonstrativo(d) {
+  var W = 595, H = 842, M = 42;               /* A4 em pontos, margem */
+  var cols = [92, 150, 70, 72, 82, 45];       /* Data|Produto|Kg|R$/kg|Total|Status... */
+  /* larguras reais (soma = W-2M = 511): data, produto, kg, preco, total, status, saldo */
+  cols = [70, 118, 58, 62, 78, 62, 63];
+  var xs = [], acc = M;
+  cols.forEach(function (w) { xs.push(acc); acc += w; });
+  var paginas = [], ops = [], y = 0;
+
+  function txt(x, yy, size, bold, cor, s, align) {
+    s = _demoEscPdf(s);
+    if (!s) return;
+    var larg = s.length * size * (bold ? 0.58 : 0.52);
+    if (align === 'r') x = x - larg;
+    else if (align === 'c') x = x - larg / 2;
+    ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + cor +
+             ' rg 1 0 0 1 ' + x.toFixed(1) + ' ' + yy.toFixed(1) +
+             ' Tm (' + s + ') Tj ET');
+  }
+  function ret(x, yy, w, h, cor) {
+    ops.push(cor + ' rg ' + x + ' ' + yy + ' ' + w + ' ' + h + ' re f');
+  }
+  function linha(yy, cor) {
+    ops.push(cor + ' RG 0.7 w ' + M + ' ' + yy + ' m ' + (W - M) + ' ' + yy + ' l S');
+  }
+  var AZUL = '0.11 0.31 0.85', ESCURO = '0.12 0.16 0.23', CINZA = '0.39 0.45 0.55',
+      VERM = '0.73 0.11 0.11', VERDE = '0.09 0.49 0.20', AMBAR = '0.71 0.33 0.04';
+
+  function cabecalho(pag) {
+    y = H - 52;
+    txt(M, y, 17, true, AZUL, d.piscNome || 'Piscicultura');
+    txt(W - M, y, 10, false, CINZA, 'Emitido em: ' + (d.hoje || ''), 'r');
+    y -= 16;
+    txt(M, y, 10, false, CINZA,
+        (d.modo === 'pendentes' ? 'Demonstrativo de Pendências' : 'Demonstrativo de Compras do Cliente') +
+        '  |  Período: ' + (d.periodoStr || ''));
+    txt(W - M, y, 9, false, CINZA, 'AquaGestor PRO', 'r');
+    y -= 10; linha(y, AZUL); y -= 24;
+    txt(M, y, 14, true, AZUL, d.nomeCliente || '');
+    y -= 15;
+    txt(M, y, 9.5, false, ESCURO,
+        'Telefone: ' + (d.telefone || 'Não informado') +
+        '    Cidade: ' + (d.cidade || 'Não informada') +
+        '    Compras: ' + (d.nCompras || 0) +
+        '    Total: ' + _demoFmt(d.totalKg, 1) + ' kg');
+    y -= 22;
+    /* KPIs */
+    var kpis = d.modo === 'pendentes'
+      ? [['Total a Pagar', 'R$ ' + _demoFmt(Math.max(0, d.totalPendente)), VERM],
+         ['Compras em Aberto', String(d.nCompras || 0), AZUL],
+         ['Volume Total', _demoFmt(d.totalKg, 1) + ' kg', AZUL]]
+      : [['Total em Compras', 'R$ ' + _demoFmt(d.totalGeral), VERDE],
+         ['Total Pago', 'R$ ' + _demoFmt(d.totalPago), AZUL],
+         [d.totalPendente > 0 ? 'Saldo Devedor' : 'Sem Pendencias',
+          'R$ ' + _demoFmt(Math.max(0, d.totalPendente)), d.totalPendente > 0 ? VERM : VERDE]];
+    var kw = (W - 2 * M - 16) / 3;
+    kpis.forEach(function (k, i) {
+      var kx = M + i * (kw + 8);
+      ret(kx, y - 34, kw, 42, '0.94 0.97 1');
+      txt(kx + kw / 2, y - 8, 12.5, true, k[2], k[1], 'c');
+      txt(kx + kw / 2, y - 24, 7.5, true, CINZA, k[0].toUpperCase(), 'c');
+    });
+    y -= 58;
+    txt(M, y, 10, true, CINZA,
+        d.modo === 'pendentes' ? 'COMPRAS EM ABERTO' : 'DETALHAMENTO DAS COMPRAS');
+    y -= 8;
+    cabecalhoTabela();
+  }
+  function cabecalhoTabela() {
+    ret(M, y - 16, W - 2 * M, 20, AZUL);
+    var tit = ['Data', 'Produto', 'Kg', 'R$/kg', 'Total', 'Status', 'Saldo Dev.'];
+    tit.forEach(function (t, i) {
+      var right = i >= 2 && i !== 5;
+      txt(right ? xs[i] + cols[i] - 5 : (i === 5 ? xs[i] + cols[i] / 2 : xs[i] + 5),
+          y - 10, 8.5, true, '1 1 1', t, right ? 'r' : (i === 5 ? 'c' : 'l'));
+    });
+    y -= 16;
+  }
+  function rodape(pag, total) {
+    txt(M, 34, 8, false, CINZA, 'Gerado por AquaGestor PRO - ' + (d.piscNome || ''));
+    txt(W - M, 34, 8, false, CINZA,
+        'Data de emissão: ' + (d.hoje || '') + '   |   Página ' + pag + '/' + total, 'r');
+  }
+
+  cabecalho(1);
+  (d.linhas || []).forEach(function (l, i) {
+    if (y < 92) { paginas.push(ops); ops = []; cabecalho(paginas.length + 1); }
+    var rh = 17;
+    if (i % 2 === 1) ret(M, y - rh + 4, W - 2 * M, rh, '0.97 0.98 1');
+    var base = y - 9;
+    txt(xs[0] + 5, base, 9, false, ESCURO, l.data);
+    txt(xs[1] + 5, base, 9, false, ESCURO, l.produto || 'Peixe vivo');
+    txt(xs[2] + cols[2] - 5, base, 9, false, ESCURO, _demoFmt(l.kg, 1), 'r');
+    txt(xs[3] + cols[3] - 5, base, 9, false, ESCURO, 'R$ ' + _demoFmt(l.preco), 'r');
+    txt(xs[4] + cols[4] - 5, base, 9, true, ESCURO, 'R$ ' + _demoFmt(l.total), 'r');
+    txt(xs[5] + cols[5] / 2, base, 8.5, true,
+        l.status === 'Pago' ? VERDE : l.status === 'Parcial' ? AMBAR : VERM, l.status, 'c');
+    txt(xs[6] + cols[6] - 5, base, 9, true, l.saldo > 0 ? VERM : VERDE,
+        l.saldo > 0 ? 'R$ ' + _demoFmt(l.saldo) : '-', 'r');
+    y -= rh;
+  });
+  /* total */
+  if (y < 120) { paginas.push(ops); ops = []; cabecalho(paginas.length + 1); }
+  ret(M, y - 18, W - 2 * M, 22, '0.12 0.16 0.23');
+  txt(xs[0] + 5, y - 11, 9.5, true, '1 1 1', 'TOTAL');
+  txt(xs[2] + cols[2] - 5, y - 11, 9.5, true, '1 1 1', _demoFmt(d.totalKg, 1) + ' kg', 'r');
+  txt(xs[4] + cols[4] - 5, y - 11, 9.5, true, '1 1 1', 'R$ ' + _demoFmt(d.totalGeral), 'r');
+  txt(xs[5] + cols[5] / 2, y - 11, 8.5, true, '0.53 0.94 0.67', 'R$ ' + _demoFmt(d.totalPago), 'c');
+  txt(xs[6] + cols[6] - 5, y - 11, 9.5, true, d.totalPendente > 0 ? '0.97 0.44 0.44' : '0.53 0.94 0.67',
+      d.totalPendente > 0 ? 'R$ ' + _demoFmt(d.totalPendente) : '-', 'r');
+  y -= 44;
+  if (d.totalPendente > 0) {
+    ret(M, y - 30, W - 2 * M, 40, '0.99 0.95 0.95');
+    txt(M + 12, y - 4, 11, true, VERM, 'Situação: Pagamento Pendente');
+    txt(M + 12, y - 20, 9.5, false, '0.49 0.11 0.11',
+        'Saldo devedor de R$ ' + _demoFmt(d.totalPendente) + ' referente ao período selecionado.');
+  } else {
+    ret(M, y - 30, W - 2 * M, 40, '0.94 0.99 0.95');
+    txt(M + 12, y - 4, 11, true, VERDE, 'Situação: Em Dia');
+    txt(M + 12, y - 20, 9.5, false, '0.08 0.32 0.15',
+        'Todas as compras do periodo estão quitadas.');
+  }
+  paginas.push(ops);
+
+  /* monta o arquivo PDF (objetos + xref com offsets exatos) */
+  var objs = [];
+  function obj(corpo) { objs.push(corpo); return objs.length; }
+  var fontReg = obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  var fontBold = obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  var pageIds = [], contentIds = [];
+  paginas.forEach(function (pOps, pi) {
+    var streamOps = pOps.slice();
+    ops = streamOps; /* rodape escreve em ops */
+    rodape(pi + 1, paginas.length);
+    var stream = streamOps.join('\n');
+    contentIds.push(obj('<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream'));
+    pageIds.push(0); /* placeholder, preenchido abaixo */
+  });
+  var pagesId = objs.length + paginas.length + 1;
+  paginas.forEach(function (_, pi) {
+    pageIds[pi] = obj('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + W + ' ' + H +
+      '] /Resources << /Font << /F1 ' + fontReg + ' 0 R /F2 ' + fontBold + ' 0 R >> >>' +
+      ' /Contents ' + contentIds[pi] + ' 0 R >>');
+  });
+  var kids = pageIds.map(function (id) { return id + ' 0 R'; }).join(' ');
+  var pagesReal = obj('<< /Type /Pages /Kids [' + kids + '] /Count ' + paginas.length + ' >>');
+  var catalog = obj('<< /Type /Catalog /Pages ' + pagesReal + ' 0 R >>');
+
+  var out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', offsets = [0];
+  objs.forEach(function (corpo, i) {
+    offsets.push(out.length);
+    out += (i + 1) + ' 0 obj\n' + corpo + '\nendobj\n';
+  });
+  var xrefPos = out.length;
+  out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+  for (var i = 1; i <= objs.length; i++) {
+    out += ('0000000000' + offsets[i]).slice(-10) + ' 00000 n \n';
+  }
+  out += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalog + ' 0 R >>\n' +
+         'startxref\n' + xrefPos + '\n%%EOF';
+  return out;
+}
+
+/* ── PNG em canvas (1080px) a partir dos mesmos dados ── */
+function _desenharPngDemonstrativo(d, canvas) {
+  var W = 1080, M = 56, linhas = d.linhas || [];
+  var H = 560 + linhas.length * 52 + 190;
+  canvas.width = W; canvas.height = H;
+  var c = canvas.getContext('2d');
+  function T(s, x, y, size, bold, cor, align) {
+    c.fillStyle = cor;
+    c.font = (bold ? '800 ' : '400 ') + size + 'px "Segoe UI", Arial, sans-serif';
+    c.textAlign = align || 'left';
+    c.fillText(String(s == null ? '' : s), x, y);
+  }
+  function R(x, y, w, h, cor) { c.fillStyle = cor; c.fillRect(x, y, w, h); }
+  R(0, 0, W, H, '#ffffff');
+  R(0, 0, W, 14, '#1d4ed8');
+  var y = 92;
+  T('🐟 ' + (d.piscNome || 'Piscicultura'), M, y, 44, true, '#1d4ed8');
+  T('Emitido em: ' + (d.hoje || ''), W - M, y - 18, 25, false, '#64748b', 'right');
+  T('AquaGestor PRO', W - M, y + 16, 23, false, '#64748b', 'right');
+  y += 42;
+  T((d.modo === 'pendentes' ? 'Demonstrativo de Pendências' : 'Demonstrativo de Compras do Cliente') +
+    '  ·  Período: ' + (d.periodoStr || ''), M, y, 26, false, '#64748b');
+  y += 26; R(M, y, W - 2 * M, 5, '#1d4ed8'); y += 58;
+  /* caixa do cliente */
+  R(M, y - 44, W - 2 * M, 118, '#eff6ff');
+  T('👤 ' + (d.nomeCliente || ''), M + 24, y + 2, 36, true, '#1d4ed8');
+  T('Telefone: ' + (d.telefone || 'Não informado') + '   ·   Cidade: ' + (d.cidade || 'Não informada') +
+    '   ·   Compras: ' + (d.nCompras || 0) + '   ·   Total: ' + _demoFmt(d.totalKg, 1) + ' kg',
+    M + 24, y + 46, 24, false, '#334155');
+  y += 118;
+  /* KPIs */
+  var kpis = d.modo === 'pendentes'
+    ? [['Total a Pagar', 'R$ ' + _demoFmt(Math.max(0, d.totalPendente)), '#dc2626'],
+       ['Compras em Aberto', String(d.nCompras || 0), '#1d4ed8'],
+       ['Volume Total', _demoFmt(d.totalKg, 1) + ' kg', '#1d4ed8']]
+    : [['Total em Compras', 'R$ ' + _demoFmt(d.totalGeral), '#16a34a'],
+       ['Total Pago', 'R$ ' + _demoFmt(d.totalPago), '#1d4ed8'],
+       [d.totalPendente > 0 ? 'Saldo Devedor' : 'Sem Pendências',
+        'R$ ' + _demoFmt(Math.max(0, d.totalPendente)), d.totalPendente > 0 ? '#dc2626' : '#16a34a']];
+  var kw = (W - 2 * M - 24) / 3;
+  kpis.forEach(function (k, i) {
+    var kx = M + i * (kw + 12);
+    R(kx, y, kw, 104, '#f8fafc');
+    T(k[1], kx + kw / 2, y + 48, 32, true, k[2], 'center');
+    T(k[0].toUpperCase(), kx + kw / 2, y + 84, 19, true, '#64748b', 'center');
+  });
+  y += 140;
+  T(d.modo === 'pendentes' ? '⏳ COMPRAS EM ABERTO' : '📋 DETALHAMENTO DAS COMPRAS',
+    M, y, 24, true, '#475569');
+  y += 18;
+  /* tabela */
+  var cols = [132, 238, 104, 118, 148, 112, 116]; /* soma 968 = W-2M */
+  var xs = [], acc = M;
+  cols.forEach(function (w) { xs.push(acc); acc += w; });
+  R(M, y, W - 2 * M, 48, '#1d4ed8');
+  ['Data', 'Produto', 'Kg', 'R$/kg', 'Total', 'Status', 'Saldo Dev.'].forEach(function (t, i) {
+    var right = i >= 2 && i !== 5;
+    T(t, right ? xs[i] + cols[i] - 10 : (i === 5 ? xs[i] + cols[i] / 2 : xs[i] + 10),
+      y + 33, 21, true, '#ffffff', right ? 'right' : (i === 5 ? 'center' : 'left'));
+  });
+  y += 48;
+  linhas.forEach(function (l, i) {
+    if (i % 2 === 1) R(M, y, W - 2 * M, 52, '#f8fafc');
+    var base = y + 35;
+    T(l.data, xs[0] + 10, base, 23, false, '#1e293b');
+    T(l.produto || 'Peixe vivo', xs[1] + 10, base, 22, false, '#1e293b');
+    T(_demoFmt(l.kg, 1), xs[2] + cols[2] - 10, base, 23, false, '#1e293b', 'right');
+    T('R$ ' + _demoFmt(l.preco), xs[3] + cols[3] - 10, base, 23, false, '#1e293b', 'right');
+    T('R$ ' + _demoFmt(l.total), xs[4] + cols[4] - 10, base, 23, true, '#1e293b', 'right');
+    T(l.status, xs[5] + cols[5] / 2, base, 21, true,
+      l.status === 'Pago' ? '#15803d' : l.status === 'Parcial' ? '#b45309' : '#b91c1c', 'center');
+    T(l.saldo > 0 ? 'R$ ' + _demoFmt(l.saldo) : '—', xs[6] + cols[6] - 10, base, 23, true,
+      l.saldo > 0 ? '#b91c1c' : '#15803d', 'right');
+    y += 52;
+  });
+  R(M, y, W - 2 * M, 56, '#1e293b');
+  T('TOTAL', xs[0] + 10, y + 38, 24, true, '#ffffff');
+  T(_demoFmt(d.totalKg, 1) + ' kg', xs[2] + cols[2] - 10, y + 38, 24, true, '#ffffff', 'right');
+  T('R$ ' + _demoFmt(d.totalGeral), xs[4] + cols[4] - 10, y + 38, 24, true, '#ffffff', 'right');
+  T('R$ ' + _demoFmt(d.totalPago), xs[5] + cols[5] / 2, y + 38, 21, true, '#86efac', 'center');
+  T(d.totalPendente > 0 ? 'R$ ' + _demoFmt(d.totalPendente) : '—',
+    xs[6] + cols[6] - 10, y + 38, 24, true, d.totalPendente > 0 ? '#f87171' : '#86efac', 'right');
+  y += 56 + 34;
+  if (d.totalPendente > 0) {
+    R(M, y, W - 2 * M, 96, '#fef2f2');
+    T('⏳ Situação: Pagamento Pendente', M + 24, y + 40, 27, true, '#dc2626');
+    T('Saldo devedor de R$ ' + _demoFmt(d.totalPendente) + ' referente ao período selecionado.',
+      M + 24, y + 76, 24, false, '#7f1d1d');
+  } else {
+    R(M, y, W - 2 * M, 96, '#f0fdf4');
+    T('✅ Situação: Em Dia', M + 24, y + 40, 27, true, '#16a34a');
+    T('Todas as compras do período estão quitadas.', M + 24, y + 76, 24, false, '#14532d');
+  }
+  y += 96 + 44;
+  T('Gerado por AquaGestor PRO — ' + (d.piscNome || ''), M, y, 21, false, '#94a3b8');
+  T('Data de emissão: ' + (d.hoje || ''), W - M, y, 21, false, '#94a3b8', 'right');
+  return canvas;
+}
+
+/* Compartilha arquivo (Web Share nível 2) ou baixa como fallback */
+function _compartilharArquivoDemo(blob, nomeArq, titulo) {
+  function baixar() {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = nomeArq;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    if (typeof showMessage === 'function')
+      showMessage('📥 Arquivo gerado: ' + nomeArq, 'success');
+  }
+  try {
+    var file = new File([blob], nomeArq, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ title: titulo, files: [file] }).catch(function (err) {
+        if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return;
+        baixar();
+      });
+      return;
+    }
+  } catch (e) { /* cai para download */ }
+  baixar();
+}
+
+window._shareImagem = function () {
+  _fecharShare();
+  if (!_relDados) {
+    if (typeof showMessage === 'function')
+      showMessage('❌ Gere o demonstrativo de novo para enviar como imagem.', true);
+    return;
+  }
+  try {
+    var canvas = _desenharPngDemonstrativo(_relDados, document.createElement('canvas'));
+    var nome = _demoNomeArquivo(_relDados, 'png');
+    if (canvas.toBlob) {
+      canvas.toBlob(function (blob) {
+        if (blob) _compartilharArquivoDemo(blob, nome, 'Demonstrativo');
+        else if (typeof showMessage === 'function')
+          showMessage('❌ Não consegui gerar a imagem.', true);
+      }, 'image/png');
+    } else {
+      var bin = atob(canvas.toDataURL('image/png').split(',')[1]);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      _compartilharArquivoDemo(new Blob([bytes], { type: 'image/png' }), nome, 'Demonstrativo');
+    }
+  } catch (e) {
+    if (typeof showMessage === 'function')
+      showMessage('❌ Erro ao gerar imagem: ' + e.message, true);
+  }
+};
+
+window._sharePdf = function () {
+  _fecharShare();
+  if (!_relDados) {
+    if (typeof showMessage === 'function')
+      showMessage('❌ Gere o demonstrativo de novo para salvar em PDF.', true);
+    return;
+  }
+  try {
+    var pdf = _gerarPdfDemonstrativo(_relDados);
+    var bytes = new Uint8Array(pdf.length);
+    for (var i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xff;
+    _compartilharArquivoDemo(new Blob([bytes], { type: 'application/pdf' }),
+      _demoNomeArquivo(_relDados, 'pdf'), 'Demonstrativo');
+  } catch (e) {
+    if (typeof showMessage === 'function')
+      showMessage('❌ Erro ao gerar PDF: ' + e.message, true);
+  }
+};
+
 
 /* Menu de compartilhamento.
    Construído com a API do DOM (sem concatenar HTML): elimina erros de
@@ -2149,6 +2523,8 @@ window.compartilharRelatorio = function() {
 
   painel.appendChild(puxador); painel.appendChild(tit); painel.appendChild(sub);
   painel.appendChild(bt('💬','Enviar por WhatsApp / outro app','Recomendado — funciona sempre', window._shareTexto, true));
+  painel.appendChild(bt('📷','Enviar como imagem','PNG do demonstrativo — compartilha ou baixa', window._shareImagem));
+  painel.appendChild(bt('📄','Salvar em PDF','PDF gerado no aparelho — compartilha ou baixa', window._sharePdf));
   painel.appendChild(bt('📋','Copiar texto','Cole onde quiser', window._shareCopiar));
   painel.appendChild(bt('📄','Salvar como arquivo','Pode não funcionar no aplicativo instalado', window._shareArquivo));
   painel.appendChild(bt('🖨️','Imprimir / Salvar PDF','Usa a impressão do Android', window._shareImprimir));
@@ -16207,6 +16583,27 @@ ${'─'.repeat(28)}
 ${_resumoTxt}
 
 _Documento gerado pelo AquaGestor PRO_`;
+
+    // v29: dados estruturados p/ imagem PNG e PDF (produto do cliente, nunca o vivo)
+    _relDados = {
+        piscNome: piscNome, nomeCliente: nomeCliente, modo: modo,
+        telefone: ultimaVenda?.telefone || '', cidade: ultimaVenda?.cidade || '',
+        periodoStr: periodoStr, hoje: hoje, nCompras: todasVendas.length,
+        totalKg: totalKg, totalGeral: totalGeral, totalPago: totalPago,
+        totalPendente: totalPendente,
+        linhas: todasVendas.map(v => ({
+            data: v.data ? new Date(v.data+'T12:00:00').toLocaleDateString('pt-BR') : '—',
+            produto: v.tipoProduto === 'eviscerado' ? 'Peixe eviscerado'
+                   : v.tipoProduto === 'postas' ? 'Peixe em postas'
+                   : v.tipoProduto === 'file' ? 'Filé'
+                   : v.tipoProduto === 'saco' ? 'Peixe em saco' : 'Peixe vivo',
+            kg: _kgClienteVenda(v), preco: _valorKgClienteVenda(v),
+            total: v.valorTotal || 0,
+            status: v.pago === 'pago' ? 'Pago' : v.pago === 'parcial' ? 'Parcial' : 'Pendente',
+            saldo: v.pago === 'parcial' ? (v.valorTotal||0) - (v.valorPago||0)
+                 : v.pago === 'pendente' ? (v.valorTotal||0) : 0
+        }))
+    };
 
     window.mostrarRelatorio(htmlRelatorio, nomeCliente);
     showMessage('📄 Demonstrativo gerado! Toque em Compartilhar para abrir no Chrome.', 'success');

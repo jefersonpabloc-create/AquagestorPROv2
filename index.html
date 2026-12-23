@@ -9816,7 +9816,7 @@ function relBarrasSVG(dados, opts) {
     const mE = 46, mD = 10, mT = 14, mB = 42;     // margens
     const gw = larg - mE - mD, gh = alt - mT - mB; // área do gráfico
     const vals = dados.map(d => +d.valor || 0);
-    const max = Math.max(...vals, 1);
+    const max = Math.max(...vals, 1, opts.meta ? opts.meta * 1.02 : 0); // v25: meta cabe no gráfico
     // Escala "redonda" para o topo (evita eixo com números quebrados)
     const passo = Math.pow(10, Math.floor(Math.log10(max))) / 2 || 1;
     const topo = Math.max(passo, Math.ceil(max / passo) * passo);
@@ -9862,6 +9862,14 @@ function relBarrasSVG(dados, opts) {
             text-anchor="middle" font-size="10.5" fill="#94A3B8">${escHtml(d.rotulo)}</text>`;
     });
 
+    // v25: linha de meta opcional (ex.: 8.000 kg/mês)
+    if (opts.meta > 0 && topo > 0) {
+        const yMeta = mT + gh - (opts.meta / topo) * gh;
+        svg += `<line x1="${mE}" y1="${yMeta.toFixed(1)}" x2="${larg - mD}" y2="${yMeta.toFixed(1)}"
+            stroke="#ef4444" stroke-width="1.6" stroke-dasharray="6,4"/>`;
+        svg += `<text x="${larg - mD}" y="${(yMeta - 5).toFixed(1)}" text-anchor="end"
+            font-size="11" font-weight="700" fill="#ef4444">${escHtml(opts.metaLabel || ('Meta ' + Math.round(opts.meta).toLocaleString('pt-BR')))}</text>`;
+    }
     // Eixo de base
     svg += `<line x1="${mE}" y1="${mT + gh}" x2="${larg - mD}" y2="${mT + gh}"
         stroke="rgba(148,163,184,.4)" stroke-width="1"/>`;
@@ -16389,7 +16397,7 @@ function _chartSVG(alvo, cfg) {
             const ds = dss[0];
             box.innerHTML = relBarrasSVG(
                 labels.map((l, i) => ({ rotulo: l, valor: num((ds.data || [])[i]), cor: corDe(ds, i) })),
-                { altura, tituloY: ds.label || '' });
+                { altura, tituloY: ds.label || '', meta: (cfg.options && cfg.options._meta) || 0, metaLabel: (cfg.options && cfg.options._metaLabel) || '' }); // v25
         }
         return { destroy(){}, update(){} };   // devolve algo "parecido com Chart"
     } catch(e) {
@@ -18565,86 +18573,135 @@ function salvarCapital2() {
     showMessage('💾 Capital salvo!');
 }
 
-// ── Projeção (seção unificada) ─────────────────────────────────────
-function calcularProjecao2() {
-    let receitaMes  = parseFloat(document.getElementById('projReceita2')?.value) || 0;
-    let custoMes    = parseFloat(document.getElementById('projCusto2')?.value) || 0;
-    let meses       = parseInt(document.getElementById('projMeses2')?.value) || 12;
-    let crescimento = parseFloat(document.getElementById('projCrescimento2')?.value) || 0;
 
-    let dividas = loadDividas();
-    let hoje = new Date();
-    let labels = [], lucros = [], caixas = [], divSaldos = [];
-    let caixaAcum = (typeof _saldoCapitalReal==='function' && _saldoCapitalReal()!==null) ? _saldoCapitalReal() : 0; // v22 parte do caixa real
-    let dividaAtual = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-
-    for (let i = 0; i < meses; i++) {
-        let dt = new Date(hoje.getFullYear(), hoje.getMonth()+i, 1);
-        let r = receitaMes * Math.pow(1+crescimento/100, i);
-        let parcelasMes2 = 0;
-        dividas.forEach(d => {
-            if (d.quitada) return;
-            _parcelasArr(d).forEach(p => {
-                if (p.paga) return;
-                let pdt = new Date(p.vencimento+'T12:00:00');
-                const _mesParc = (pdt < new Date(hoje.getFullYear(), hoje.getMonth(), 1)) ? 0 : null; // atrasada cai no 1º mês
-                if ((_mesParc===0 && i===0) || (pdt.getMonth()===dt.getMonth() && pdt.getFullYear()===dt.getFullYear())) parcelasMes2 += p.valor;
-            });
-        });
-        let lucroMes = r - custoMes - parcelasMes2;
-        caixaAcum += lucroMes;
-        dividaAtual -= parcelasMes2;
-        labels.push(dt.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}));
-        lucros.push(parseFloat(lucroMes.toFixed(2)));
-        caixas.push(parseFloat(caixaAcum.toFixed(2)));
-        divSaldos.push(Math.max(0, parseFloat(dividaAtual.toFixed(2))));
+// ── v25: Projeção de produção (vendas reais + peixe ficando pronto) ──
+// Substitui o formulário manual de receita/custo (que gerava lucro
+// negativo fictício). Tudo automático dos dados do app.
+//
+// REGRAS DA PROJEÇÃO (simples e documentadas):
+//  • Passado: soma de kgVendidos das vendas nos últimos 6 meses,
+//    incluindo o mês atual parcial (rotulado com *).
+//  • Futuro: próximos 9 meses, só dos tanques/lotes ATUAIS (sem
+//    povoamentos futuros — por isso o fim do gráfico cai se não povoar).
+//  • Cada tanque cresce pela curva de GPD do próprio app (obterGPD),
+//    em passos mensais de 30 dias, a partir do peso médio exibido
+//    (_pesoMedioExibidoTanque: última biometria ou último peso médio).
+//  • Despesca gradual conforme o peso médio entra na faixa de venda:
+//    800–949 g despesca 25% do restante/mês; 950–1.099 g, 40%;
+//    1.100–1.299 g, 60%; ≥1.300 g, 100%. O restante diminui a cada
+//    mês, então a biomassa NUNCA é contada duas vezes: o total
+//    projetado ≈ biomassa final esperada dos lotes atuais.
+//  • Mortalidade leve de 0,5%/mês sobre o restante (conservador).
+//  • Meta de referência: 8.000 kg/mês (linha vermelha tracejada).
+const _PROJ_META_KG = 8000;
+function _projDataVenda(v) {
+    const bruto = v && (v.dataISO || v.data);
+    if (!bruto) return null;
+    let d = new Date(bruto);
+    if (isNaN(d) && typeof bruto === 'string' && bruto.includes('/')) {
+        const p = bruto.split('/'); // dd/mm/aaaa
+        if (p.length === 3) d = new Date(+p[2], +p[1] - 1, +p[0]);
     }
-
-    let div = document.getElementById('resultadoProjecao2');
+    return isNaN(d) ? null : d;
+}
+function _projecaoProducao(vendas, lotes, hoje) {
+    hoje = hoje || new Date();
+    const _meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    const rotulo = dt => _meses[dt.getMonth()] + '/' + String(dt.getFullYear()).slice(2);
+    // Passado: 6 meses incluindo o atual
+    const passado = [];
+    for (let i = 5; i >= 0; i--) {
+        const dt = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        passado.push({ ano: dt.getFullYear(), mes: dt.getMonth(), rotulo: rotulo(dt) + (i === 0 ? '*' : ''), kg: 0, atual: i === 0 });
+    }
+    (vendas || []).forEach(v => {
+        const d = _projDataVenda(v); if (!d) return;
+        const alvo = passado.find(m => m.ano === d.getFullYear() && m.mes === d.getMonth());
+        if (alvo) alvo.kg += (+v.kgVendidos || 0);
+    });
+    // Futuro: 9 meses a partir do mês que vem
+    const futuro = [];
+    for (let i = 1; i <= 9; i++) {
+        const dt = new Date(hoje.getFullYear(), hoje.getMonth() + i, 1);
+        futuro.push({ ano: dt.getFullYear(), mes: dt.getMonth(), rotulo: rotulo(dt), kg: 0 });
+    }
+    const fracaoDespesca = peso => peso >= 1300 ? 1 : peso >= 1100 ? 0.6 : peso >= 950 ? 0.4 : peso >= 800 ? 0.25 : 0;
+    (lotes || []).forEach(lote => {
+        (lote.tanques || []).forEach(tanque => {
+            let qtd = +tanque.qtdPeixes || 0;
+            if (qtd <= 0) return;
+            let peso = (typeof _pesoMedioExibidoTanque === 'function')
+                ? _pesoMedioExibidoTanque(lote, tanque)
+                : (tanque.ultimoPesoMedio || lote.pesoMedioAlevino || 5);
+            peso = +peso || 5;
+            for (let i = 0; i < futuro.length && qtd > 0.5; i++) {
+                // cresce 30 dias pela curva do app, depois despesca a fração do mês
+                const gpd = (typeof obterGPD === 'function') ? obterGPD(peso) : Math.max(0.1, peso * 0.01);
+                peso += gpd * 30;
+                qtd *= 0.995; // mortalidade leve 0,5%/mês
+                const frac = fracaoDespesca(peso);
+                if (frac > 0) {
+                    const colhidos = qtd * frac;
+                    futuro[i].kg += colhidos * peso / 1000;
+                    qtd -= colhidos;
+                }
+            }
+        });
+    });
+    passado.forEach(m => m.kg = Math.round(m.kg));
+    futuro.forEach(m => m.kg = Math.round(m.kg));
+    const fechados = passado.slice(0, 5).slice(-4); // últimos 4 meses fechados
+    const media4 = fechados.length ? Math.round(fechados.reduce((s, m) => s + m.kg, 0) / fechados.length) : 0;
+    const pronto3 = futuro.slice(0, 3).reduce((s, m) => s + m.kg, 0);
+    let buraco = null;
+    futuro.forEach(m => { if (!buraco || m.kg < buraco.kg) buraco = m; });
+    if (buraco && buraco.kg >= _PROJ_META_KG / 2) buraco = null; // só é buraco abaixo de meia meta
+    return { passado, futuro, vendidoAtual: passado[5].kg, media4, pronto3, buraco, meta: _PROJ_META_KG };
+}
+function _renderProjecaoProducao(sufixo) {
+    const fmtKg = v => Math.round(v).toLocaleString('pt-BR') + ' kg';
+    let dados;
+    try {
+        dados = _projecaoProducao(
+            (typeof loadVendas === 'function' ? loadVendas() : []) || [],
+            (typeof loadData === 'function' ? loadData('lotes') : []) || [],
+            new Date());
+    } catch (e) { console.warn('[Projeção v25]', e.message); return; }
+    const div = document.getElementById('resultadoProjecao' + sufixo);
     if (div) {
-        let lucroTotal = lucros.reduce((s,v)=>s+v,0);
-        let caixaFinal = caixas[caixas.length-1] || 0;
         div.innerHTML = `<div class="fin-kpi-grid">
-            <div class="fin-kpi verde"><div class="fin-kpi-val">${fmtR$(lucroTotal)}</div><div class="fin-kpi-lbl">Lucro ${meses} meses</div></div>
-            <div class="fin-kpi azul"><div class="fin-kpi-val">${fmtR$(caixaFinal)}</div><div class="fin-kpi-lbl">Caixa projetado</div></div>
+            <div class="fin-kpi verde"><div class="fin-kpi-val">${fmtKg(dados.vendidoAtual)}</div><div class="fin-kpi-lbl">Vendido no mês atual (parcial)</div></div>
+            <div class="fin-kpi azul"><div class="fin-kpi-val">${fmtKg(dados.media4)}</div><div class="fin-kpi-lbl">Média dos últimos 4 meses fechados</div></div>
+            <div class="fin-kpi amber"><div class="fin-kpi-val">${fmtKg(dados.pronto3)}</div><div class="fin-kpi-lbl">Peixe pronto nos próximos 3 meses</div></div>
+            <div class="fin-kpi ${dados.buraco ? 'amber' : 'verde'}"><div class="fin-kpi-val">${dados.buraco ? escHtml(dados.buraco.rotulo) + ' · ' + fmtKg(dados.buraco.kg) : 'Sem buraco'}</div><div class="fin-kpi-lbl">${dados.buraco ? '⚠️ Mês do buraco (menor projeção)' : 'Menor projeção acima de meia meta'}</div></div>
         </div>`;
     }
-
-    let dividaOriginal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-    let pqDiv = document.getElementById('prazoQuitacao2');
-    if (pqDiv) {
-        if (dividaOriginal <= 0) {
-            pqDiv.innerHTML = `<div class="alerta-auto ok">✅ Sem dívidas ativas.</div>`;
-        } else {
-            let mesesQ = 0, saldoTemp = dividaOriginal;
-            for (let i = 0; i < 60 && saldoTemp > 0; i++) {
-                let dt = new Date(hoje.getFullYear(), hoje.getMonth()+i, 1);
-                dividas.forEach(d => { if(d.quitada) return; _parcelasArr(d).forEach(p => {
-                    if(p.paga) return;
-                    let pdt = new Date(p.vencimento+'T12:00:00');
-                    if(pdt.getMonth()===dt.getMonth() && pdt.getFullYear()===dt.getFullYear()) saldoTemp -= p.valor;
-                }); });
-                mesesQ = i+1; if(saldoTemp <= 0) break;
-            }
-            pqDiv.innerHTML = `<div class="alerta-auto info">🏦 Quitação estimada em <strong>${mesesQ} meses</strong> (${fmtR$(dividaOriginal)})</div>`;
-        }
-    }
-
-    destroyChart('projecao2');
-    let cvs = document.getElementById('graficoProjecao2');
+    const labels = dados.passado.map(m => m.rotulo).concat(dados.futuro.map(m => m.rotulo));
+    const valores = dados.passado.map(m => m.kg).concat(dados.futuro.map(m => m.kg));
+    const cores = dados.passado.map(m => m.atual ? 'rgba(34,197,94,.45)' : '#22c55e')
+        .concat(dados.futuro.map(() => '#f59e0b'));
+    destroyChart('projecao' + sufixo);
+    const cvs = document.getElementById('graficoProjecao' + sufixo);
     if (cvs) {
-        _charts['projecao2'] = _chartSVG(cvs, {
-            type:'line',
-            data:{ labels, datasets:[
-                { label:'Lucro mensal', data:lucros, borderColor:'#15803d', backgroundColor:'#dcfce755', fill:true, tension:.3, borderWidth:2 },
-                { label:'Saldo caixa acum.', data:caixas, borderColor:'#0a7ea4', backgroundColor:'transparent', tension:.3, borderWidth:2, borderDash:[5,3] },
-                { label:'Saldo dívidas', data:divSaldos, borderColor:'#c2410c', backgroundColor:'transparent', tension:.3, borderWidth:2, borderDash:[4,4] }
-            ]},
-            options:{ responsive:true, plugins:{legend:{position:'top',labels:{font:{size:10},boxWidth:10}}},
-                scales:{ y:{ ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')}, beginAtZero:false } } }
+        _charts['projecao' + sufixo] = _chartSVG(cvs, {
+            type: 'bar',
+            data: { labels, datasets: [{ label: 'kg', data: valores, backgroundColor: cores, borderColor: cores }] },
+            options: { _altura: 260, _meta: dados.meta, _metaLabel: 'Meta 8.000 kg/mês' }
         });
     }
+    const tab = document.getElementById('prazoQuitacao' + sufixo);
+    if (tab) {
+        const linha = (m, tipo, cor) => `<div class="simul-row"><span>${escHtml(m.rotulo)} — ${tipo}</span><strong style="color:${cor}">${fmtKg(m.kg)}</strong></div>`;
+        tab.innerHTML = `<div class="card"><div class="card-title">📋 MÊS A MÊS</div>`
+            + dados.passado.map(m => linha(m, m.atual ? 'vendido (parcial)' : 'vendido', '#22c55e')).join('')
+            + dados.futuro.map(m => linha(m, 'peixe ficando pronto', '#f59e0b')).join('')
+            + `<small style="display:block;margin-top:8px;opacity:.75;">⚠️ A projeção usa só os lotes atuais, crescendo pela curva do app, com despesca gradual a partir de 800 g. Povoamentos futuros não entram — sem povoar todo mês, o fim do gráfico cai. É estimativa para planejar, não venda garantida.</small></div>`;
+    }
 }
+window._projecaoProducao = _projecaoProducao;
+
+// ── Projeção (seção unificada) — v25 ───────────────────────────────
+function calcularProjecao2() { _renderProjecaoProducao('2'); }
 
 // ── Pró-labore inteligente (seção unificada) ───────────────────────
 function executarSimulacao2() {
@@ -18882,97 +18939,8 @@ function salvarCapital() {
     showMessage('💾 Capital salvo com sucesso!');
 }
 
-// ── Projeção Financeira ───────────────────────────────────────────────
-function calcularProjecao() {
-    let receitaMes   = parseFloat(document.getElementById('projReceita')?.value) || 0;
-    let custoMes     = parseFloat(document.getElementById('projCusto')?.value) || 0;
-    let meses        = parseInt(document.getElementById('projMeses')?.value) || 12;
-    let crescimento  = parseFloat(document.getElementById('projCrescimento')?.value) || 0;
-
-    let dividas = loadDividas();
-    let hoje = new Date();
-
-    // Projeção mês a mês
-    let labels = [], lucros = [], caixas = [], divSaldos = [];
-    let caixaAcum = 0;
-    let dividaAtual = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-
-    for (let i = 0; i < meses; i++) {
-        let dt = new Date(hoje.getFullYear(), hoje.getMonth()+i, 1);
-        let r = receitaMes * Math.pow(1+crescimento/100, i);
-        let c = custoMes;
-        // Parcelas do mês
-        let parcelasMes = 0;
-        dividas.forEach(d => {
-            if (d.quitada) return;
-            _parcelasArr(d).forEach(p => {
-                if (p.paga) return;
-                let pdt = new Date(p.vencimento+'T12:00:00');
-                if (pdt.getMonth()===dt.getMonth() && pdt.getFullYear()===dt.getFullYear()) parcelasMes += p.valor;
-            });
-        });
-        let lucroMes = r - c - parcelasMes;
-        caixaAcum += lucroMes;
-        dividaAtual -= parcelasMes;
-        labels.push(dt.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}));
-        lucros.push(parseFloat(lucroMes.toFixed(2)));
-        caixas.push(parseFloat(caixaAcum.toFixed(2)));
-        divSaldos.push(Math.max(0, parseFloat(dividaAtual.toFixed(2))));
-    }
-
-    // HTML resultado
-    let div = document.getElementById('resultadoProjecao');
-    if (div) {
-        let lucroTotal = lucros.reduce((s,v)=>s+v,0);
-        let caixaFinal = caixas[caixas.length-1] || 0;
-        div.innerHTML = `<div class="fin-kpi-grid">
-            <div class="fin-kpi verde"><div class="fin-kpi-val">${fmtR$(lucroTotal)}</div><div class="fin-kpi-lbl">Lucro ${meses} meses</div></div>
-            <div class="fin-kpi azul"><div class="fin-kpi-val">${fmtR$(caixaFinal)}</div><div class="fin-kpi-lbl">Caixa projetado</div></div>
-        </div>`;
-    }
-
-    // Prazo quitação
-    let prazoDiv = document.getElementById('prazoQuitacao');
-    if (prazoDiv) {
-        let dividaOriginal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-        let mesesQuitacao = 0;
-        let saldoTemp = dividaOriginal;
-        for (let i = 0; i < 60 && saldoTemp > 0; i++) {
-            let dt = new Date(hoje.getFullYear(), hoje.getMonth()+i, 1);
-            dividas.forEach(d => {
-                if (d.quitada) return;
-                _parcelasArr(d).forEach(p => {
-                    if (p.paga) return;
-                    let pdt = new Date(p.vencimento+'T12:00:00');
-                    if (pdt.getMonth()===dt.getMonth() && pdt.getFullYear()===dt.getFullYear()) saldoTemp -= p.valor;
-                });
-            });
-            mesesQuitacao = i+1;
-            if (saldoTemp <= 0) break;
-        }
-        if (dividaOriginal <= 0) {
-            prazoDiv.innerHTML = `<div class="alerta-auto ok">✅ Sem dívidas ativas. Operação livre!</div>`;
-        } else {
-            prazoDiv.innerHTML = `<div class="alerta-auto info">🏦 Previsão de quitação de dívidas: <strong>${mesesQuitacao} meses</strong> (${fmtR$(dividaOriginal)} total)</div>`;
-        }
-    }
-
-    // Gráfico projeção
-    destroyChart('projecao');
-    let cvs = document.getElementById('graficoProjecao');
-    if (cvs) {
-        _charts['projecao'] = _chartSVG(cvs, {
-            type:'line',
-            data:{ labels, datasets:[
-                { label:'Lucro mensal', data:lucros, borderColor:'#15803d', backgroundColor:'#dcfce755', fill:true, tension:.3, borderWidth:2 },
-                { label:'Saldo caixa acum.', data:caixas, borderColor:'#0a7ea4', backgroundColor:'transparent', tension:.3, borderWidth:2, borderDash:[5,3] },
-                { label:'Saldo dívidas', data:divSaldos, borderColor:'#c2410c', backgroundColor:'transparent', tension:.3, borderWidth:2, borderDash:[4,4] }
-            ]},
-            options:{ responsive:true, plugins:{legend:{position:'top',labels:{font:{size:10},boxWidth:10}}},
-                scales:{ y:{ ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')}, beginAtZero:false } } }
-        });
-    }
-}
+// ── Projeção de produção — v25 ────────────────────────────────────────
+function calcularProjecao() { _renderProjecaoProducao(''); }
 
 // ── Pró-labore Inteligente ────────────────────────────────────────────
 function executarSimulacao() {
@@ -19561,14 +19529,9 @@ window.addEventListener('popstate', function(e) {
     <!-- ABA: Projeção Financeira -->
     <div id="estPane_projecao" class="hidden">
         <div class="card" style="border-left:3px solid var(--blue);">
-            <div class="card-title">📈 CONFIGURAR PROJEÇÃO</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <div class="field"><label>Previsão de receita mensal (R$)</label><input type="number" id="projReceita" placeholder="ex: 50000" step="0.01"></div>
-                <div class="field"><label>Custo operacional mensal (R$)</label><input type="number" id="projCusto" placeholder="ex: 20000" step="0.01"></div>
-                <div class="field"><label>Meses para projetar</label><input type="number" id="projMeses" placeholder="ex: 12" min="1" max="36" value="12"></div>
-                <div class="field"><label>Taxa de crescimento (% a.m.)</label><input type="number" id="projCrescimento" placeholder="ex: 5" step="0.1"></div>
-            </div>
-            <button onclick="calcularProjecao()" class="btn-success btn-sm">📈 Gerar Projeção</button>
+            <div class="card-title">🐟 VENDAS × PEIXE FICANDO PRONTO</div>
+            <small>Automático dos dados do app: <strong style="color:#22c55e;">verde = kg vendido</strong> (mês atual parcial, com *), <strong style="color:#f59e0b;">laranja = peixe ficando pronto</strong> dos lotes atuais. Linha vermelha = meta de 8.000 kg/mês. Não conta povoamentos futuros.</small>
+            <div style="margin-top:8px;"><button onclick="calcularProjecao()" class="btn-success btn-sm">🔄 Atualizar</button></div>
         </div>
 
         <!-- Resultado da projeção -->
@@ -19576,7 +19539,7 @@ window.addEventListener('popstate', function(e) {
 
         <!-- Gráfico projeção -->
         <div class="grafico-wrap">
-            <div class="grafico-title">📊 Fluxo de Caixa Projetado</div>
+            <div class="grafico-title">📊 Kg vendido × kg ficando pronto</div>
             <canvas id="graficoProjecao" height="200"></canvas>
         </div>
 
@@ -19800,17 +19763,13 @@ window.addEventListener('popstate', function(e) {
   <!-- ── ABA PROJEÇÃO ── -->
   <div id="cdPane_projecao" class="hidden">
     <div class="card" style="border-left:3px solid var(--blue);">
-      <div class="card-title">📈 PROJEÇÃO FINANCEIRA</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div class="field"><label>Receita mensal esperada (R$)</label><input type="number" id="projReceita2" placeholder="ex: 80000" step="100" oninput="calcularProjecao2()"></div>
-        <div class="field"><label>Custo mensal fixo (R$)</label><input type="number" id="projCusto2" placeholder="ex: 50000" step="100" oninput="calcularProjecao2()"></div>
-        <div class="field"><label>Meses de projeção</label><input type="number" id="projMeses2" value="12" min="1" max="60" oninput="calcularProjecao2()"></div>
-        <div class="field"><label>Crescimento mensal (%)</label><input type="number" id="projCrescimento2" placeholder="ex: 2" step="0.1" oninput="calcularProjecao2()"></div>
-      </div>
+      <div class="card-title">🐟 VENDAS × PEIXE FICANDO PRONTO</div>
+      <small>Automático dos dados do app: <strong style="color:#22c55e;">verde = kg vendido</strong> (mês atual parcial, com *), <strong style="color:#f59e0b;">laranja = peixe ficando pronto</strong> dos lotes atuais. Linha vermelha = meta de 8.000 kg/mês. Não conta povoamentos futuros.</small>
+      <div style="margin-top:8px;"><button onclick="calcularProjecao2()" class="btn-success btn-sm">🔄 Atualizar</button></div>
     </div>
     <div id="resultadoProjecao2" style="margin:8px 0;"></div>
     <div class="grafico-wrap">
-      <div class="grafico-title">📈 Projeção de Lucro e Caixa</div>
+      <div class="grafico-title">📊 Kg vendido × kg ficando pronto</div>
       <canvas id="graficoProjecao2" height="200"></canvas>
     </div>
     <div id="prazoQuitacao2" style="margin-top:8px;"></div>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v30: peixinho saltando na introducao + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2003,11 +2003,86 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   .aq-salto .aq-respingo,.aq-salto .aq-onda1,.aq-salto .aq-onda2{animation:none}
   .aq-salto .aq-respingo{opacity:0}
 }
+
+/* ══ v31 — splash de abertura: um salto do peixinho (~1,6s) ══ */
+.aq-splash{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:6px;padding:20px;box-sizing:border-box;
+  background:linear-gradient(135deg,#060d1e 0%,#0a1628 60%,#0d1f3c 100%);
+  opacity:1;transition:opacity .35s ease;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  animation:aqSplashFailsafe .3s ease 2.2s forwards}
+@keyframes aqSplashFailsafe{to{opacity:0;visibility:hidden}}
+.aq-splash.aq-splash-sair{opacity:0;pointer-events:none}
+.aq-splash .aq-salto{width:min(340px,86vw)}
+/* um salto so (1,5s), reaproveitando os keyframes da v30 */
+.aq-splash .aq-salto .aq-peixe{animation:aqSalto 1.5s ease-in-out 1 both}
+.aq-splash .aq-respingo-sai{animation:aqRespingoSai 1.5s ease-out 1 both}
+.aq-splash .aq-respingo-entra{animation:aqRespingoEntra 1.5s ease-out 1 both}
+.aq-splash-nome{font-size:2.2rem;font-weight:900;letter-spacing:-1px;text-align:center}
+.aq-splash-sub{color:#64748b;font-size:.8rem;text-align:center}
+@media (prefers-reduced-motion:reduce){
+  .aq-splash{transition:none;animation-delay:.6s}
+  .aq-splash .aq-salto .aq-peixe{animation:none;opacity:1;transform:translate(140px,46px)}
+  .aq-splash .aq-respingo-sai,.aq-splash .aq-respingo-entra,
+  .aq-splash .aq-onda1,.aq-splash .aq-onda2{animation:none}
+  .aq-splash .aq-respingo{opacity:0}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 
+<!-- ══ v31: splash de abertura (peixinho saltando, ~1,6s; tocar pula) ══ -->
+<div id="aqSplash" class="aq-splash" aria-hidden="true">
+  <svg class="aq-salto" viewBox="0 0 280 122" focusable="false">
+    <g class="aq-peixe">
+      <polygon points="-26,0 -52,-20 -52,20" fill="#06d6f0"/>
+      <ellipse cx="0" cy="0" rx="34" ry="19" fill="#3b9eff"/>
+      <circle cx="19" cy="-5" r="4.2" fill="#0a0f1e"/>
+    </g>
+    <rect x="0" y="96" width="280" height="26" fill="rgba(59,158,255,.16)"/>
+    <path class="aq-onda1" d="M-10 97 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#06d6f0" stroke-width="3.4" stroke-linecap="round"/>
+    <path class="aq-onda2" d="M-10 110 q18 -9 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0" fill="none" stroke="#3b9eff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>
+    <g class="aq-respingo aq-respingo-sai">
+      <ellipse cx="59" cy="97" rx="17" ry="4.4" fill="none" stroke="#06d6f0" stroke-width="2.4"/>
+      <circle class="aq-gota" cx="45" cy="86" r="2.8" fill="#06d6f0"/>
+      <circle class="aq-gota" cx="59" cy="80" r="3.4" fill="#3b9eff"/>
+      <circle class="aq-gota" cx="73" cy="86" r="2.8" fill="#06d6f0"/>
+    </g>
+    <g class="aq-respingo aq-respingo-entra">
+      <ellipse cx="221" cy="97" rx="17" ry="4.4" fill="none" stroke="#06d6f0" stroke-width="2.4"/>
+      <circle class="aq-gota" cx="207" cy="86" r="2.8" fill="#06d6f0"/>
+      <circle class="aq-gota" cx="221" cy="80" r="3.4" fill="#3b9eff"/>
+      <circle class="aq-gota" cx="235" cy="86" r="2.8" fill="#06d6f0"/>
+    </g>
+  </svg>
+  <div class="aq-splash-nome"><span style="color:#fff;">Aqua</span><span style="background:linear-gradient(90deg,#3b9eff,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Gestor PRO</span></div>
+  <div class="aq-splash-sub">Gestão inteligente de piscicultura</div>
+</div>
+<script>
+/* v31: splash de abertura — some sozinho, nao segura o app (que carrega
+   e sincroniza por baixo). Tocar pula; teto rigido de 2,5s. */
+(function () {
+  var s = document.getElementById('aqSplash');
+  if (!s) return;
+  var reduz = false;
+  try { reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var saiu = false;
+  function remover() {
+    try { s.remove(); } catch (e) { s.style.display = 'none'; }
+  }
+  function sair() {
+    if (saiu) return;
+    saiu = true;
+    s.classList.add('aq-splash-sair');
+    setTimeout(remover, reduz ? 50 : 400);
+  }
+  s.addEventListener('pointerdown', sair);
+  s.addEventListener('touchstart', sair, { passive: true });
+  s.addEventListener('click', sair);
+  setTimeout(sair, reduz ? 600 : 1600);
+  setTimeout(remover, 2500);
+})();
+</script>
 
 <!-- ═══════════════════════════════════════════════════════════════
      LOGIN OVERLAY — AquaGestor PRO

@@ -17695,7 +17695,7 @@ function calcularProLabore() {
         }
         const _credAtual = _contaPL.creditos.find(c => c.mes === _mesAtualPL);
         if (!_credAtual) { _contaPL.creditos.push({ mes: _mesAtualPL, valor: proLaboreSeguro }); _mudouPL = true; }
-        else if (proLaboreSeguro > (_credAtual.valor||0)) { _credAtual.valor = proLaboreSeguro; _mudouPL = true; }
+        // v37: crédito do mês congelado ao nascer — abrir a tela não aumenta o saldo
         if (_mudouPL) saveData('prolaboreConta', _contaPL);
     }
     let _creditoMesPL = (_contaPL.creditos.find(c => c.mes === _mesAtualPL) || {}).valor || 0;

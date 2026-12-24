@@ -19538,80 +19538,114 @@ function executarSimulacao2() {
     }
 }
 
-// ── IA Insights (seção unificada) ──────────────────────────────────
-function gerarInsightsIA2() {
-    // Reutiliza os dados do módulo original mas escreve em IDs _2
-    let vendas = loadVendas(), despesas2 = loadDespesas();
+
+// ── v34: Insights com base correta (janela de 90 dias, lógica do DRE) ──
+// Antes: margem histórica receita−despesas (misturava pró-labore e ração
+// comprada, sem CMV), quitação de dívida por "lucro" médio, biomassa toda
+// a preço médio simples e pró-labore sugerido de 30% do saldo histórico.
+function _dadosInsights() {
+    let vendas = loadVendas(), despesas = loadDespesas();
     let dividas = loadDividas(), lotes = loadData('lotes') || [];
-    let hoje = new Date();
-
-    let totalReceita = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
-    let totalDesp    = despesas2.reduce((s,d)=>s+(d.valor||0),0);
-    let totalLucro   = totalReceita - totalDesp;
-    let margem       = totalReceita > 0 ? totalLucro/totalReceita*100 : 0;
-    let dividaTotal  = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-    let biomassaTotal= lotes.reduce((s,l) => s+(l.tanques||[]).filter(t=>!t.despescado).reduce((s2,t)=>s2+(t.ultimaBiomassa||0),0),0);
-
-    let insights = [];
-    if (margem < 0)      insights.push({ico:'🚨',txt:'Operação com PREJUÍZO',sub:`Margem de ${fmtPct(margem)}.`,cor:'var(--red)'});
-    else if (margem < 15) insights.push({ico:'⚠️',txt:'Margem abaixo do ideal',sub:`Margem ${fmtPct(margem)}. Ideal acima de 22%.`,cor:'var(--amber)'});
-    else                  insights.push({ico:'✅',txt:`Boa margem: ${fmtPct(margem)}`,sub:'Operação financeiramente saudável.',cor:'var(--green)'});
-    if (dividaTotal > 0 && totalLucro > 0) {
-        let mesesQ = Math.ceil(dividaTotal / (totalLucro / Math.max(1, new Set(vendas.map(v=>new Date(v.data+'T12:00:00').getMonth())).size)));
-        insights.push({ico:'🏦',txt:`Dívidas quitadas em ~${mesesQ} meses`,sub:`Saldo ${fmtR$(dividaTotal)}.`,cor:'var(--blue)'});
+    let hoje = new Date(); hoje.setHours(12,0,0,0);
+    let inicio = new Date(hoje); inicio.setDate(inicio.getDate()-89);
+    let _dt = x => (typeof _parseDateDRE==='function') ? _parseDateDRE(x.data||x.dataISO) : new Date(x.data||x.dataISO);
+    let _naJanela = x => { let d=_dt(x); return d && !isNaN(d) && d>=inicio && d<=hoje; };
+    let vJ = vendas.filter(_naJanela), dJ = despesas.filter(_naJanela);
+    let receita = vJ.reduce((s,v)=>s+(v.valorTotal||0),0);
+    let cmv = (typeof _cmvVendas==='function') ? _cmvVendas(vJ).total : vJ.reduce((s,v)=>s+(v.custoTotal||0),0);
+    let maoObra = dJ.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(d.valor||0),0);
+    let despOp = dJ.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat))
+                   .reduce((s,d)=>s+(d.valor||0),0);
+    let resultadoOp = receita - cmv - maoObra - despOp;
+    let margem = receita>0 ? resultadoOp/receita*100 : 0;
+    // Preço ponderado por kg, só peixe vivo, na janela (fallback: histórico)
+    let _precoPond = lista => { let vv=lista.filter(v=>!v.tipoProduto||v.tipoProduto==='vivo');
+        let kg=vv.reduce((s,v)=>s+(+v.kgVendidos||0),0);
+        return kg>0 ? vv.reduce((s,v)=>s+(v.valorTotal||0),0)/kg : 0; };
+    let precoKg = _precoPond(vJ) || _precoPond(vendas) || 10;
+    // Biomassa: total e vendável (tanque com peso médio >= 800 g)
+    let biomassa=0, biomassaVendavel=0;
+    lotes.forEach(l=>(l.tanques||[]).filter(t=>!t.despescado).forEach(t=>{
+        biomassa += t.ultimaBiomassa||0;
+        if ((t.ultimoPesoMedio||0) >= 800) biomassaVendavel += t.ultimaBiomassa||0;
+    }));
+    let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
+    let quitacaoHoje = dividas.filter(d=>!d.quitada)
+        .reduce((s,d)=>s+((typeof _saldoQuitacaoDivida==='function')?_saldoQuitacaoDivida(d):(d.saldo||0)),0);
+    let _em30 = new Date(hoje); _em30.setDate(_em30.getDate()+30);
+    let parcelas30 = 0;
+    dividas.forEach(d=>{ if(d.quitada) return; _parcelasArr(d).forEach(p=>{ if(p.paga) return;
+        let pdt=new Date(p.vencimento+'T12:00:00'); if(pdt<=_em30) parcelas30+=p.valor; }); });
+    // Maior categoria de compras/despesas da janela (sem pró-labore)
+    let porCat={}; dJ.filter(d=>d.cat!=='prolabore').forEach(d=>{ porCat[d.cat]=(porCat[d.cat]||0)+(d.valor||0); });
+    let maiorCat = Object.entries(porCat).sort((a,b)=>b[1]-a[1])[0] || null;
+    let totalCompras = Object.values(porCat).reduce((s,v)=>s+v,0);
+    // Saldo da conta de retirada segura (só leitura, sem creditar mês)
+    let saldoRetirada = null;
+    let conta = loadData('prolaboreConta');
+    if (conta && conta.creditos) {
+        let creditos = conta.creditos.reduce((s,c)=>s+(c.valor||0),0);
+        let _ts = d => { let id=String(d.id||''); if(id.startsWith('pl_')) return parseInt(id.slice(3),10)||0;
+            let n=parseInt(id,10); return n>1e12 ? Math.floor(n/1000) : 0; };
+        let retirado = despesas.filter(d=>d.cat==='prolabore' && _despesaPaga(d) && _ts(d)>(conta.inicioTs||0))
+                               .reduce((s,d)=>s+(d.valor||0),0);
+        saldoRetirada = creditos - retirado;
     }
-    if (biomassaTotal > 0) {
-        let vendasVivoIns = vendas.filter(v => !v.tipoProduto || v.tipoProduto === 'vivo');
-        let precoMedioKg = vendasVivoIns.length>0 ? vendasVivoIns.reduce((s,v)=>s+(v.valorKg||0),0)/vendasVivoIns.length : 10;
-        insights.push({ico:'🐟',txt:`${biomassaTotal.toFixed(0)} kg biomassa viva`,sub:`≈ ${fmtR$(biomassaTotal*precoMedioKg)} estimado.`,cor:'var(--blue)'});
+    // Tanque mais rentável na janela (lucro estimado das vendas)
+    let porTanque={};
+    vJ.forEach(v=>{ let t=v.tanqueOrigem||''; if(!t) return;
+        porTanque[t]=(porTanque[t]||0)+(v.lucroEstimado||0); });
+    let melhorTanque = Object.entries(porTanque).sort((a,b)=>b[1]-a[1])[0] || null;
+    return { receita, cmv, maoObra, despOp, resultadoOp, margem, precoKg,
+             biomassa, biomassaVendavel, dividaTotal, quitacaoHoje, parcelas30,
+             maiorCat, totalCompras, saldoRetirada, melhorTanque };
+}
+function _listaInsights() {
+    let d = _dadosInsights(), insights = [];
+    if (d.receita<=0) {
+        insights.push({ico:'📭',txt:'Sem vendas nos últimos 90 dias',sub:'Sem receita na janela para calcular margem.',cor:'var(--amber)'});
+    } else if (d.margem < 0) {
+        insights.push({ico:'🚨',txt:'Resultado operacional negativo (90 dias)',sub:`Margem de ${fmtPct(d.margem)} sobre ${fmtR$(d.receita)} de receita, já descontados CMV, mão de obra e despesas operacionais.`,cor:'var(--red)'});
+    } else if (d.margem < 15) {
+        insights.push({ico:'⚠️',txt:`Margem operacional de ${fmtPct(d.margem)} (90 dias)`,sub:`Resultado de ${fmtR$(d.resultadoOp)} sobre ${fmtR$(d.receita)}. Abaixo dos 15% — confira preço de venda e conversão.`,cor:'var(--amber)'});
+    } else {
+        insights.push({ico:'✅',txt:`Margem operacional de ${fmtPct(d.margem)} (90 dias)`,sub:`Resultado de ${fmtR$(d.resultadoOp)} sobre ${fmtR$(d.receita)}, pela lógica do DRE (CMV + mão de obra + despesas operacionais).`,cor:'var(--green)'});
     }
-
-    let div2 = document.getElementById('insightsIA2');
-    if (div2) div2.innerHTML = insights.map(i => `<div class="insight-card">
+    if (d.dividaTotal > 0) {
+        insights.push({ico:'🏦',txt:`Dívidas: ${fmtR$(d.dividaTotal)} de saldo`,sub:`Quitar tudo hoje sairia por ~${fmtR$(d.quitacaoHoje)} (com desconto de antecipação). Parcelas vencendo em até 30 dias: ${fmtR$(d.parcelas30)}. Custeio renovado não entra como quitação.`,cor:'var(--blue)'});
+    }
+    if (d.maiorCat && d.totalCompras > 0) {
+        let pct = (d.maiorCat[1]/d.totalCompras*100).toFixed(0);
+        insights.push({ico:'📊',txt:`${(ICONES_DESP[d.maiorCat[0]]||'📝')} ${d.maiorCat[0]} é ${pct}% das compras (90 dias)`,sub:`${fmtR$(d.maiorCat[1])} no período, sem pró-labore.`,cor:'var(--amber)'});
+    }
+    if (d.biomassa > 0) {
+        insights.push({ico:'🐟',txt:`${d.biomassaVendavel.toFixed(0)} kg vendáveis de ${d.biomassa.toFixed(0)} kg de biomassa`,sub:`Vendável = tanque com 800 g ou mais, valendo ~${fmtR$(d.biomassaVendavel*d.precoKg)} ao preço médio ponderado de ${fmtR$(d.precoKg)}/kg das vendas vivas. Peixe menor não entra nessa conta.`,cor:'var(--blue)'});
+    }
+    if (d.melhorTanque) {
+        insights.push({ico:'🏆',txt:`Tanque ${d.melhorTanque[0]} liderou o lucro estimado (90 dias)`,sub:`${fmtR$(d.melhorTanque[1])} de lucro estimado nas vendas do período.`,cor:'var(--teal)'});
+    }
+    if (d.saldoRetirada !== null) {
+        insights.push({ico:'💵',txt:`Retirada segura: saldo de ${fmtR$(d.saldoRetirada)}`,sub:'Saldo da conta acumulada de pró-labore. Retirar acima disso é adiantamento e abate do crédito do mês seguinte.',cor:d.saldoRetirada>0?'var(--teal)':'var(--red)'});
+    }
+    return { insights, dados: d };
+}
+function _renderInsights(destId, sufixoKpi) {
+    let { insights, dados } = _listaInsights();
+    let div = document.getElementById(destId);
+    if (div) div.innerHTML = insights.map(i => `<div class="insight-card">
         <div class="insight-icon">${i.ico}</div>
         <div><div class="insight-text" style="color:${i.cor||'var(--text)'};">${i.txt}</div>
         <div class="insight-sub">${i.sub}</div></div>
     </div>`).join('');
-
-    // KPIs
-    let parcelasMesFuturas = 0;
-    dividas.forEach(d => { if(d.quitada) return; _parcelasArr(d).forEach(p => {
-        if(p.paga) return;
-        let pdt = new Date(p.vencimento+'T12:00:00');
-        if(pdt.getMonth()===hoje.getMonth() && pdt.getFullYear()===hoje.getFullYear()) parcelasMesFuturas += p.valor;
-    }); });
-    let lucroLiquidoReal = totalLucro - parcelasMesFuturas;
-    let eficiencia = totalReceita > 0 ? Math.min(100, (totalLucro/totalReceita)*100) : 0;
-
-    let sv2 = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
-    sv2('kpiLucroOperacional2', fmtR$(totalLucro));
-    sv2('kpiLucroLiquidoReal2', fmtR$(lucroLiquidoReal));
-    sv2('kpiEficienciaFin2', fmtPct(eficiencia));
-    sv2('kpiValorProjetado2', fmtR$(lucroLiquidoReal * 12));
-
-    // Gráfico patrimonial
-    destroyChart('patrimonial2');
-    let cvs = document.getElementById('graficoPatrimonial2');
-    if (cvs) {
-        let mesesN = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-        let recMes2 = Array(12).fill(0), despMes2 = Array(12).fill(0);
-        vendas.forEach(v => { let m=new Date(v.data+'T12:00:00').getMonth(); recMes2[m]+=v.valorTotal||0; });
-        despesas2.forEach(d => { let m=new Date(d.data+'T12:00:00').getMonth(); despMes2[m]+=d.valor||0; });
-        let patrimonioAcum2 = [], acum2 = 0;
-        for (let i=0;i<12;i++) { acum2 += recMes2[i]-despMes2[i]; patrimonioAcum2.push(parseFloat(acum2.toFixed(2))); }
-        _charts['patrimonial2'] = _chartSVG(cvs, {
-            type:'line',
-            data:{ labels:mesesN, datasets:[{ label:'Patrimônio acumulado', data:patrimonioAcum2,
-                borderColor:'#0f766e', backgroundColor:'#ccfbf155', fill:true, tension:.4, borderWidth:2, pointRadius:4 }]},
-            options:{ responsive:true, plugins:{legend:{display:false}},
-                scales:{ y:{ ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')}, beginAtZero:false } } }
-        });
-    }
-
-    // Também escreve no div de resultados se houver
-    let rDiv = document.getElementById('resultadoRelEstrategico2');
-    if (rDiv && !rDiv.innerHTML) rDiv.innerHTML = '';
+    let sv = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
+    sv('kpiLucroOperacional'+sufixoKpi, fmtR$(dados.resultadoOp));
+    sv('kpiLucroLiquidoReal'+sufixoKpi, fmtR$(dados.resultadoOp - dados.parcelas30));
+    sv('kpiEficienciaFin'+sufixoKpi, fmtPct(dados.margem));
+    sv('kpiValorProjetado'+sufixoKpi, fmtR$(dados.resultadoOp/3*12));
 }
+
+// ── IA Insights (seção unificada) ──────────────────────────────────
+function gerarInsightsIA2() { _renderInsights('insightsIA2','2'); }
 
 window.abrirCDTab = abrirCDTab;
 window.toggleFormDivida2 = toggleFormDivida2;
@@ -19779,106 +19813,7 @@ function executarSimulacao() {
 }
 
 // ── Insights de IA ────────────────────────────────────────────────────
-function gerarInsightsIA() {
-    let vendas   = loadVendas(), despesas = loadDespesas();
-    let dividas  = loadDividas(), lotes = loadData('lotes') || [];
-    let estoque  = loadData('estoqueRacao') || [];
-    let hoje     = new Date();
-
-    let insights = [];
-    let totalReceita = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
-    let totalDesp    = despesas.reduce((s,d)=>s+(d.valor||0),0);
-    let totalLucro   = totalReceita - totalDesp;
-    let margem       = totalReceita > 0 ? totalLucro/totalReceita*100 : 0;
-    let dividaTotal  = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-    let biomassaTotal= lotes.reduce((s,l) => s+(l.tanques||[]).filter(t=>!t.despescado).reduce((s2,t)=>s2+(t.ultimaBiomassa||0),0),0);
-
-    // Insight 1: Margem
-    if (margem < 0) insights.push({ico:'🚨',txt:'Operação com PREJUÍZO',sub:`Margem de ${fmtPct(margem)}. Receitas não cobrem os custos. Revise preços e despesas urgentemente.`,cor:'var(--red)'});
-    else if (margem < 15) insights.push({ico:'⚠️',txt:'Margem abaixo do ideal',sub:`Margem atual ${fmtPct(margem)}. O ideal seria acima de 22% para uma operação saudável.`,cor:'var(--amber)'});
-    else insights.push({ico:'✅',txt:`Boa margem de lucro: ${fmtPct(margem)}`,sub:'Operação financeiramente saudável.',cor:'var(--green)'});
-
-    // Insight 2: Dívidas
-    if (dividaTotal > 0 && totalLucro > 0) {
-        let mesesQuit = Math.ceil(dividaTotal / (totalLucro / Math.max(1, new Set(vendas.map(v=>new Date(v.data+'T12:00:00').getMonth())).size)));
-        insights.push({ico:'🏦',txt:`Dívidas podem ser quitadas em ~${mesesQuit} meses`,sub:`Saldo devedor de ${fmtR$(dividaTotal)} vs lucro médio mensal.`,cor:'var(--blue)'});
-    }
-
-    // Insight 3: Categoria de custo maior
-    let custoPorCat = {};
-    despesas.forEach(d => { custoPorCat[d.cat] = (custoPorCat[d.cat]||0)+d.valor; });
-    if (totalDesp > 0) {
-        let maiorCat = Object.entries(custoPorCat).sort((a,b)=>b[1]-a[1])[0];
-        if (maiorCat) {
-            let pct = (maiorCat[1]/totalDesp*100).toFixed(0);
-            insights.push({ico:'📊',txt:`${(ICONES_DESP[maiorCat[0]]||'📝')} ${maiorCat[0]} representa ${pct}% dos custos`,sub:`${fmtR$(maiorCat[1])} em ${maiorCat[0]}. Avalie oportunidades de redução.`,cor:'var(--amber)'});
-        }
-    }
-
-    // Insight 4: Rentabilidade por tanque
-    let porTanque = {};
-    vendas.forEach(v => {
-        let t = v.tanqueOrigem || ''; if (!t) return;
-        if (!porTanque[t]) porTanque[t] = { lucro:0, receita:0 };
-        porTanque[t].lucro   += v.lucroEstimado||0;
-        porTanque[t].receita += v.valorTotal||0;
-    });
-    let entries = Object.entries(porTanque).sort((a,b)=>b[1].lucro-a[1].lucro);
-    if (entries.length > 0) {
-        let [melhor,] = entries[0];
-        insights.push({ico:'🏆',txt:`Tanque ${melhor} é o mais rentável`,sub:`Maior lucro acumulado entre todos os tanques com histórico de vendas.`,cor:'var(--teal)'});
-    }
-
-    // Insight 5: Biomassa
-    if (biomassaTotal > 0) {
-        let vendasVivoIn5 = vendas.filter(v => !v.tipoProduto || v.tipoProduto === 'vivo');
-        let precoMedioKg = vendasVivoIn5.length>0 ? vendasVivoIn5.reduce((s,v)=>s+(v.valorKg||0),0)/vendasVivoIn5.length : 10;
-        let valBio = biomassaTotal * precoMedioKg;
-        insights.push({ico:'🐟',txt:`${biomassaTotal.toFixed(0)} kg de biomassa viva valendo ~${fmtR$(valBio)}`,sub:'Estoque vivo disponível para despesca e venda.',cor:'var(--blue)'});
-    }
-
-    // Insight 6: Pró-labore
-    if (totalReceita > 0) {
-        let totalDesp2 = despesas.reduce((s,d)=>s+(d.valor||0),0);
-        let saldo = totalReceita - totalDesp2;
-        let plSugerido = saldo * 0.3;
-        if (plSugerido > 0) insights.push({ico:'💵',txt:`Pró-labore sugerido: ${fmtR$(plSugerido)}`,sub:'30% do saldo atual após despesas. Avalie sua reserva antes de retirar.',cor:'var(--teal)'});
-    }
-
-    let div = document.getElementById('insightsIA');
-    if (!div) return;
-    div.innerHTML = insights.map(i => `<div class="insight-card">
-        <div class="insight-icon">${i.ico}</div>
-        <div>
-            <div class="insight-text" style="color:${i.cor||'var(--text)'};">${i.txt}</div>
-            <div class="insight-sub">${i.sub}</div>
-        </div>
-    </div>`).join('');
-
-    // KPIs avançados
-    let lucroOperacional = totalReceita > 0 ? totalLucro : 0;
-    let parcelasMesFuturas = 0;
-    dividas.forEach(d => {
-        if (d.quitada) return;
-        _parcelasArr(d).forEach(p => {
-            if (p.paga) return;
-            let pdt = new Date(p.vencimento+'T12:00:00');
-            if (pdt.getMonth()===hoje.getMonth() && pdt.getFullYear()===hoje.getFullYear()) parcelasMesFuturas += p.valor;
-        });
-    });
-    let lucroLiquidoReal = lucroOperacional - parcelasMesFuturas;
-    let eficiencia = totalReceita > 0 ? Math.min(100, (lucroOperacional/totalReceita)*100) : 0;
-    let valorProjetado12 = lucroLiquidoReal * 12;
-
-    let sv = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
-    sv('kpiLucroOperacional', fmtR$(lucroOperacional));
-    sv('kpiLucroLiquidoReal', fmtR$(lucroLiquidoReal));
-    sv('kpiEficienciaFin', fmtPct(eficiencia));
-    sv('kpiValorProjetado', fmtR$(valorProjetado12));
-
-    // Gráfico patrimonial
-    renderGraficoPatrimonial();
-}
+function gerarInsightsIA() { _renderInsights('insightsIA',''); renderGraficoPatrimonial(); }
 
 function renderGraficoPatrimonial() {
     destroyChart('patrimonial');

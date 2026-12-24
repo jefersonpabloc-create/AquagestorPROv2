@@ -6090,7 +6090,7 @@ function renderLotes() {
         return;
     }
     
-    div.innerHTML = lotes.map(l => {
+    const _cardLote = l => {
         let biomassaEstoque = calcularBiomassaTotalLote(l);
         let biomassaVendida = calcularBiomassaVendidaLote(l.id);
         let biomassaTotalProduzida = biomassaEstoque + biomassaVendida;
@@ -6256,8 +6256,27 @@ function renderLotes() {
             </div><!-- /lote-body -->
         </div><!-- /lote-card -->`;
 
-    }).join('');
+    };
+    // v35: só lotes ativos visíveis; inativos numa abinha recolhida
+    let _ativos = lotes.filter(l => (l.tanques||[]).some(t => !t.despescado && (t.qtdPeixes||0) > 0));
+    let _inativos = lotes.filter(l => !_ativos.includes(l));
+    if (cnt) cnt.textContent = _ativos.length;
+    div.innerHTML = _ativos.map(_cardLote).join('')
+        + (_inativos.length ? `<div style="margin-top:10px;">
+            <button onclick="toggleLotesInativos()" style="width:100%;padding:10px;border-radius:10px;border:1.5px dashed var(--border);background:var(--surf2);color:var(--text2);font-size:.8rem;font-weight:700;cursor:pointer;">📁 Lotes inativos (${_inativos.length}) <span id="lotesInativosChv">▼</span></button>
+            <div id="lotesInativosLista" style="display:none;margin-top:8px;">${_inativos.map(_cardLote).join('')}</div>
+        </div>` : '');
 }
+
+function toggleLotesInativos() {
+    let el = document.getElementById('lotesInativosLista');
+    let chv = document.getElementById('lotesInativosChv');
+    if (!el) return;
+    let aberto = el.style.display !== 'none';
+    el.style.display = aberto ? 'none' : 'block';
+    if (chv) chv.textContent = aberto ? '▼' : '▲';
+}
+window.toggleLotesInativos = toggleLotesInativos;
 
 function excluirLote(id) {
     showConfirm({

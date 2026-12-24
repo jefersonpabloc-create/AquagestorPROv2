@@ -2931,57 +2931,24 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         <div class="excel-status" id="excelStatus"></div>
       </div>
 
-      <div class="config-item">
-        <label>🔄 Auto-salvar Excel</label>
-        <small>Salva automaticamente toda vez que você faz uma alteração nos dados. O arquivo será baixado para a pasta padrão do seu celular.</small>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;">
-            <input type="checkbox" id="autoSaveCheck" onchange="toggleAutoSave(this.checked)" style="width:18px;height:18px;margin:0;padding:0;accent-color:var(--blue);">
-            <span style="font-size:.82rem;font-weight:600;color:var(--text2);">Ativar auto-salvamento</span>
-          </label>
-        </div>
-        <small id="autoSaveStatus" style="margin-top:6px;color:var(--text3);">Desativado</small>
-      </div>
-
-      <div class="config-item">
-        <label>📋 Intervalo de auto-salvamento</label>
-        <select id="autoSaveIntervalo" onchange="salvarConfigAutoSave()" style="margin-top:4px;">
-          <option value="0">A cada alteração</option>
-          <option value="5">A cada 5 minutos</option>
-          <option value="15">A cada 15 minutos</option>
-          <option value="30">A cada 30 minutos</option>
-          <option value="60">A cada hora</option>
-        </select>
-        <small>Quando "A cada alteração" está selecionado, o Excel é gerado automaticamente após cada ação.</small>
-      </div>
     </div>
 
     <!-- Seção: Backup CSV -->
     <div class="config-section">
-      <div class="config-section-title">💾 Backup & Restauração (CSV)</div>
+      <div class="config-section-title">💾 Backup & Restauração</div>
       <div class="config-item">
         <label>💾 Backup &amp; armazenamento</label>
         <small id="_storagePctLabel">Verificando espaço…</small>
         <button class="config-save-btn" style="margin-top:8px;background:linear-gradient(135deg,#0891b2,#0e7490);" onclick="exportarBackupJSON()">
             📦 Backup completo JSON — recomendado mobile
         </button>
-        <button class="config-save-btn amber" style="margin-top:6px;" onclick="exportarBackupCSV().then(()=>fecharConfiguracoes())">
-            📄 Exportar CSVs separados
-        </button>
-        <button class="config-save-btn" style="margin-top:6px;background:linear-gradient(135deg,#f59e0b,#d97706);" onclick="_limparStorageAgressivo().then(kb=>{showMessage('🧹 '+kb+'KB liberados!');_atualizarLabelStorage();})">
-            🧹 Limpar dados antigos (liberar espaço)
-        </button>
       </div>
       <div class="config-item">
-        <label>📥 Restaurar backup CSV</label>
-        <small>Restaura dados a partir de arquivos CSV exportados anteriormente.</small>
-        <button class="config-save-btn" style="margin-top:8px;background:linear-gradient(135deg,var(--teal),#0f766e);" onclick="fecharConfiguracoes();document.getElementById('csvRestoreInput').click()">
-          📥 Restaurar de CSV
-        </button>
-        <button class="config-save-btn" style="margin-top:6px;background:linear-gradient(135deg,#0369a1,#075985);" onclick="fecharConfiguracoes();document.getElementById('jsonRestoreInput').click()">
+        <label>📥 Restaurar backup</label>
+        <small>Restaura o backup completo JSON. Use só se trocar de celular ou perder os dados — ele substitui o que está no aparelho.</small>
+        <button class="config-save-btn" style="margin-top:8px;background:linear-gradient(135deg,#0369a1,#075985);" onclick="fecharConfiguracoes();document.getElementById('jsonRestoreInput').click()">
           📥 Restaurar backup completo JSON
         </button>
-        <small>O JSON é o backup completo. Os CSVs são parciais e servem para consulta/importação simples.</small>
       </div>
     </div>
 

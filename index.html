@@ -17295,6 +17295,21 @@ function _jurosParcela(d,p){ if(p&&p.juros!==undefined&&p.juros!==null) return +
   return Math.max(0,(+p?.valor||0)-principal); }
 function _saldoDivida(d){ const ps=_parcelasArr(d); if(ps.length) return ps.filter(x=>!x.paga).reduce((a,x)=>a+(+x.valor||0),0);
   return Math.max(0,+d.saldo||0); }
+// v33: valor da parcela se antecipada hoje (desconto dos juros pela taxa da
+// divida, % a.m.). Vencida ou vencendo hoje = valor cheio.
+function _valorAntecipacaoParcela(d,p){
+  const valor=+p?.valor||0; const i=(+d?.juros||0)/100;
+  if(!(i>0) || !p?.vencimento) return valor;
+  const hoje=new Date(); hoje.setHours(0,0,0,0);
+  const venc=new Date(p.vencimento+'T12:00:00');
+  const meses=(venc-hoje)/(30.4375*86400000);
+  if(!(meses>0)) return valor;
+  return parseFloat((valor/Math.pow(1+i,meses)).toFixed(2));
+}
+function _saldoQuitacaoDivida(d){ return parseFloat(_parcelasArr(d).filter(x=>!x.paga)
+  .reduce((a,x)=>a+_valorAntecipacaoParcela(d,x),0).toFixed(2)); }
+window._valorAntecipacaoParcela=_valorAntecipacaoParcela;
+window._saldoQuitacaoDivida=_saldoQuitacaoDivida;
 window._valorRecebidoVenda=_valorRecebidoVenda; window._valorAReceberVenda=_valorAReceberVenda;
 
 function renderDashboardFinanceiro() {
@@ -18603,12 +18618,23 @@ function registrarDivida() {
 function pagarParcela(dividaId, parcelaNum) {
     let ant = document.getElementById('_modalOrigem');
     if (ant) ant.remove();
+    // v33: se a parcela vence no futuro e a divida tem juros, oferece pagar
+    // o valor cheio (no vencimento) ou antecipado com desconto.
+    const _d = loadDividas().find(x => x.id === dividaId);
+    const _p = _d ? _parcelasArr(_d).find(x => x.num === parcelaNum) : null;
+    const _vp = (_d && _p) ? _valorAntecipacaoParcela(_d, _p) : 0;
+    const _temDesconto = !!(_p && _vp > 0 && _vp < (+_p.valor || 0) - 0.005);
     let modal = document.createElement('div');
     modal.id = '_modalOrigem';
     modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
     modal.innerHTML = `
         <div style="background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:360px;">
             <div style="font-size:.95rem;font-weight:800;margin-bottom:4px;">💸 Pagar Parcela ${parcelaNum}</div>
+            ${_temDesconto ? `<div style="font-size:.78rem;color:var(--text3);margin-bottom:10px;">Valor cheio no vencimento: <strong>${fmtR$(_p.valor)}</strong><br>Antecipando hoje: <strong style="color:var(--green);">${fmtR$(_vp)}</strong> (economia de ${fmtR$(_p.valor - _vp)})</div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <button id="_pagValorCheio" class="btn-outline" style="flex:1;padding:10px;font-size:.78rem;" onclick="_selValorParcela(false)">Valor cheio<br>${fmtR$(_p.valor)}</button>
+                <button id="_pagValorDesc" class="btn-primary" style="flex:1;padding:10px;font-size:.78rem;" onclick="_selValorParcela(true)">Com desconto<br>${fmtR$(_vp)}</button>
+            </div>` : ''}
             <div style="font-size:.78rem;color:var(--text3);margin-bottom:14px;">De onde sai o dinheiro?</div>
             <div style="display:flex;flex-direction:column;gap:8px;">
                 <button class="btn-primary" style="padding:12px;" onclick="_confirmarPagParcela(${dividaId},${parcelaNum},'banco')">🏦 Conta Bancária</button>
@@ -18618,7 +18644,18 @@ function pagarParcela(dividaId, parcelaNum) {
             </div>
         </div>`;
     document.body.appendChild(modal);
+    window._pagParcelaComDesconto = _temDesconto; // padrao: com desconto
 }
+function _selValorParcela(comDesconto) {
+    window._pagParcelaComDesconto = !!comDesconto;
+    const bC = document.getElementById('_pagValorCheio');
+    const bD = document.getElementById('_pagValorDesc');
+    if (bC) bC.className = comDesconto ? 'btn-outline' : 'btn-primary';
+    if (bD) bD.className = comDesconto ? 'btn-primary' : 'btn-outline';
+    if (bC) bC.style.cssText = 'flex:1;padding:10px;font-size:.78rem;';
+    if (bD) bD.style.cssText = 'flex:1;padding:10px;font-size:.78rem;';
+}
+window._selValorParcela = _selValorParcela;
 
 function _confirmarPagParcela(dividaId, parcelaNum, origem) {
     document.getElementById('_modalOrigem')?.remove();
@@ -18627,13 +18664,22 @@ function _confirmarPagParcela(dividaId, parcelaNum, origem) {
     if (!d) return;
     let p = _parcelasArr(d).find(x => x.num === parcelaNum);
     if (!p || p.paga) return;
+    // v33: valor efetivamente pago (cheio ou antecipado com desconto)
+    let _valorPago = +p.valor || 0;
+    if (window._pagParcelaComDesconto) {
+        const _vp = _valorAntecipacaoParcela(d, p);
+        if (_vp > 0 && _vp < _valorPago) _valorPago = _vp;
+    }
+    window._pagParcelaComDesconto = false;
     p.paga = true;
     p.dataPagamento = new Date().toISOString().slice(0,10);
     p.origemPagamento = origem;
+    p.valorPago = parseFloat(_valorPago.toFixed(2));
+    if (_valorPago < (+p.valor || 0)) p.descontoAntecipacao = parseFloat(((+p.valor || 0) - _valorPago).toFixed(2));
     d.saldo = parseFloat(_parcelasArr(d).filter(x=>!x.paga).reduce((s,x)=>s+x.valor,0).toFixed(2));
     if (_parcelasArr(d).every(x => x.paga)) d.quitada = true;
     saveDividas(dividas);
-    ajustarCapitalAutomatico('saida', p.valor, origem, 'Parcela ' + parcelaNum + '/' + d.nparcelas + ' — ' + d.fornecedor);
+    ajustarCapitalAutomatico('saida', p.valorPago ?? p.valor, origem, 'Parcela ' + parcelaNum + '/' + d.nparcelas + ' — ' + d.fornecedor);
 
     // Dívida de compra de ração a prazo: sincronizar a despesa vinculada para
     // "pago" — sem isso ela ficaria pendente para sempre nos relatórios de
@@ -18654,7 +18700,7 @@ function _confirmarPagParcela(dividaId, parcelaNum, origem) {
     if (cdSec && !cdSec.classList.contains('hidden')) renderModuloDividas2();
     renderDashboardFinanceiro();
     let origemLabel = origem === 'banco' ? '🏦 conta bancária' : origem === 'caixa' ? '💵 caixa' : '📋 outro';
-    showMessage('✅ Parcela ' + parcelaNum + ' paga! ' + fmtR$(p.valor) + ' debitado do ' + origemLabel + '.');
+    showMessage('✅ Parcela ' + parcelaNum + ' paga! ' + fmtR$(p.valorPago ?? p.valor) + ' debitado do ' + origemLabel + (p.descontoAntecipacao ? ' (economia de ' + fmtR$(p.descontoAntecipacao) + ')' : '') + '.');
 }
 window._confirmarPagParcela = _confirmarPagParcela;
 
@@ -18871,16 +18917,22 @@ function renderModuloDividas() {
         let classCard = d.quitada ? 'quitada' : atrasadasD > 0 ? 'atrasada' : '';
         let statusLabel = d.quitada ? '✅ Quitada' : atrasadasD > 0 ? `🚨 ${atrasadasD} atrasada(s)` : '⏳ Em dia';
         let statusColor = d.quitada ? 'var(--green)' : atrasadasD > 0 ? 'var(--red)' : 'var(--blue)';
-        let parcelasHTML = _parcelasArr(d).map(p => {
+        // v33: ordem decrescente (ultima primeiro = maior desconto ao antecipar)
+        let parcelasHTML = [..._parcelasArr(d)].sort((a,b)=>b.num-a.num).map(p => {
             let dt = new Date(p.vencimento+'T12:00:00');
             let dtStr = dt.toLocaleDateString('pt-BR');
             let cls = p.paga ? 'paga' : dt < hoje ? 'atrasada' : dt <= m7 ? 'vencendo' : '';
             let statusP = p.paga ? '✅' : dt < hoje ? '🚨 Atrasada' : dt <= m7 ? '⚠️ Vencendo' : '📅';
             let btnPagar = !p.paga ? `<button onclick=\"pagarParcela(${escId(d.id)},${p.num})" class="btn-success btn-xs">✓ Pagar</button>` : '';
+            const _vp = !p.paga ? _valorAntecipacaoParcela(d, p) : 0;
+            const _desc = (!p.paga && _vp > 0 && _vp < (+p.valor||0) - 0.005)
+                ? `<div style="font-size:.68rem;color:var(--green);">antecipar hoje: ${fmtR$(_vp)}</div>` : '';
+            const _pagoInfo = (p.paga && p.valorPago !== undefined && p.valorPago !== p.valor)
+                ? `<div style="font-size:.68rem;">pago: ${fmtR$(p.valorPago)}</div>` : '';
             return `<div class="parcela-row ${cls}">
                 <span>${statusP} Parcela ${p.num}/${total}</span>
                 <span>${dtStr}</span>
-                <strong>${fmtR$(p.valor)}</strong>
+                <span style="text-align:right;"><strong>${fmtR$(p.valor)}</strong>${_desc}${_pagoInfo}</span>
                 ${btnPagar}
             </div>`;
         }).join('');
@@ -18901,9 +18953,10 @@ function renderModuloDividas() {
                     <div>🏦 Entrada: <strong>${fmtR$(d.entrada||0)}</strong></div>
                     <div>💸 Saldo: <strong style="color:var(--red);">${fmtR$(d.saldo)}</strong></div>
                     <div>📊 Juros: <strong>${d.juros||0}% a.m.</strong></div>
+                    ${(!d.quitada && (d.juros||0) > 0) ? `<div style="grid-column:1/-1;">🎯 Quitar tudo hoje: <strong style="color:var(--green);">${fmtR$(_saldoQuitacaoDivida(d))}</strong></div>` : ''}
                     ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${escHtml(d.obs)}</div>` : ''}
                 </div>
-                <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin-bottom:6px;">PARCELAS</div>
+                <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin-bottom:6px;">PARCELAS (última primeiro)</div>
                 <div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);">${parcelasHTML}</div>
                 <button onclick=\"excluirDivida(${escId(d.id)})\" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir dívida</button>
             </div>
@@ -19178,13 +19231,16 @@ function renderModuloDividas2() {
         let classCard = d.quitada ? 'quitada' : atrasadasD > 0 ? 'atrasada' : '';
         let statusLabel = d.quitada ? '✅ Quitada' : atrasadasD > 0 ? `🚨 ${atrasadasD} atrasada(s)` : '⏳ Em dia';
         let statusColor = d.quitada ? 'var(--green)' : atrasadasD > 0 ? 'var(--red)' : 'var(--blue)';
-        let parcelasHTML = _parcelasArr(d).map(p => {
+        let parcelasHTML = [..._parcelasArr(d)].sort((a,b)=>b.num-a.num).map(p => {
             let dt = new Date(p.vencimento+'T12:00:00');
             let dtStr = dt.toLocaleDateString('pt-BR');
             let cls = p.paga ? 'paga' : dt < hoje ? 'atrasada' : dt <= m7 ? 'vencendo' : '';
             let statusP = p.paga ? '✅' : dt < hoje ? '🚨 Atrasada' : dt <= m7 ? '⚠️ Vencendo' : '📅';
             let btnPagar = !p.paga ? `<button onclick=\"pagarParcela(${escId(d.id)},${p.num})" class="btn-success btn-xs">✓ Pagar</button>` : '';
-            return `<div class="parcela-row ${cls}"><span>${statusP} ${p.num}/${total}</span><span>${dtStr}</span><strong>${fmtR$(p.valor)}</strong>${btnPagar}</div>`;
+            const _vp = !p.paga ? _valorAntecipacaoParcela(d, p) : 0;
+            const _desc = (!p.paga && _vp > 0 && _vp < (+p.valor||0) - 0.005)
+                ? `<div style="font-size:.68rem;color:var(--green);">antecipar hoje: ${fmtR$(_vp)}</div>` : '';
+            return `<div class="parcela-row ${cls}"><span>${statusP} ${p.num}/${total}</span><span>${dtStr}</span><span style="text-align:right;"><strong>${fmtR$(p.valor)}</strong>${_desc}</span>${btnPagar}</div>`;
         }).join('');
         return `<div class="divida-card ${classCard}">
             <div class="divida-header" onclick="toggleDividaCard('dc2_${d.id}')">
@@ -19199,6 +19255,7 @@ function renderModuloDividas2() {
                     <div>🏦 Entrada: <strong>${fmtR$(d.entrada||0)}</strong></div>
                     <div>💸 Saldo: <strong style="color:var(--red);">${fmtR$(d.saldo)}</strong></div>
                     <div>📊 Juros: <strong>${d.juros||0}% a.m.</strong></div>
+                    ${(!d.quitada && (d.juros||0) > 0) ? `<div style="grid-column:1/-1;">🎯 Quitar tudo hoje: <strong style="color:var(--green);">${fmtR$(_saldoQuitacaoDivida(d))}</strong></div>` : ''}
                     ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${escHtml(d.obs)}</div>` : ''}
                 </div>
                 <div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);">${parcelasHTML}</div>

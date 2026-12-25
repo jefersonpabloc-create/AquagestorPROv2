@@ -3175,6 +3175,11 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
                 <div class="kpi-lbl">CA Global</div>
                 <div class="kpi-sub">Todos os lotes</div>
             </div>
+            <div class="kpi-card kpi-green">
+                <div class="kpi-val" id="dashProlaboreSaldo">—</div>
+                <div class="kpi-lbl">💵 Saldo do pró-labore</div>
+                <div class="kpi-sub" id="dashProlaboreSub">Retirada segura acumulada</div>
+            </div>
         </div>
         <!-- Tarefas e alertas -->
         <div class="task-section" id="dashTarefas"></div>
@@ -11355,6 +11360,27 @@ function atualizarDashboard() {
     setEl("dashLotes",   lotes.length);
     setEl("dashRacao",   totalRacao.toFixed(0)+" kg");
     setEl("dashColabs",  colabs.length);
+    // v38: saldo do pró-labore (retirada segura) visível na tela de início.
+    // Só leitura: não cria crédito nem grava nada ao abrir a tela.
+    try {
+        let _contaPLDash = loadData('prolaboreConta');
+        let _fmtPL = v => 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+        if (_contaPLDash && _contaPLDash.creditos) {
+            let _creditosPL = _contaPLDash.creditos.reduce((s,c)=>s+(c.valor||0),0);
+            let _tsPL = d => { let id=String(d.id||''); if(id.startsWith('pl_')) return parseInt(id.slice(3),10)||0;
+                let n=parseInt(id,10); return n>1e12 ? Math.floor(n/1000) : 0; };
+            let _despPL = loadData('despesas') || [];
+            let _retiradoPL = _despPL.filter(d=>d.cat==='prolabore' && _despesaPaga(d) && _tsPL(d)>(_contaPLDash.inicioTs||0))
+                                   .reduce((s,d)=>s+(d.valor||0),0);
+            let _saldoPL = _creditosPL - _retiradoPL;
+            let _mesPL = new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0');
+            let _creditoMesPLDash = (_contaPLDash.creditos.find(c=>c.mes===_mesPL)||{}).valor || 0;
+            setEl("dashProlaboreSaldo", _fmtPL(_saldoPL));
+            let _elSaldoPL = document.getElementById("dashProlaboreSaldo");
+            if (_elSaldoPL) _elSaldoPL.style.color = _saldoPL >= 0 ? '' : 'var(--red)';
+            setEl("dashProlaboreSub", 'Crédito do mês: ' + _fmtPL(_creditoMesPLDash) + ' · o que não retirar acumula');
+        }
+    } catch(e) {}
     atualizarHeaderPisc();
 
     // ── Biomassa total e pronta para venda ──────────────

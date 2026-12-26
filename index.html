@@ -2033,6 +2033,42 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
 .aq-splash.aq-rodando .aq-salto .aq-peixe{animation:aqSalto 3.2s ease-in-out 1 both}
 .aq-splash.aq-rodando .aq-respingo-sai{animation:aqRespingoSai 3.2s ease-out 1 both}
 .aq-splash.aq-rodando .aq-respingo-entra{animation:aqRespingoEntra 3.2s ease-out 1 both}
+/* v46: peixe HTML no compositor */
+.aq-cena{position:relative;width:min(340px,86vw);aspect-ratio:280/132;margin:0 auto;--u:min(1.2143px,.30714vw)}
+.aq-cena .aq-salto{width:100%}
+.aq-peixe-html{position:absolute;left:0;top:0;width:calc(150.88*var(--u));will-change:transform,opacity;pointer-events:none;animation:aqSaltoHtml 3.2s linear .12s 1 both}
+.aq-peixe-html img{display:block;width:100%;height:auto;animation:aqNado .55s ease-in-out infinite alternate}
+@keyframes aqNado{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(2.5deg) translateY(calc(-2.2*var(--u)))}}
+@keyframes aqSaltoHtml{
+0%{transform:translate3d(calc(-5.44*var(--u)),calc(53.41*var(--u)),0) rotate(-2deg) scaleX(1);opacity:0}
+5%{transform:translate3d(calc(16.56*var(--u)),calc(51.41*var(--u)),0) rotate(-3deg) scaleX(1);opacity:.85}
+11%{transform:translate3d(calc(42.56*var(--u)),calc(53.41*var(--u)),0) rotate(2deg) scaleX(1);opacity:.85}
+15.8%{transform:translate3d(calc(54.56*var(--u)),calc(55.41*var(--u)),0) rotate(3deg) scaleX(.24);opacity:.85}
+16.2%{transform:translate3d(calc(54.56*var(--u)),calc(55.41*var(--u)),0) rotate(3deg) scaleX(-.24);opacity:.85}
+20%{transform:translate3d(calc(48.56*var(--u)),calc(56.41*var(--u)),0) rotate(2deg) scaleX(-1);opacity:.8}
+26%{transform:translate3d(calc(20.56*var(--u)),calc(55.41*var(--u)),0) rotate(-2deg) scaleX(-1);opacity:.85}
+29.8%{transform:translate3d(calc(10.56*var(--u)),calc(54.41*var(--u)),0) rotate(0deg) scaleX(-.24);opacity:.9}
+30.2%{transform:translate3d(calc(10.56*var(--u)),calc(54.41*var(--u)),0) rotate(0deg) scaleX(.24);opacity:.9}
+34%{transform:translate3d(calc(12.56*var(--u)),calc(53.41*var(--u)),0) rotate(0deg) scaleX(1);opacity:.95}
+37.8%{transform:translate3d(calc(12.56*var(--u)),calc(52.41*var(--u)),0) rotate(-4deg) scaleX(.24);opacity:.95}
+38.2%{transform:translate3d(calc(12.56*var(--u)),calc(52.41*var(--u)),0) rotate(-4deg) scaleX(-.24);opacity:.95}
+42%{transform:translate3d(calc(12.56*var(--u)),calc(53.41*var(--u)),0) rotate(0deg) scaleX(-1);opacity:.95}
+45.8%{transform:translate3d(calc(12.56*var(--u)),calc(52.41*var(--u)),0) rotate(4deg) scaleX(-.24);opacity:.95}
+46.2%{transform:translate3d(calc(12.56*var(--u)),calc(52.41*var(--u)),0) rotate(4deg) scaleX(.24);opacity:.95}
+50%{transform:translate3d(calc(4.56*var(--u)),calc(55.41*var(--u)),0) rotate(-24deg) scaleX(1);opacity:1}
+55%{transform:translate3d(calc(-1.44*var(--u)),calc(49.41*var(--u)),0) rotate(-52deg) scaleX(1);opacity:1}
+65%{transform:translate3d(calc(20.56*var(--u)),calc(15.41*var(--u)),0) rotate(-38deg) scaleX(1);opacity:1}
+74%{transform:translate3d(calc(64.56*var(--u)),calc(-6.59*var(--u)),0) rotate(-4deg) scaleX(1);opacity:1}
+83%{transform:translate3d(calc(116.56*var(--u)),calc(21.41*var(--u)),0) rotate(38deg) scaleX(1);opacity:1}
+89%{transform:translate3d(calc(144.56*var(--u)),calc(61.41*var(--u)),0) rotate(58deg) scaleX(1);opacity:1}
+95%{transform:translate3d(calc(150.56*var(--u)),calc(75.41*var(--u)),0) rotate(14deg) scaleX(1);opacity:.7}
+100%{transform:translate3d(calc(128.56*var(--u)),calc(79.41*var(--u)),0) rotate(4deg) scaleX(1);opacity:0}}
+.aq-splash .aq-onda1,.aq-splash .aq-onda2,.aq-splash .aq-onda3,.aq-splash .aq-anel,.aq-splash .aq-bolha,.aq-splash .aq-espuma,.aq-splash .aq-brilho,.aq-splash .aq-respingo .aq-gota{animation:none}
+.aq-splash .aq-anel,.aq-splash .aq-bolha{opacity:0}
+.aq-splash .aq-respingo-sai{animation:aqRespingoSai 3.2s ease-out .12s 1 both}
+.aq-splash .aq-respingo-entra{animation:aqRespingoEntra 3.2s ease-out .12s 1 both}
+@media (prefers-reduced-motion:reduce){.aq-peixe-html,.aq-peixe-html img{animation:none;opacity:1}}
+
 .aq-splash .aq-onda1{animation:aqOnda 3.2s ease-in-out infinite alternate}
 .aq-splash .aq-onda2{animation:aqOnda 3.2s ease-in-out -1.6s infinite alternate-reverse}
 /* logo parada do login (v32: sem salto em loop) */
@@ -2086,7 +2122,7 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
 
 <!-- ══ v31: splash de abertura (peixinho saltando, ~1,6s; tocar pula) ══ -->
 <div id="aqSplash" class="aq-splash" aria-hidden="true">
-  <svg class="aq-salto" viewBox="0 0 280 132" focusable="false">
+  <div class="aq-cena" id="aqCena"><svg class="aq-salto" viewBox="0 0 280 132" focusable="false">
     <g class="aq-respingo aq-respingo-sai">
       <ellipse cx="62" cy="104" rx="24" ry="5.5" fill="none" stroke="#06d6f0" stroke-width="2.6"/>
       <ellipse cx="62" cy="104" rx="14" ry="3.4" fill="none" stroke="#bfe9ff" stroke-width="2"/>
@@ -2120,136 +2156,21 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
     <circle class="aq-bolha" cx="104" cy="126" r="2" fill="none" stroke="#bfe9ff" stroke-width="1.5" style="animation-delay:.45s"/>
     <circle class="aq-bolha" cx="120" cy="121" r="3" fill="none" stroke="#bfe9ff" stroke-width="1.6" style="animation-delay:.9s"/>
     <circle class="aq-bolha" cx="96" cy="128" r="1.7" fill="none" stroke="#bfe9ff" stroke-width="1.4" style="animation-delay:1.25s"/>
-  </svg>
+  </svg></div>
   <div class="aq-splash-nome"><span style="color:#fff;">Aqua</span><span style="background:linear-gradient(90deg,#3b9eff,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Gestor PRO</span></div>
   <div class="aq-splash-sub">Gestão inteligente de piscicultura</div>
 </div>
 <script>
-/* v31: splash de abertura — some sozinho, nao segura o app (que carrega
-   e sincroniza por baixo). Tocar pula; teto rigido de 2,5s. */
-(function () {
-  var s = document.getElementById('aqSplash');
-  if (!s) return;
-  var reduz = false;
-  try { reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-  var saiu = false;
-  var aqRaf = 0;
-  function remover() {
-    if (typeof aqRaf !== 'undefined' && aqRaf) cancelAnimationFrame(aqRaf);
-    try { s.remove(); } catch (e) { s.style.display = 'none'; }
-  }
-  function sair() {
-    if (saiu) return;
-    saiu = true;
-    s.classList.add('aq-splash-sair');
-    setTimeout(remover, reduz ? 50 : 400);
-  }
-
-  /* v39: coluna ondulando — 32 faixas da mesma imagem, onda viajante
-     cabeca->cauda, amplitude crescente (cabeca estavel, cauda manda),
-     cisalhamento local por faixa. Fase integrada: sem salto entre fases. */
-  function aqColuna() {
-    if (reduz) return;
-    var corpo = document.getElementById('aqCorpo');
-    var img = document.getElementById('aqTilapia');
-    var peixe = s.querySelector('.aq-peixe');
-    if (!corpo || !img || !peixe || !document.createElementNS) return;
-    var NS = 'http://www.w3.org/2000/svg';
-    var svg = s.querySelector('svg.aq-salto');
-    var defs = document.createElementNS(NS, 'defs');
-    svg.insertBefore(defs, svg.firstChild);
-    defs.appendChild(img); /* <use> clona; base64 nao duplica */
-    var sil = document.getElementById('aqSilhueta');
-    if (sil) defs.appendChild(sil); /* silhueta opaca: respingo nao transparece pelo corpo */
-    var N = 16, W = 184 / N /* v44: metade do peso no M30 */, fatias = [];
-    for (var i = 0; i < N; i++) {
-      var clip = document.createElementNS(NS, 'clipPath');
-      clip.setAttribute('id', 'aqClip' + i);
-      clip.setAttribute('clipPathUnits', 'userSpaceOnUse');
-      var r = document.createElementNS(NS, 'rect');
-      r.setAttribute('x', (-92 + i * W - 0.4).toFixed(2));
-      r.setAttribute('y', -56);
-      r.setAttribute('width', (W + 0.8).toFixed(2));
-      r.setAttribute('height', 112);
-      clip.appendChild(r); defs.appendChild(clip);
-      var gs = null;
-      if (sil) {
-        gs = document.createElementNS(NS, 'g');
-        var us = document.createElementNS(NS, 'use');
-        us.setAttribute('href', '#aqSilhueta');
-        us.setAttribute('clip-path', 'url(#aqClip' + i + ')');
-        gs.appendChild(us); corpo.appendChild(gs);
-      }
-      var g = document.createElementNS(NS, 'g');
-      var u = document.createElementNS(NS, 'use');
-      u.setAttribute('href', '#aqTilapia');
-      u.setAttribute('clip-path', 'url(#aqClip' + i + ')');
-      g.appendChild(u); corpo.appendChild(g);
-      fatias.push({ g: g, gs: gs, cx: -92 + (i + 0.5) * W, s: 1 - (i + 0.5) / N });
-    }
-    /* [tempo s, multiplicador de amplitude, frequencia Hz] por fase da cena */
-    var TAB = [[0,.55,1.7],[.22,1,1.65],[.96,1,1.65],[1.22,.72,1.55],[1.6,.85,1.7],
-               [1.82,1.08,2.5],[2.11,.85,1.9],[2.5,.55,1.45],[2.85,.60,1.55],
-               [3.04,.98,2.0],[3.2,.9,1.65]];
-    var A0 = 11, LAM = 1.05, fase = 0, amp = .55, ultimo = null, t0 = performance.now();
-    function env(sv) { var u = Math.max(0, Math.min(1, (sv - .05) / .95)); return .03 + .97 * Math.pow(u, 1.5); }
-    function envD(sv) { if (sv < .05) return 0; var u = (sv - .05) / .95; return .97 * 1.5 / .95 * Math.pow(u, .5); }
-    function quadro(agora) {
-      var t;
-      try { var an = peixe.getAnimations && peixe.getAnimations()[0];
-            t = an && an.currentTime != null ? an.currentTime / 1000 : (agora - t0) / 1000; }
-      catch (e) { t = (agora - t0) / 1000; }
-      if (t > 3.25) { aqRaf = 0; return; }
-      var dt = ultimo == null ? 0.016 : Math.min(.05, (agora - ultimo) / 1000);
-      ultimo = agora;
-      var a = TAB[0], b = TAB[TAB.length - 1];
-      for (var k = 0; k < TAB.length - 1; k++) if (t >= TAB[k][0] && t <= TAB[k + 1][0]) { a = TAB[k]; b = TAB[k + 1]; break; }
-      var f = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0;
-      var ampAlvo = a[1] + (b[1] - a[1]) * f, freq = a[2] + (b[2] - a[2]) * f;
-      amp += (ampAlvo - amp) * Math.min(1, dt / .15);
-      fase += 2 * Math.PI * freq * dt;
-      var A = A0 * amp;
-      for (var j = 0; j < fatias.length; j++) {
-        var ft = fatias[j], arg = 2 * Math.PI * ft.s / LAM - fase;
-        var dy = A * env(ft.s) * Math.sin(arg);
-        var slope = -(A / 184) * (envD(ft.s) * Math.sin(arg) + env(ft.s) * (2 * Math.PI / LAM) * Math.cos(arg));
-        slope = Math.max(-.29, Math.min(.29, slope));
-        var graus = Math.atan(slope) * 180 / Math.PI;
-        var tr = 'translate(' + ft.cx.toFixed(2) + ' ' + dy.toFixed(2) +
-          ') skewY(' + graus.toFixed(2) + ') translate(' + (-ft.cx).toFixed(2) + ' 0)';
-        ft.g.setAttribute('transform', tr);
-        if (ft.gs) ft.gs.setAttribute('transform', tr);
-      }
-      aqRaf = requestAnimationFrame(quadro);
-    }
-    aqRaf = requestAnimationFrame(quadro);
-  }
-  /* v44: a cena so comeca quando o app terminou de carregar (senao o
-     relogio anda durante o travamento e o salto acontece no escuro) */
-  var comecou = false;
-  function comecar() {
-    if (comecou || saiu) return;
-    comecou = true;
-    s.classList.add('aq-rodando');
-    try { aqColuna(); } catch (e) { /* fallback: imagem estatica */ }
-    setTimeout(sair, reduz ? 600 : 3350);
-    setTimeout(remover, 4200);
-  }
-  s.addEventListener('pointerdown', sair);
-  s.addEventListener('touchstart', sair, { passive: true });
-  s.addEventListener('click', sair);
-  /* v45: comeca logo apos o primeiro quadro pintado, sem esperar o load inteiro */
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){ setTimeout(comecar, 250); }); });
-  if (false) { comecar(); }
-  else if (document.readyState === 'complete') {
-    requestAnimationFrame(function(){ requestAnimationFrame(comecar); });
-  } else {
-    window.addEventListener('load', function(){
-      requestAnimationFrame(function(){ requestAnimationFrame(comecar); });
-    });
-    setTimeout(comecar, 4000); /* teto: nao espera para sempre */
-  }
-})();
+(function(){var s=document.getElementById('aqSplash');if(!s)return;
+var reduz=false;try{reduz=window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
+try{var imgSvg=document.getElementById('aqTilapia');var corpo=document.getElementById('aqCorpo');
+if(imgSvg&&corpo){var palco=document.createElement('div');palco.className='aq-peixe-html';
+var im=document.createElement('img');im.src=imgSvg.getAttribute('href');im.alt='';palco.appendChild(im);
+document.getElementById('aqCena').appendChild(palco);corpo.style.display='none';}}catch(e){}
+var saiu=false;function sair(){if(saiu)return;saiu=true;s.classList.add('aq-splash-sair');
+setTimeout(function(){try{s.remove();}catch(e){s.style.display='none';}},reduz?50:400);}
+s.addEventListener('pointerdown',sair);s.addEventListener('touchstart',sair,{passive:true});
+setTimeout(sair,reduz?700:3450);})();
 </script>
 
 <!-- ═══════════════════════════════════════════════════════════════

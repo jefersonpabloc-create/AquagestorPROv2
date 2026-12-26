@@ -2796,10 +2796,10 @@ window.compartilharRelatorio = function() {
   painel.appendChild(puxador); painel.appendChild(tit); painel.appendChild(sub);
   /* v42: imagem pelo WhatsApp primeiro (pedido do Jeferson) */
   painel.appendChild(bt('📷','Enviar imagem pelo WhatsApp','Imagem do demonstrativo — toque no WhatsApp na tela seguinte', window._shareImagem, true));
-  painel.appendChild(bt('💬','Enviar texto pelo WhatsApp / outro app','Texto formatado — funciona sempre', window._shareTexto));
+  /* v43: botao removido a pedido do Jeferson (funcao repetida) */
   painel.appendChild(bt('📄','Salvar em PDF','PDF gerado no aparelho — compartilha ou baixa', window._sharePdf));
   painel.appendChild(bt('📋','Copiar texto','Cole onde quiser', window._shareCopiar));
-  painel.appendChild(bt('📄','Salvar como arquivo','Pode não funcionar no aplicativo instalado', window._shareArquivo));
+  /* v43: botao removido a pedido do Jeferson (funcao repetida) */
   painel.appendChild(bt('🖨️','Imprimir / Salvar PDF','Usa a impressão do Android', window._shareImprimir));
 
   var cancelar = document.createElement('button');

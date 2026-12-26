@@ -2416,7 +2416,7 @@ function _gerarPdfDemonstrativo(d) {
   var W = 595, H = 842, M = 42;               /* A4 em pontos, margem */
   var cols = [92, 150, 70, 72, 82, 45];       /* Data|Produto|Kg|R$/kg|Total|Status... */
   /* larguras reais (soma = W-2M = 511): data, produto, kg, preco, total, status, saldo */
-  cols = [70, 118, 58, 62, 78, 62, 63];
+  cols = [68, 104, 52, 56, 72, 58, 101]; /* v40: saldo com largura p/ nao encavalar no status */
   var xs = [], acc = M;
   cols.forEach(function (w) { xs.push(acc); acc += w; });
   var paginas = [], ops = [], y = 0;
@@ -2519,7 +2519,7 @@ function _gerarPdfDemonstrativo(d) {
   txt(xs[0] + 5, y - 11, 9.5, true, '1 1 1', 'TOTAL');
   txt(xs[2] + cols[2] - 5, y - 11, 9.5, true, '1 1 1', _demoFmt(d.totalKg, 1) + ' kg', 'r');
   txt(xs[4] + cols[4] - 5, y - 11, 9.5, true, '1 1 1', 'R$ ' + _demoFmt(d.totalGeral), 'r');
-  txt(xs[5] + cols[5] / 2, y - 11, 8.5, true, '0.53 0.94 0.67', 'R$ ' + _demoFmt(d.totalPago), 'c');
+  txt(xs[5] + cols[5] / 2, y - 11, 7.5, true, '0.53 0.94 0.67', 'R$ ' + _demoFmt(d.totalPago), 'c');
   txt(xs[6] + cols[6] - 5, y - 11, 9.5, true, d.totalPendente > 0 ? '0.97 0.44 0.44' : '0.53 0.94 0.67',
       d.totalPendente > 0 ? 'R$ ' + _demoFmt(d.totalPendente) : '-', 'r');
   y -= 44;
@@ -2626,7 +2626,7 @@ function _desenharPngDemonstrativo(d, canvas) {
     M, y, 24, true, '#475569');
   y += 18;
   /* tabela */
-  var cols = [132, 238, 104, 118, 148, 112, 116]; /* soma 968 = W-2M */
+  var cols = [138, 162, 92, 106, 148, 124, 198]; /* soma 968 = W-2M; v40: status/saldo largos p/ nao encavalar */
   var xs = [], acc = M;
   cols.forEach(function (w) { xs.push(acc); acc += w; });
   R(M, y, W - 2 * M, 48, '#1d4ed8');
@@ -2639,10 +2639,10 @@ function _desenharPngDemonstrativo(d, canvas) {
   linhas.forEach(function (l, i) {
     if (i % 2 === 1) R(M, y, W - 2 * M, 52, '#f8fafc');
     var base = y + 35;
-    T(l.data, xs[0] + 10, base, 23, false, '#1e293b');
-    T(l.produto || 'Peixe vivo', xs[1] + 10, base, 22, false, '#1e293b');
-    T(_demoFmt(l.kg, 1), xs[2] + cols[2] - 10, base, 23, false, '#1e293b', 'right');
-    T('R$ ' + _demoFmt(l.preco), xs[3] + cols[3] - 10, base, 23, false, '#1e293b', 'right');
+    T(l.data, xs[0] + 10, base, 21, false, '#1e293b');
+    T(l.produto || 'Peixe vivo', xs[1] + 10, base, 21, false, '#1e293b');
+    T(_demoFmt(l.kg, 1), xs[2] + cols[2] - 10, base, 21, false, '#1e293b', 'right');
+    T('R$ ' + _demoFmt(l.preco), xs[3] + cols[3] - 10, base, 21, false, '#1e293b', 'right');
     T('R$ ' + _demoFmt(l.total), xs[4] + cols[4] - 10, base, 23, true, '#1e293b', 'right');
     T(l.status, xs[5] + cols[5] / 2, base, 21, true,
       l.status === 'Pago' ? '#15803d' : l.status === 'Parcial' ? '#b45309' : '#b91c1c', 'center');
@@ -2654,7 +2654,7 @@ function _desenharPngDemonstrativo(d, canvas) {
   T('TOTAL', xs[0] + 10, y + 38, 24, true, '#ffffff');
   T(_demoFmt(d.totalKg, 1) + ' kg', xs[2] + cols[2] - 10, y + 38, 24, true, '#ffffff', 'right');
   T('R$ ' + _demoFmt(d.totalGeral), xs[4] + cols[4] - 10, y + 38, 24, true, '#ffffff', 'right');
-  T('R$ ' + _demoFmt(d.totalPago), xs[5] + cols[5] / 2, y + 38, 21, true, '#86efac', 'center');
+  T('R$ ' + _demoFmt(d.totalPago), xs[5] + cols[5] / 2, y + 38, 19, true, '#86efac', 'center');
   T(d.totalPendente > 0 ? 'R$ ' + _demoFmt(d.totalPendente) : '—',
     xs[6] + cols[6] - 10, y + 38, 24, true, d.totalPendente > 0 ? '#f87171' : '#86efac', 'right');
   y += 56 + 34;

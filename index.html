@@ -2238,7 +2238,9 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   s.addEventListener('pointerdown', sair);
   s.addEventListener('touchstart', sair, { passive: true });
   s.addEventListener('click', sair);
-  if (reduz) { comecar(); }
+  /* v45: comeca logo apos o primeiro quadro pintado, sem esperar o load inteiro */
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ setTimeout(comecar, 250); }); });
+  if (false) { comecar(); }
   else if (document.readyState === 'complete') {
     requestAnimationFrame(function(){ requestAnimationFrame(comecar); });
   } else {

@@ -2024,14 +2024,15 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   align-items:center;justify-content:center;gap:6px;padding:20px;box-sizing:border-box;
   background:linear-gradient(135deg,#060d1e 0%,#0a1628 60%,#0d1f3c 100%);
   opacity:1;transition:opacity .35s ease;cursor:pointer;-webkit-tap-highlight-color:transparent;
-  animation:aqSplashFailsafe .3s ease 5.7s forwards}
+  animation:aqSplashFailsafe .3s ease 15s forwards}
 @keyframes aqSplashFailsafe{to{opacity:0;visibility:hidden}}
 .aq-splash.aq-splash-sair{opacity:0;pointer-events:none}
 .aq-splash .aq-salto{width:min(340px,86vw)}
 /* um salto so (1,5s), reaproveitando os keyframes da v30 */
-.aq-splash .aq-salto .aq-peixe{animation:aqSalto 5s ease-in-out 1 both}
-.aq-splash .aq-respingo-sai{animation:aqRespingoSai 5s ease-out 1 both}
-.aq-splash .aq-respingo-entra{animation:aqRespingoEntra 5s ease-out 1 both}
+/* v44: cena so comeca com .aq-rodando (app ja carregou), 3,2s */
+.aq-splash.aq-rodando .aq-salto .aq-peixe{animation:aqSalto 3.2s ease-in-out 1 both}
+.aq-splash.aq-rodando .aq-respingo-sai{animation:aqRespingoSai 3.2s ease-out 1 both}
+.aq-splash.aq-rodando .aq-respingo-entra{animation:aqRespingoEntra 3.2s ease-out 1 both}
 .aq-splash .aq-onda1{animation:aqOnda 3.2s ease-in-out infinite alternate}
 .aq-splash .aq-onda2{animation:aqOnda 3.2s ease-in-out -1.6s infinite alternate-reverse}
 /* logo parada do login (v32: sem salto em loop) */
@@ -2160,7 +2161,7 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
     defs.appendChild(img); /* <use> clona; base64 nao duplica */
     var sil = document.getElementById('aqSilhueta');
     if (sil) defs.appendChild(sil); /* silhueta opaca: respingo nao transparece pelo corpo */
-    var N = 32, W = 184 / N, fatias = [];
+    var N = 16, W = 184 / N /* v44: metade do peso no M30 */, fatias = [];
     for (var i = 0; i < N; i++) {
       var clip = document.createElementNS(NS, 'clipPath');
       clip.setAttribute('id', 'aqClip' + i);
@@ -2187,9 +2188,9 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
       fatias.push({ g: g, gs: gs, cx: -92 + (i + 0.5) * W, s: 1 - (i + 0.5) / N });
     }
     /* [tempo s, multiplicador de amplitude, frequencia Hz] por fase da cena */
-    var TAB = [[0,.55,1.7],[.35,1,1.65],[1.5,1,1.65],[1.9,.72,1.55],[2.5,.85,1.7],
-               [2.85,1.08,2.5],[3.3,.85,1.9],[3.9,.55,1.45],[4.45,.60,1.55],
-               [4.75,.98,2.0],[5,.9,1.65]];
+    var TAB = [[0,.55,1.7],[.22,1,1.65],[.96,1,1.65],[1.22,.72,1.55],[1.6,.85,1.7],
+               [1.82,1.08,2.5],[2.11,.85,1.9],[2.5,.55,1.45],[2.85,.60,1.55],
+               [3.04,.98,2.0],[3.2,.9,1.65]];
     var A0 = 11, LAM = 1.05, fase = 0, amp = .55, ultimo = null, t0 = performance.now();
     function env(sv) { var u = Math.max(0, Math.min(1, (sv - .05) / .95)); return .03 + .97 * Math.pow(u, 1.5); }
     function envD(sv) { if (sv < .05) return 0; var u = (sv - .05) / .95; return .97 * 1.5 / .95 * Math.pow(u, .5); }
@@ -2198,7 +2199,7 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
       try { var an = peixe.getAnimations && peixe.getAnimations()[0];
             t = an && an.currentTime != null ? an.currentTime / 1000 : (agora - t0) / 1000; }
       catch (e) { t = (agora - t0) / 1000; }
-      if (t > 5.05) { aqRaf = 0; return; }
+      if (t > 3.25) { aqRaf = 0; return; }
       var dt = ultimo == null ? 0.016 : Math.min(.05, (agora - ultimo) / 1000);
       ultimo = agora;
       var a = TAB[0], b = TAB[TAB.length - 1];
@@ -2223,12 +2224,29 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
     }
     aqRaf = requestAnimationFrame(quadro);
   }
-  try { aqColuna(); } catch (e) { /* fallback: imagem estatica */ }
+  /* v44: a cena so comeca quando o app terminou de carregar (senao o
+     relogio anda durante o travamento e o salto acontece no escuro) */
+  var comecou = false;
+  function comecar() {
+    if (comecou || saiu) return;
+    comecou = true;
+    s.classList.add('aq-rodando');
+    try { aqColuna(); } catch (e) { /* fallback: imagem estatica */ }
+    setTimeout(sair, reduz ? 600 : 3350);
+    setTimeout(remover, 4200);
+  }
   s.addEventListener('pointerdown', sair);
   s.addEventListener('touchstart', sair, { passive: true });
   s.addEventListener('click', sair);
-  setTimeout(sair, reduz ? 600 : 5100);
-  setTimeout(remover, 6000);
+  if (reduz) { comecar(); }
+  else if (document.readyState === 'complete') {
+    requestAnimationFrame(function(){ requestAnimationFrame(comecar); });
+  } else {
+    window.addEventListener('load', function(){
+      requestAnimationFrame(function(){ requestAnimationFrame(comecar); });
+    });
+    setTimeout(comecar, 4000); /* teto: nao espera para sempre */
+  }
 })();
 </script>
 

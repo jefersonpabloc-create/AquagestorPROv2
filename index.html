@@ -2794,8 +2794,9 @@ window.compartilharRelatorio = function() {
   sub.textContent = 'Escolha como deseja enviar ao cliente';
 
   painel.appendChild(puxador); painel.appendChild(tit); painel.appendChild(sub);
-  painel.appendChild(bt('💬','Enviar por WhatsApp / outro app','Recomendado — funciona sempre', window._shareTexto, true));
-  painel.appendChild(bt('📷','Enviar como imagem','PNG do demonstrativo — compartilha ou baixa', window._shareImagem));
+  /* v42: imagem pelo WhatsApp primeiro (pedido do Jeferson) */
+  painel.appendChild(bt('📷','Enviar imagem pelo WhatsApp','Imagem do demonstrativo — toque no WhatsApp na tela seguinte', window._shareImagem, true));
+  painel.appendChild(bt('💬','Enviar texto pelo WhatsApp / outro app','Texto formatado — funciona sempre', window._shareTexto));
   painel.appendChild(bt('📄','Salvar em PDF','PDF gerado no aparelho — compartilha ou baixa', window._sharePdf));
   painel.appendChild(bt('📋','Copiar texto','Cole onde quiser', window._shareCopiar));
   painel.appendChild(bt('📄','Salvar como arquivo','Pode não funcionar no aplicativo instalado', window._shareArquivo));

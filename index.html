@@ -16851,30 +16851,33 @@ function salvarComoImagem() {
                  : v.pago === 'parcial' ? '🔶 Parcial' : '⏳ Pendente';
         const sld = v.pago === 'parcial' ? (v.valorTotal||0)-(v.valorPago||0)
                   : v.pago === 'pendente' ? (v.valorTotal||0) : 0;
-        return `${dt} · ${fmtBR(_kgClienteVenda(v),1)}kg${v.tipoProduto==='eviscerado' ? ' eviscerado' : v.tipoProduto==='postas' ? ' em postas' : ''} · R$ ${fmtBR(v.valorTotal||0)} · ${st}` +
-               (sld > 0 ? `\n     ↳ em aberto: R$ ${fmtBR(sld)}` : '');
-    }).join('\n');
+        /* v41: cada compra em bloco, falta pagar em destaque */
+        return `*${dt}* — ${fmtBR(_kgClienteVenda(v),1)} kg${v.tipoProduto==='eviscerado' ? ' eviscerado' : v.tipoProduto==='postas' ? ' em postas' : ''}\n` +
+               `Compra: R$ ${fmtBR(v.valorTotal||0)} · ${st}` +
+               (sld > 0 ? `\n➡️ Falta pagar: *R$ ${fmtBR(sld)}*` : '');
+    }).join('\n\n');
 
     const _tituloTxt = modo === 'pendentes' ? '⏳ *PENDÊNCIAS EM ABERTO*' : '📄 *DEMONSTRATIVO DE COMPRAS*';
     const _resumoTxt = modo === 'pendentes'
-        ? `💰 *Total a pagar: R$ ${fmtBR(Math.max(0,totalPendente))}*\n` +
-          `📦 ${todasVendas.length} compra(s) em aberto · ${fmtBR(totalKg,1)} kg`
-        : `💰 Total em compras: R$ ${fmtBR(totalGeral)}\n` +
+        ? `📦 ${todasVendas.length} compra(s) em aberto · ${fmtBR(totalKg,1)} kg no total\n` +
+          `💰 *TOTAL A PAGAR: R$ ${fmtBR(Math.max(0,totalPendente))}*`
+        : `📦 ${todasVendas.length} compra(s) · ${fmtBR(totalKg,1)} kg no total\n` +
+          `💰 Total em compras: R$ ${fmtBR(totalGeral)}\n` +
           `✅ Total pago: R$ ${fmtBR(totalPago)}\n` +
           (totalPendente > 0
-             ? `⏳ *Saldo devedor: R$ ${fmtBR(totalPendente)}*`
+             ? `⏳ *SALDO DEVEDOR: R$ ${fmtBR(totalPendente)}*`
              : `✅ *Sem pendências — obrigado!*`);
 
     _relTexto =
 `${_tituloTxt}
-${escHtml(piscNome)}
+🐟 ${escHtml(piscNome)}
 
-👤 Cliente: ${escHtml(nomeCliente)}
+👤 *${escHtml(nomeCliente)}*
 🗓️ Período: ${periodoStr}
-📅 Emitido em: ${hoje}
-${'─'.repeat(28)}
+📅 Emitido em ${hoje}
+${'─'.repeat(20)}
 ${_linhasTxt}
-${'─'.repeat(28)}
+${'─'.repeat(20)}
 ${_resumoTxt}
 
 _Documento gerado pelo AquaGestor PRO_`;

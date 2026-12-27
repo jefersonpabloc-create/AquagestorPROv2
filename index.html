@@ -8490,7 +8490,7 @@ function renderConsumoDiario() {
             let tratos = tLoad(t.num);
             if (!tratos.length) return;
             let kgHoje = tratos
-                .filter(tr => tr.tratado)
+                .filter(tr => tr.tratado && tr.dataFornecido === new Date().toLocaleDateString()) /* v48: residual de ontem nao e consumo de hoje */
                 .reduce((s, tr) => s + (tr.kgFornecidos || 0), 0);
             if (kgHoje > 0) {
                 consumos.push({ num: t.num, kg: kgHoje });
@@ -8595,9 +8595,20 @@ function _detectarDiaPendente() {
     }
     const chaves = Object.keys(porData);
     if (!chaves.length) return null;
+    /* v48: se a data ja esta finalizada no historico, o residual e sobra de
+       sincronizacao parcial do fechamento: limpa sem perguntar */
+    const _hist = loadData("historicoDiasAlimentacao") || [];
+    for (const k of [...chaves]) {
+        if (_hist.some(h => String(h.data||'').slice(0,10) === k)) {
+            _limparTratosPendentes();
+            delete porData[k];
+        }
+    }
+    const chavesRestantes = Object.keys(porData);
+    if (!chavesRestantes.length) return null;
     // Se houver mais de uma data pendente, tratar a mais antiga primeiro
-    chaves.sort((a,b)=>{const p=x=>{const[d,m,y]=x.split('/').map(Number);return y*10000+m*100+d;};return p(a)-p(b);}); // v22 cronológico
-    return porData[chaves[0]];
+    chavesRestantes.sort((a,b)=>{const p=x=>{const[d,m,y]=x.split('/').map(Number);return y*10000+m*100+d;};return p(a)-p(b);}); // v22 cronológico
+    return porData[chavesRestantes[0]];
 }
 
 function _abrirModalDiaPendente(info) {
@@ -11627,7 +11638,7 @@ function atualizarDashboard() {
             if (t.qtdPeixes <= 0 || t.despescado) continue;
             let tratos = tLoad(t.num);
             for (let tr of tratos) {
-                if (tr.tratado) consumoHoje += tr.kgFornecidos || 0;
+                if (tr.tratado && tr.dataFornecido === new Date().toLocaleDateString()) consumoHoje += tr.kgFornecidos || 0; /* v48 */
             }
         }
     }
@@ -14141,9 +14152,11 @@ function concluirDiaAlimentacao() {
     
     // Registrar no histórico de dias
     let historicoDias = loadData("historicoDiasAlimentacao") || [];
+    const _dataDia = new Date().toLocaleDateString();
+    historicoDias = historicoDias.filter(h => String(h.data||'').slice(0,10) !== _dataDia); /* v48: nao duplica o dia */
     historicoDias.unshift({
         id: _novoId(),
-        data: new Date().toLocaleString(),
+        data: _dataDia,
         dataCompleta: new Date().toISOString(),
         totalConsumo: totalConsumoDia,
         tanquesAlimentados: tanquesProcessados,
@@ -14163,6 +14176,7 @@ function concluirDiaAlimentacao() {
         }
     }
 
+    setUltimaDataReset(new Date().toLocaleDateString()); /* v48: dia concluido nao reabre como pendente */
     renderTratosTanques();
     renderLotes();
     renderConsumoDiario();

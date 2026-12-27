@@ -11499,7 +11499,23 @@ function atualizarDashboard() {
             setEl("dashProlaboreSaldo", _fmtPL(_saldoPL));
             let _elSaldoPL = document.getElementById("dashProlaboreSaldo");
             if (_elSaldoPL) _elSaldoPL.style.color = _saldoPL >= 0 ? '' : 'var(--red)';
-            setEl("dashProlaboreSub", 'Crédito do mês: ' + _fmtPL(_creditoMesPLDash) + ' · o que não retirar acumula');
+            /* v49: seta da ultima variacao do saldo (credito sobe, retirada desce).
+               Marcador so neste aparelho; abrir a tela nao grava dado nenhum. */
+            let _setaPL = '';
+            try {
+                let _mk = JSON.parse(localStorage.getItem('aqPLVariacao') || 'null');
+                if (!_mk || typeof _mk.saldo !== 'number') {
+                    localStorage.setItem('aqPLVariacao', JSON.stringify({ saldo: _saldoPL, delta: 0 }));
+                } else if (Math.abs(_saldoPL - _mk.saldo) > 0.004) {
+                    let _d = _saldoPL - _mk.saldo;
+                    localStorage.setItem('aqPLVariacao', JSON.stringify({ saldo: _saldoPL, delta: _d }));
+                    _mk = { saldo: _saldoPL, delta: _d };
+                }
+                if (_mk && Math.abs(_mk.delta) > 0.004) {
+                    _setaPL = (_mk.delta > 0 ? '▲ +' : '▼ −') + _fmtPL(Math.abs(_mk.delta)) + ' · ';
+                }
+            } catch(e) {}
+            setEl("dashProlaboreSub", _setaPL + 'Crédito do mês: ' + _fmtPL(_creditoMesPLDash) + ' · o que não retirar acumula');
         }
     } catch(e) {}
     atualizarHeaderPisc();

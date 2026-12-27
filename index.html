@@ -2520,8 +2520,9 @@ function _gerarPdfDemonstrativo(d) {
 function _desenharPngDemonstrativo(d, canvas) {
   var W = 1080, M = 56, linhas = d.linhas || [];
   var H = 560 + linhas.length * 52 + 190;
-  canvas.width = W; canvas.height = H;
-  var c = canvas.getContext('2d');
+  var ESC = 1.6; /* v47: imagem maior p/ nao desfocar no WhatsApp */
+  canvas.width = W * ESC; canvas.height = H * ESC;
+  var c = canvas.getContext('2d'); c.scale(ESC, ESC);
   function T(s, x, y, size, bold, cor, align) {
     c.fillStyle = cor;
     c.font = (bold ? '800 ' : '400 ') + size + 'px "Segoe UI", Arial, sans-serif';
@@ -2667,6 +2668,28 @@ window._shareImagem = function () {
   }
 };
 
+
+/* v47: salvar demonstrativo na galeria (download PNG direto) */
+window._salvarGaleria = function () {
+  _fecharShare();
+  if (!_relDados) { if (typeof showMessage==='function') showMessage('❌ Gere o demonstrativo de novo para salvar na galeria.', true); return; }
+  try {
+    var canvas = _desenharPngDemonstrativo(_relDados, document.createElement('canvas'));
+    var nome = _demoNomeArquivo(_relDados, 'png');
+    function baixarBlob(blob){
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = nome;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+      if (typeof showMessage==='function') showMessage('🖼️ Imagem salva: ' + nome + ' (Downloads/Galeria)', 'success');
+    }
+    if (canvas.toBlob) canvas.toBlob(function(blob){ if(blob) baixarBlob(blob); }, 'image/png');
+    else { var bin=atob(canvas.toDataURL('image/png').split(',')[1]); var bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+      baixarBlob(new Blob([bytes],{type:'image/png'})); }
+  } catch(e){ if (typeof showMessage==='function') showMessage('❌ Erro ao salvar imagem: '+e.message, true); }
+};
+
 window._sharePdf = function () {
   _fecharShare();
   if (!_relDados) {
@@ -2738,6 +2761,7 @@ window.compartilharRelatorio = function() {
   /* v42: imagem pelo WhatsApp primeiro (pedido do Jeferson) */
   painel.appendChild(bt('📷','Enviar imagem pelo WhatsApp','Imagem do demonstrativo — toque no WhatsApp na tela seguinte', window._shareImagem, true));
   /* v43: botao removido a pedido do Jeferson (funcao repetida) */
+  painel.appendChild(bt('🖼️','Salvar na galeria','Baixa a imagem do demonstrativo no aparelho', window._salvarGaleria));
   painel.appendChild(bt('📄','Salvar em PDF','PDF gerado no aparelho — compartilha ou baixa', window._sharePdf));
   painel.appendChild(bt('📋','Copiar texto','Cole onde quiser', window._shareCopiar));
   /* v43: botao removido a pedido do Jeferson (funcao repetida) */

@@ -12252,9 +12252,13 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
     let totalAlocadoTotal = alocacoes.reduce((s,a) => s + a.qtdPeixes, 0);
     let totalOrigem = (info1.qtdPeixes || 0) + (info2 ? info2.qtdPeixes || 0 : 0);
     // totalClassificadoReal = número real contado na classificação (pode ser diferente do registrado)
-    // Usar o real como base: ficamNaOrigem pode ser 0 ou positivo (nunca negativo)
     let totalRealParaCalculo = totalClassificadoReal || totalAlocadoTotal;
-    let ficamNaOrigem = Math.max(0, totalRealParaCalculo - totalAlocadoTotal); // v22: sobra de capacidade já está nesta diferença
+    // v50: na classificação PARCIAL o total classificado é só o que saiu
+    // (ex.: 1.009 do T07) e o restante continua na origem. O restante é
+    // o maior entre o registrado na origem e o total classificado, menos
+    // o alocado — antes era classificado-alocado=0 e a opção "manter"
+    // esvaziava a origem. Sobra de capacidade também está nesta diferença.
+    let ficamNaOrigem = Math.max(0, Math.max(totalOrigem, totalRealParaCalculo) - totalAlocadoTotal);
     // Se contagem real > registrado, atualizar o total do lote antes de processar
     if (totalRealParaCalculo > totalOrigem) {
         // Ajustar qtdPeixes na origem para refletir a contagem real
@@ -12267,9 +12271,9 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
             tObj.qtdPeixes = (tObj.qtdPeixes || 0) + ajuste;
             inf.qtdPeixes = tObj.qtdPeixes;
         });
-        // Recalcular ficamNaOrigem com valores atualizados
+        // Recalcular ficamNaOrigem com valores atualizados (v50: mesma base)
         let totalOrigemAtualizado = (info1.qtdPeixes || 0) + (info2 ? info2.qtdPeixes || 0 : 0);
-        ficamNaOrigem = Math.max(0, totalOrigemAtualizado - totalAlocadoTotal);
+        ficamNaOrigem = Math.max(0, Math.max(totalOrigemAtualizado, totalRealParaCalculo) - totalAlocadoTotal);
     }
 
     // Consumo DISPONÍVEL dos tanques de origem (antes de qualquer modificação):
@@ -12346,9 +12350,31 @@ function _aplicarClassificacao(lotes, loteOrigem, info1, info2, alocacoes, total
         } else {
             // ── Classificação parcial com opção "manter" ──
             if (info === info1) {
+                // v50: biomassa/peso médio do restante por diferença —
+                // biomassa que havia na origem menos a que saiu alocada.
+                // (Usar o peso médio antigo inflava o restante: os que
+                // saem são os maiores da classificação.)
+                let _bioOrigem = [info1, info2].filter(Boolean).reduce((sm, inf) => {
+                    let tO = _acharTanqueNoLote(loteOrigem, inf.tanque.num);
+                    if (!tO) return sm;
+                    return sm + ((tO.ultimaBiomassa > 0)
+                        ? tO.ultimaBiomassa
+                        : ((tO.ultimoPesoMedio || loteOrigem.pesoMedioAlevino || 5) / 1000) * (inf.qtdPeixes || 0));
+                }, 0);
+                let _bioAlocada = alocacoes.reduce((sm, a) => sm + (a.biomassa || 0), 0);
+                let _bioRestante = _bioOrigem - _bioAlocada;
                 tObj.qtdPeixes = ficamNaOrigem;
-                let pmAtual = tObj.ultimoPesoMedio || loteOrigem.pesoMedioAlevino || 5;
-                tObj.ultimaBiomassa = (pmAtual / 1000) * ficamNaOrigem;
+                if (_bioRestante > 0 && ficamNaOrigem > 0) {
+                    tObj.ultimaBiomassa = _bioRestante;
+                    tObj.ultimoPesoMedio = Math.round((_bioRestante * 1000) / ficamNaOrigem);
+                } else {
+                    let pmAtual = tObj.ultimoPesoMedio || loteOrigem.pesoMedioAlevino || 5;
+                    tObj.ultimaBiomassa = (pmAtual / 1000) * ficamNaOrigem;
+                }
+                // Restante vivo na origem: nunca marcado despescado.
+                delete tObj.despescado;
+                delete tObj.motivoDespesca;
+                delete tObj.dataClassificacao;
                 // NÃO escalar consumoRacao/consumoDetalhado: os cálculos de
                 // CA/custo já subtraem o transferido (transferenciasEnviadas).
                 // Escalar aqui subtraía a mesma ração duas vezes. O controle

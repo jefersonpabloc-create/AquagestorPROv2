@@ -11497,6 +11497,36 @@ function relBiomassaDetalhada() {
     document.getElementById("resultadoRel").innerHTML = html || "<div class='card'>Nenhum lote</div>";
 }
 
+// v52: a conta de retirada segura abate pela DATA do gasto, não pela data
+// em que o lançamento foi criado. Gasto datado antes do início da conta
+// (ex.: aniversário de 09/12 lançado em 28/12, conta desde 19/12) não
+// abate o saldo. Sem data legível, não abate (não inventa data).
+function _dataGastoPL(d) {
+    const raw = String((d && (d.data || d.dataISO)) || '');
+    let m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    m = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) return m[3] + '-' + m[2] + '-' + m[1];
+    return '';
+}
+function _inicioContaPL(conta) {
+    if (conta && /^\d{4}-\d{2}-\d{2}/.test(String(conta.inicio || '')))
+        return String(conta.inicio).slice(0, 10);
+    if (conta && conta.inicioTs) {
+        const dt = new Date(conta.inicioTs);
+        if (!isNaN(dt)) return dt.getFullYear() + '-' +
+            String(dt.getMonth() + 1).padStart(2, '0') + '-' +
+            String(dt.getDate()).padStart(2, '0');
+    }
+    return '';
+}
+function _abateRetiradaSegura(d, conta) {
+    const gasto = _dataGastoPL(d), inicio = _inicioContaPL(conta);
+    return !!gasto && !!inicio && gasto >= inicio;
+}
+window._dataGastoPL = _dataGastoPL;
+window._abateRetiradaSegura = _abateRetiradaSegura;
+
 function atualizarDashboard() {
     let lotes   = loadData("lotes");
     let estoque = loadData("estoqueRacao");
@@ -11517,10 +11547,9 @@ function atualizarDashboard() {
         let _fmtPL = v => 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
         if (_contaPLDash && _contaPLDash.creditos) {
             let _creditosPL = _contaPLDash.creditos.reduce((s,c)=>s+(c.valor||0),0);
-            let _tsPL = d => { let id=String(d.id||''); if(id.startsWith('pl_')) return parseInt(id.slice(3),10)||0;
-                let n=parseInt(id,10); return n>1e12 ? Math.floor(n/1000) : 0; };
             let _despPL = loadData('despesas') || [];
-            let _retiradoPL = _despPL.filter(d=>d.cat==='prolabore' && _despesaPaga(d) && _tsPL(d)>(_contaPLDash.inicioTs||0))
+            // v52: abate pela data do gasto (>= início da conta)
+            let _retiradoPL = _despPL.filter(d=>d.cat==='prolabore' && _despesaPaga(d) && _abateRetiradaSegura(d,_contaPLDash))
                                    .reduce((s,d)=>s+(d.valor||0),0);
             let _saldoPL = _creditosPL - _retiradoPL;
             let _mesPL = new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0');
@@ -11544,7 +11573,11 @@ function atualizarDashboard() {
                     _setaPL = (_mk.delta > 0 ? '▲ +' : '▼ −') + _fmtPL(Math.abs(_mk.delta)) + ' · ';
                 }
             } catch(e) {}
-            setEl("dashProlaboreSub", _setaPL + 'Crédito do mês: ' + _fmtPL(_creditoMesPLDash) + ' · o que não retirar acumula');
+            { let _elSubDash = document.getElementById("dashProlaboreSub");
+              if (_elSubDash) _elSubDash.innerHTML =
+                (_setaPL ? `<span style="white-space:nowrap;">${_setaPL.replace(/ · $/,'')}</span> · ` : '') +
+                `<span style="white-space:nowrap;">Crédito do mês: ${_fmtPL(_creditoMesPLDash)}</span> · ` +
+                `<span style="white-space:nowrap;">o que não retirar acumula</span>`; }
         }
     } catch(e) {}
     atualizarHeaderPisc();
@@ -18039,15 +18072,10 @@ function calcularProLabore() {
     }
     let _creditoMesPL = (_contaPL.creditos.find(c => c.mes === _mesAtualPL) || {}).valor || 0;
     let _totalCreditosPL = _contaPL.creditos.reduce((s2,c)=>s2+(c.valor||0),0);
-    // Só abate retirada criada depois da conta existir (id carrega o instante)
-    let _tsDespesaPL = d => {
-        let id = String(d.id || '');
-        if (id.startsWith('pl_')) return parseInt(id.slice(3), 10) || 0;
-        let n = parseInt(id, 10);
-        return n > 1e12 ? Math.floor(n / 1000) : 0;
-    };
+    // v52: só abate gasto com DATA a partir do início da conta; lançamento
+    // retroativo datado de antes dela não abate, mesmo criado depois.
     let _retiradoContaPL = despesas
-        .filter(d => d.cat === 'prolabore' && _despesaPaga(d) && _tsDespesaPL(d) > (_contaPL.inicioTs || 0))
+        .filter(d => d.cat === 'prolabore' && _despesaPaga(d) && _abateRetiradaSegura(d, _contaPL))
         .reduce((s2,d)=>s2+(d.valor||0),0);
     let saldoContaPL = _totalCreditosPL - _retiradoContaPL;
 
@@ -18064,7 +18092,11 @@ function calcularProLabore() {
     // Atualizar KPIs principais
     let sv = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
     sv('prolaboreValor',  fmtR$(saldoContaPL));
-    sv('prolaboreSub',    `Crédito seguro do mês: ${fmtR$(_creditoMesPL)} · retirado desde ${new Date(_contaPL.inicio+'T12:00:00').toLocaleDateString('pt-BR')}: ${fmtR$(_retiradoContaPL)} · o que não retirar acumula`);
+    { let _elSubPL = document.getElementById('prolaboreSub');
+      if (_elSubPL) _elSubPL.innerHTML =
+        `<span style="white-space:nowrap;">Crédito seguro do mês: ${fmtR$(_creditoMesPL)}</span> · ` +
+        `<span style="white-space:nowrap;">retirado desde ${new Date(_contaPL.inicio+'T12:00:00').toLocaleDateString('pt-BR')}: ${fmtR$(_retiradoContaPL)}</span> · ` +
+        `<span style="white-space:nowrap;">o que não retirar acumula</span>`; }
     sv('plCaixa',         fmtR$(saldoCaixa));
     sv('plReserva',       fmtR$(reservaMinima));
     sv('plCustoMensal',   fmtR$(custoMensalMedio));
@@ -19910,9 +19942,8 @@ function _dadosInsights() {
     let conta = loadData('prolaboreConta');
     if (conta && conta.creditos) {
         let creditos = conta.creditos.reduce((s,c)=>s+(c.valor||0),0);
-        let _ts = d => { let id=String(d.id||''); if(id.startsWith('pl_')) return parseInt(id.slice(3),10)||0;
-            let n=parseInt(id,10); return n>1e12 ? Math.floor(n/1000) : 0; };
-        let retirado = despesas.filter(d=>d.cat==='prolabore' && _despesaPaga(d) && _ts(d)>(conta.inicioTs||0))
+        // v52: abate pela data do gasto (>= início da conta)
+        let retirado = despesas.filter(d=>d.cat==='prolabore' && _despesaPaga(d) && _abateRetiradaSegura(d,conta))
                                .reduce((s,d)=>s+(d.valor||0),0);
         saldoRetirada = creditos - retirado;
     }

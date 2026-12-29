@@ -4112,6 +4112,35 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
 
   <!-- ABA: FLUXO DE CAIXA -->
   <div id="finPane_fluxo" class="hidden">
+    <!-- v51: transferência caixa <-> banco (não é receita nem despesa) -->
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+      <button class="btn-sm btn-success" onclick="toggleFormTransferencia()">⇄ Nova transferência</button>
+    </div>
+    <div id="formTransferencia" class="form-collapse">
+      <div class="card" style="border-left:3px solid var(--blue);margin-top:4px;">
+        <div class="card-title">⇄ Transferência caixa ⇄ banco</div>
+        <div id="trfSaldos" style="font-size:.78rem;color:var(--text3);margin-bottom:8px;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="field"><label>Direção</label>
+            <div style="display:flex;gap:6px;">
+              <select id="trfDirecao" style="flex:1;height:44px;">
+                <option value="caixa-banco">💵 Caixa → 🏦 Banco</option>
+                <option value="banco-caixa">🏦 Banco → 💵 Caixa</option>
+              </select>
+              <button type="button" class="btn-outline btn-sm" onclick="inverterDirecaoTransferencia()" title="Inverter direção">⇄</button>
+            </div>
+          </div>
+          <div class="field"><label>Valor (R$) *</label><input autocomplete="off" autocorrect="off" spellcheck="false" id="trfValor" placeholder="ex: 5.000,00" inputmode="decimal"></div>
+          <div class="field"><label>Data</label><input type="date" id="trfData"></div>
+          <div class="field"><label>Descrição (opcional)</label><input type="text" id="trfDesc" placeholder="ex: Depósito"></div>
+        </div>
+        <div style="font-size:.72rem;color:var(--text3);margin:4px 0 8px;">Só move o saldo entre caixa e banco: não entra no DRE nem no pró-labore.</div>
+        <div style="display:flex;gap:8px;">
+          <button onclick="salvarTransferencia()" id="btnSalvarTransferencia" class="btn-success" style="flex:1;">⇄ Transferir</button>
+          <button onclick="toggleFormTransferencia()" class="btn-outline btn-sm">✕</button>
+        </div>
+      </div>
+    </div>
     <div class="grafico-wrap">
       <div class="grafico-title">🔄 Fluxo de Caixa Acumulado</div>
       <div id="graficoFluxoBox"></div>
@@ -4672,7 +4701,7 @@ function resetarDadosPiscicultura() {
             let keysParaRemover = ['tanques','lotes','estoqueRacao','colab','adiantamentos','modelosRacao',
                 'historicoMortalidade','historicoDiasAlimentacao','alimentacaoSuspensa',
                 'historicoClassificacoes','ultimaDataReset','horariosTratos','vendas','despesas',
-                'dividas','ativos_fixos','capitalAtual','configAlimentacao','pesoCoposPorTipo',
+                'dividas','ativos_fixos','capitalAtual','transferenciasCaixaBanco','configAlimentacao','pesoCoposPorTipo',
                 'retiradas_prolabore','retiradas_prolabore_' + ativa,'prolaboreConta','prolaboreConta_' + ativa];
             const _apagarChave = (fullKey) => {
                 localStorage.removeItem(fullKey);
@@ -17699,7 +17728,14 @@ function renderFluxoCaixa() {
     // Ordem CRONOLÓGICA (antigo → novo) para calcular o saldo acumulado correto
     // Saldo acumulado desde o início; o filtro de mês (ano atual) só
     // recorta a exibição/totais, sem zerar o saldo de abertura.
-    let todos = [...entradasAll, ...saidasAll]
+    // v51: transferência aparece no extrato com os dois lados, mas valor 0:
+    // não é entrada nem saída, o saldo acumulado (caixa+banco) não muda.
+    let transferenciasAll = loadTransferencias().map(t => ({
+        data:t.data, dataISO:t.dataISO||t.data, tipo:'transferencia', valor:0,
+        trfId:t.id, trfValor:+(t.valor)||0,
+        desc:`⇄ Transferência ${t.origem==='caixa'?'💵 Caixa → 🏦 Banco':'🏦 Banco → 💵 Caixa'}${t.desc?' — '+escHtml(t.desc):''}`
+    }));
+    let todos = [...entradasAll, ...saidasAll, ...transferenciasAll]
         .sort((a,b) => new Date(a.dataISO||a.data+'T12:00:00') - new Date(b.dataISO||b.data+'T12:00:00'));
     let _acumTodos = 0; todos.forEach(t=>{_acumTodos+=t.valor; t._saldo=_acumTodos;});
     let cronologico = todos.filter(x => {
@@ -17775,6 +17811,15 @@ function renderFluxoCaixa() {
     div.innerHTML = resumoCaixa + pagina.map(t => {
         let dt = t.data ? new Date(t.data+'T12:00:00').toLocaleDateString('pt-BR') : '—';
         let isRacao = t.cat === 'racao';
+        if (t.tipo === 'transferencia') {
+            return `<div class="fluxo-row transferencia" style="border-left:3px solid var(--blue);">
+                <div style="font-size:.75rem;">${dt} · ${t.desc}</div>
+                <div style="text-align:right;">
+                    <div style="font-weight:700;white-space:nowrap;color:var(--blue);">⇄ ${fmtR$(t.trfValor)}</div>
+                    <div style="font-size:.6rem;color:var(--text3);">saldo ${fmtR$(t._saldo)} <button onclick="excluirTransferencia('${t.trfId}')" title="Excluir transferência" style="background:none;border:none;cursor:pointer;font-size:.72rem;padding:2px;">🗑️</button></div>
+                </div>
+            </div>`;
+        }
         return `<div class="fluxo-row ${t.tipo}" style="${isRacao?'border-left:3px solid var(--amber);':''}">
             <div style="font-size:.75rem;">${dt} · ${t.desc}</div>
             <div style="text-align:right;">
@@ -17800,6 +17845,105 @@ function renderFluxoCaixa() {
         }
     }
 }
+
+// ── v51: Transferência caixa <-> banco ────────────────────────────────
+// Registro próprio (chave 'transferenciasCaixaBanco'), fora de vendas e
+// despesas: não entra no DRE, não mexe em pró-labore/retirada segura nem
+// em custo/produção. Os saldos moram em capitalAtual e são movidos pela
+// função central ajustarCapitalAutomatico (saída da origem + entrada no
+// destino), então todas as telas que leem caixa/banco refletem na hora.
+// Backup completo e sincronização incluem a chave pelo padrão existente
+// (saveData enfileira para a nuvem; backup copia as chaves do aparelho).
+function loadTransferencias() {
+    const t = loadData('transferenciasCaixaBanco');
+    return Array.isArray(t) ? t : [];
+}
+function saveTransferencias(t) { saveData('transferenciasCaixaBanco', t); }
+
+function _atualizarSaldosFormTransferencia() {
+    const el = document.getElementById('trfSaldos');
+    if (!el) return;
+    const cap = (typeof loadCapital === 'function') ? loadCapital() : {};
+    el.textContent = `Saldos agora: 💵 Caixa ${fmtR$(+cap.caixa||0)} · 🏦 Banco ${fmtR$(+cap.banco||0)}`;
+}
+function toggleFormTransferencia() {
+    const el = document.getElementById('formTransferencia');
+    if (!el) return;
+    el.classList.toggle('open');
+    if (el.classList.contains('open')) {
+        const d = document.getElementById('trfData');
+        if (d && !d.value) d.value = (typeof _hojeLocalISO === 'function') ? _hojeLocalISO() : new Date().toISOString().slice(0,10);
+        _atualizarSaldosFormTransferencia();
+    }
+}
+function inverterDirecaoTransferencia() {
+    const s = document.getElementById('trfDirecao');
+    if (s) s.value = s.value === 'caixa-banco' ? 'banco-caixa' : 'caixa-banco';
+}
+let _salvandoTransferencia = false; // guarda contra toque duplo
+function salvarTransferencia() {
+    if (_salvandoTransferencia) return;
+    const btn = document.getElementById('btnSalvarTransferencia');
+    const dir = document.getElementById('trfDirecao')?.value || 'caixa-banco';
+    const origem  = dir === 'banco-caixa' ? 'banco' : 'caixa';
+    const destino = origem === 'caixa' ? 'banco' : 'caixa';
+    const valor = parseFloat(String(document.getElementById('trfValor')?.value || '').replace(/\./g,'').replace(',','.')) || 0;
+    if (!(valor > 0)) { showMessage('Informe o valor da transferência.', true); return; }
+    const data = document.getElementById('trfData')?.value ||
+        ((typeof _hojeLocalISO === 'function') ? _hojeLocalISO() : new Date().toISOString().slice(0,10));
+    const desc = (document.getElementById('trfDesc')?.value || '').trim();
+    _salvandoTransferencia = true;
+    if (btn) btn.disabled = true;
+    try {
+        const lista = loadTransferencias();
+        lista.push({
+            id: 'trf_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
+            data, dataISO: data, origem, destino,
+            valor: parseFloat(valor.toFixed(2)), desc,
+            criadoEm: new Date().toISOString()
+        });
+        saveTransferencias(lista);
+        const rotulo = `Transferência ${origem==='caixa'?'caixa → banco':'banco → caixa'}${desc?' — '+desc:''}`;
+        ajustarCapitalAutomatico('saida',   valor, origem,  rotulo);
+        ajustarCapitalAutomatico('entrada', valor, destino, rotulo);
+        const vEl = document.getElementById('trfValor'); if (vEl) vEl.value = '';
+        const dEl = document.getElementById('trfDesc');  if (dEl) dEl.value = '';
+        _atualizarSaldosFormTransferencia();
+        renderFluxoCaixa();
+        if (typeof renderDashboardFinanceiro === 'function') renderDashboardFinanceiro();
+        showMessage(`✅ Transferência de ${fmtR$(valor)}: ${origem==='caixa'?'💵 Caixa → 🏦 Banco':'🏦 Banco → 💵 Caixa'}`);
+    } finally {
+        _salvandoTransferencia = false;
+        if (btn) btn.disabled = false;
+    }
+}
+function excluirTransferencia(id) {
+    const lista = loadTransferencias();
+    const t = lista.find(x => x.id === id);
+    if (!t) return;
+    const fazer = () => {
+        saveTransferencias(lista.filter(x => x.id !== id));
+        // Reverte os dois lados: volta para a origem, sai do destino
+        ajustarCapitalAutomatico('entrada', +t.valor||0, t.origem,  'Exclusão de transferência');
+        ajustarCapitalAutomatico('saida',   +t.valor||0, t.destino, 'Exclusão de transferência');
+        _atualizarSaldosFormTransferencia();
+        renderFluxoCaixa();
+        if (typeof renderDashboardFinanceiro === 'function') renderDashboardFinanceiro();
+        showMessage('🗑️ Transferência excluída e saldos revertidos.');
+    };
+    if (typeof showConfirm === 'function') {
+        showConfirm({
+            title: '🗑️ Excluir transferência',
+            msg: `Excluir a transferência de ${fmtR$(+t.valor||0)} (${t.origem==='caixa'?'Caixa → Banco':'Banco → Caixa'}) de ${new Date(t.data+'T12:00:00').toLocaleDateString('pt-BR')}? Os saldos voltam ao que eram.`,
+            icon: '🗑️', type: 'danger', okLabel: '🗑️ Excluir', onConfirm: fazer
+        });
+    } else if (confirm('Excluir esta transferência e reverter os saldos?')) fazer();
+}
+window.loadTransferencias = loadTransferencias;
+window.toggleFormTransferencia = toggleFormTransferencia;
+window.inverterDirecaoTransferencia = inverterDirecaoTransferencia;
+window.salvarTransferencia = salvarTransferencia;
+window.excluirTransferencia = excluirTransferencia;
 
 // ── Pró-labore Seguro ─────────────────────────────────────────────────
 function calcularProLabore() {

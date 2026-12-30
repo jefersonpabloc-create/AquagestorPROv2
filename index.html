@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2114,6 +2114,43 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   .aq-splash .aq-respingo-sai,.aq-splash .aq-respingo-entra,
   .aq-splash .aq-onda1,.aq-splash .aq-onda2{animation:none}
   .aq-splash .aq-respingo{opacity:0}
+}
+
+/* v54: relatórios legíveis no Galaxy M30 — sem quebrar linha nem sair do enquadramento */
+@media (max-width:480px){
+  #resultadoRel:empty{display:none}
+  #resultadoRel{max-height:none;overflow:visible;padding:12px}
+  #resultadoRel>.card{margin:0;padding:12px;border:none;background:transparent;box-shadow:none}
+  .rel-periodo-bar{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .rel-periodo-btn,.rel-metrica-btn{min-width:0;min-height:44px;padding:8px 2px;font-size:.68rem;white-space:nowrap}
+  .rel-periodo-btn.ativo,.rel-metrica-btn.ativo{background:#1668b4;border-color:#1668b4}
+  .rel-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rel-kpi{min-width:0;padding:10px}
+  .rel-kpi-val{font-size:clamp(.92rem,4.6vw,1.15rem);white-space:nowrap;word-break:normal}
+  .rel-kpi-lbl,.rel-kpi-sub{color:var(--text2);opacity:1}
+  .rel-kpi-lbl{font-size:.68rem}
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .kpi-card{padding:12px!important;min-width:0}
+  .kpi-val{font-size:clamp(.95rem,4.8vw,1.25rem)!important;white-space:nowrap}
+  .fin-kpi{padding:12px!important;min-width:0}
+  .fin-kpi-val{font-size:clamp(.95rem,4.8vw,1.2rem)!important;white-space:nowrap}
+  .kpi-lbl,.kpi-sub,.fin-kpi-lbl,.fin-kpi-sub,.grafico-title{color:var(--text2)!important}
+  .fin-kpi-lbl,.kpi-lbl{font-size:.68rem!important;line-height:1.25}
+  .rel-tabela{font-size:.74rem}
+  .rel-tabela thead th{padding:7px 5px;font-size:.62rem;letter-spacing:.2px;color:var(--text2)}
+  .rel-tabela tbody td,.rel-tabela tfoot td{padding:7px 5px;white-space:nowrap}
+  .rel-tabela td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:70px}
+  .rel-tabela-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .grafico-wrap{padding:12px!important;overflow:hidden}
+  .grafico-wrap svg,#resultadoRel svg{width:100%;height:auto;max-width:100%}
+  .fin-tab{min-height:44px;display:flex;align-items:center;white-space:nowrap}
+  .btn-sm{min-height:40px}
+  #finPane_dre select,#finPane_dre button{min-height:44px}
+  .rel-btn-item{border-radius:12px!important;min-height:48px}
+  #dreContainer td:nth-child(2){white-space:nowrap;padding-right:8px!important}
+  #dreContainer td:nth-child(3){min-width:44px!important;padding:7px 8px 7px 4px!important;color:var(--text2)!important}
+  #dreContainer th{font-size:.66rem!important;color:var(--text2)!important}
+  .insight-text,.insight-sub{overflow-wrap:anywhere}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -5521,7 +5558,7 @@ function _renderTanquesSync() {
 
     // ── Leitura do peso do copo (fallback global) e CA para calcular copos/dia ──
     let caEl = document.getElementById("caSelectRacao");
-    let caSel = caEl ? (parseFloat(caEl.value) || 1.4) : 1.4;
+    let caSel = caEl ? (parseFloat(caEl.value) || 1.6) : 1.6; // padrão dele
 
     // ── Enriquecer cada tanque com métricas ──
     let items = tanques.map(t => {
@@ -10345,8 +10382,8 @@ function relAviso(txt, tipo) {
 // series: [{ nome, cor, pontos:[{x:'rótulo', y:número}] }]
 function relLinhasSVG(series, opts) {
     opts = opts || {};
-    const larg = 700, alt = opts.altura || 270;
-    const mE = 52, mD = 14, mT = opts.legenda === false ? 14 : 34, mB = 46;
+    const larg = 360, alt = opts.altura || 240;
+    const mE = 44, mD = 10, mT = opts.legenda === false ? 14 : 34, mB = 46;
     const gw = larg - mE - mD, gh = alt - mT - mB;
 
     series = (series || []).filter(s => s && s.pontos && s.pontos.length);
@@ -10367,7 +10404,7 @@ function relLinhasSVG(series, opts) {
 
     const rotulos = series[0].pontos.map(p => p.x);
     const n = Math.max(rotulos.length, 2);
-    const px = i => mE + (gw * (n === 1 ? 0.5 : i / (n - 1)));
+    const px = i => rotulos.length === 1 ? mE + gw/2 : mE + (gw * i / (n - 1));
     const py = v => mT + gh - ((v - min) / (max - min)) * gh;
 
     // overflow hidden + clipPath: nada é desenhado fora da moldura
@@ -10383,7 +10420,7 @@ function relLinhasSVG(series, opts) {
         svg += `<line x1="${mE}" y1="${y.toFixed(1)}" x2="${larg-mD}" y2="${y.toFixed(1)}"
             stroke="rgba(148,163,184,.16)" stroke-width="1"/>`;
         svg += `<text x="${mE-8}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="11"
-            fill="#94A3B8">${Math.round(v).toLocaleString('pt-BR')}</text>`;
+            fill="#94A3B8">${(max-min<20?v.toFixed(1):Math.round(v)).toLocaleString('pt-BR')}</text>`;
     }
 
     // Rótulos do eixo X (afina se houver muitos pontos)
@@ -10446,59 +10483,41 @@ window.relLinhasSVG = relLinhasSVG;
 
 function relRoscaSVG(dados, opts) {
     opts = opts || {};
-    const alt = opts.altura || 230, cx = 120, cy = 115, rExt = 92, rInt = 56;
-    const total = dados.reduce((s,d) => s + (+d.valor||0), 0);
+    const cx = 90, cy = 90, rExt = 78, rInt = 46;
+    const limpos = (dados||[]).filter(d => (+d.valor||0) > 0);
+    const total = limpos.reduce((s,d) => s + (+d.valor||0), 0);
     if (total <= 0) return `<div class="rel-vazio">📭 Sem dados para exibir.</div>`;
-
     let ang = -Math.PI/2, fatias = '';
-    dados.forEach((d,i) => {
-        const v = +d.valor || 0; if (v <= 0) return;
-        const frac = v/total, delta = frac * Math.PI * 2;
-        const a2 = ang + delta;
+    limpos.forEach((d,i) => {
+        const v = +d.valor || 0, frac = v/total, delta = frac * Math.PI * 2, a2 = ang + delta;
         const cor = d.cor || _REL_CORES[i % _REL_CORES.length];
-        // Círculo completo precisa de tratamento próprio (arco de 360° não desenha)
         if (frac >= 0.999) {
-            fatias += `<circle cx="${cx}" cy="${cy}" r="${(rExt+rInt)/2}" fill="none"
-                stroke="${cor}" stroke-width="${rExt-rInt}"><title>${escHtml(d.rotulo)}: 100%</title></circle>`;
+            fatias += `<circle cx="${cx}" cy="${cy}" r="${(rExt+rInt)/2}" fill="none" stroke="${cor}" stroke-width="${rExt-rInt}"><title>${escHtml(d.rotulo)}: 100%</title></circle>`;
         } else {
-            const x1 = cx + rExt*Math.cos(ang),  y1 = cy + rExt*Math.sin(ang);
-            const x2 = cx + rExt*Math.cos(a2),   y2 = cy + rExt*Math.sin(a2);
-            const x3 = cx + rInt*Math.cos(a2),   y3 = cy + rInt*Math.sin(a2);
-            const x4 = cx + rInt*Math.cos(ang),  y4 = cy + rInt*Math.sin(ang);
+            const x1=cx+rExt*Math.cos(ang),y1=cy+rExt*Math.sin(ang),x2=cx+rExt*Math.cos(a2),y2=cy+rExt*Math.sin(a2);
+            const x3=cx+rInt*Math.cos(a2),y3=cy+rInt*Math.sin(a2),x4=cx+rInt*Math.cos(ang),y4=cy+rInt*Math.sin(ang);
             const grande = delta > Math.PI ? 1 : 0;
-            fatias += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}
-                A${rExt} ${rExt} 0 ${grande} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}
-                L${x3.toFixed(1)} ${y3.toFixed(1)}
-                A${rInt} ${rInt} 0 ${grande} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z"
-                fill="${cor}"><title>${escHtml(d.rotulo)}: ${(frac*100).toFixed(1)}%</title></path>`;
+            fatias += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${rExt} ${rExt} 0 ${grande} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${x3.toFixed(1)} ${y3.toFixed(1)} A${rInt} ${rInt} 0 ${grande} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z" fill="${cor}"><title>${escHtml(d.rotulo)}: ${(frac*100).toFixed(1)}%</title></path>`;
         }
         ang = a2;
     });
-
-    // Legenda ao lado, com valor e percentual
-    let leg = '';
-    dados.forEach((d,i) => {
-        const v = +d.valor || 0; if (v <= 0) return;
-        const cor = d.cor || _REL_CORES[i % _REL_CORES.length];
-        const y = 34 + leg.split('<g').length * 22;
-        leg += `<g><rect x="252" y="${y-9}" width="11" height="11" rx="3" fill="${cor}"/>
-            <text x="270" y="${y}" font-size="11.5" fill="#CBD5E1">${escHtml(d.rotulo)}</text>
-            <text x="270" y="${y+13}" font-size="10" fill="#94A3B8">${(v/total*100).toFixed(1)}%${
-              opts.sufixo ? ' · ' + v.toLocaleString('pt-BR') + opts.sufixo : ''}</text></g>`;
-    });
-
+    const leg = limpos.map((d,i) => {
+        const v=+d.valor||0, cor=d.cor||_REL_CORES[i%_REL_CORES.length];
+        return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.78rem;min-width:0">
+          <span style="width:11px;height:11px;border-radius:3px;background:${cor};flex-shrink:0"></span>
+          <span style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(d.rotulo)}</span>
+          <strong style="white-space:nowrap">${(v/total*100).toFixed(1)}%${opts.sufixo?' · '+v.toLocaleString('pt-BR')+escHtml(opts.sufixo):''}</strong></div>`;
+    }).join('');
     return `<div style="width:100%;margin:8px 0">
-        <svg viewBox="0 0 560 ${alt}" width="100%" height="${alt}"
-             preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible">
-            ${fatias}${leg}
-        </svg></div>`;
+      <svg viewBox="0 0 180 180" width="180" height="180" style="display:block;margin:0 auto;max-width:100%">${fatias}</svg>
+      <div>${leg}</div></div>`;
 }
 window.relRoscaSVG = relRoscaSVG;
 
 function relBarrasSVG(dados, opts) {
     opts = opts || {};
-    const larg = 700, alt = opts.altura || 260;
-    const mE = 46, mD = 10, mT = 14, mB = 42;     // margens
+    const larg = 360, alt = opts.altura || 230;
+    const mE = 40, mD = 8, mT = 14, mB = 42;     // margens
     const gw = larg - mE - mD, gh = alt - mT - mB; // área do gráfico
     const vals = dados.map(d => +d.valor || 0);
     const max = Math.max(...vals, 1, opts.meta ? opts.meta * 1.02 : 0); // v25: meta cabe no gráfico
@@ -10537,12 +10556,14 @@ function relBarrasSVG(dados, opts) {
             // Valor sempre visível acima da barra
             svg += `<text x="${(x + bw/2).toFixed(1)}" y="${(y - 5).toFixed(1)}"
                 text-anchor="middle" font-size="11" font-weight="700"
-                fill="${d.cor || '#3b82f6'}">${v.toLocaleString('pt-BR')}</text>`;
+                fill="${d.cor || '#3b82f6'}">${(Math.round(v*10)/10).toLocaleString('pt-BR')}</text>`;
         } else {
             // Marca discreta para meses sem ocorrência
             svg += `<rect x="${x.toFixed(1)}" y="${(mT + gh - 2).toFixed(1)}"
                 width="${bw.toFixed(1)}" height="2" rx="1" fill="rgba(100,116,139,.35)"/>`;
         }
+        const _passoRotB = Math.max(1, Math.ceil(dados.length / 9));
+        if (i % _passoRotB === 0 || i === dados.length - 1)
         svg += `<text x="${(mE + i*passoX + passoX/2).toFixed(1)}" y="${alt - 22}"
             text-anchor="middle" font-size="10.5" fill="#94A3B8">${escHtml(d.rotulo)}</text>`;
     });
@@ -10605,7 +10626,8 @@ function relCustosDetalhados() {
     // A compra da carrada vai para despesas financeiras (caixa), mas o custo de
     // PRODUÇÃO usa apenas o valor consumido — para evitar duplicação.
     let despesasOutros = despesas.filter(d =>
-        d.cat !== 'racao' && d.cat !== 'alevinos'
+        !['racao','alevinos','prolabore'].includes(d.cat) &&
+        (typeof _despesaPaga!=='function' || _despesaPaga(d))
     );
     let totalOutros = despesasOutros.reduce((s, d) => s + (d.valor || 0), 0);
 
@@ -10631,7 +10653,7 @@ function relCustosDetalhados() {
         totalAlevinosGeral += custos.custoAlevinos || 0;
         totalRacaoGeral    += custos.custoRacao || 0; // líquido de transferências (sem dupla contagem)
         custoTotalGeral    += custos.custoTotal;
-        biomassaTotalGeral += biomassaTotal;
+        biomassaTotalGeral += (custos.biomassaTotal || biomassaTotal); // kg produzidos: estoque + vendido
 
         // Detalhes por tanque
         let tanquesHTML = l.tanques.map(t => {
@@ -10669,18 +10691,18 @@ function relCustosDetalhados() {
             </div>
 
             <!-- Três blocos de custo separados -->
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--border);">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--border);">
                 <!-- Alevinos -->
                 <div style="background:var(--surf2);padding:10px 12px;">
                     <div style="font-size:.62rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--amber);margin-bottom:4px;">🎣 Alevinos</div>
                     <div style="font-size:.88rem;font-weight:800;color:var(--text);">R$ ${(custos.custoAlevinos||0).toFixed(2)}</div>
-                    <div style="font-size:.66rem;color:var(--text3);margin-top:2px;">${l.qtdTotal.toLocaleString('pt-BR')} peixes · R$ ${l.qtdTotal>0?((custos.custoAlevinos||0)/l.qtdTotal).toFixed(4):'0.0000'}/peixe</div>
+                    <div style="font-size:.66rem;color:var(--text3);margin-top:2px;">${l.qtdTotal.toLocaleString('pt-BR')} peixes · R$ ${l.qtdTotal>0?((custos.custoAlevinos||0)/l.qtdTotal).toFixed(4):'0.0000'}/peixe vivo hoje</div>
                 </div>
                 <!-- Ração consumida -->
                 <div style="background:var(--surf2);padding:10px 12px;">
                     <div style="font-size:.62rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--green);margin-bottom:4px;">🌾 Ração consumida</div>
-                    <div style="font-size:.88rem;font-weight:800;color:var(--text);">R$ ${racaoReal.custoTotal.toFixed(2)}</div>
-                    <div style="font-size:.66rem;color:var(--text3);margin-top:2px;">${consumoTotal.toFixed(1)} kg · R$ ${consumoTotal>0?(racaoReal.custoTotal/consumoTotal).toFixed(2):'0.00'}/kg ração</div>
+                    <div style="font-size:.88rem;font-weight:800;color:var(--text);">R$ ${(custos.custoRacao||0).toFixed(2)}</div>
+                    <div style="font-size:.66rem;color:var(--text3);margin-top:2px;">${consumoTotal.toFixed(1)} kg consumidos (líquido de transferências)</div>
                 </div>
                 <!-- Custo total produção -->
                 <div style="background:rgba(59,158,255,.06);padding:10px 12px;">
@@ -10768,7 +10790,7 @@ function relCustosDetalhados() {
                 <strong>R$ ${totalOutros.toFixed(2)}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--surf3);">
-                <span style="color:var(--text2);">📦 Biomassa total</span>
+                <span style="color:var(--text2);">📦 Kg produzidos (estoque + vendido)</span>
                 <strong>${biomassaTotalGeral.toFixed(1)} kg</strong>
             </div>
         </div>
@@ -10812,7 +10834,8 @@ function relProducao() {
         { label:'Peso médio',   valor: pmGeral.toFixed(0)+' g' },
         { label:'Lotes ativos', valor: porLote.length, sub: totTk+' tanques povoados' },
         { label:'CA global',    valor: caG?caG.toFixed(2):'—',
-          cor: caG&&caG<=1.6?'var(--green)':'var(--amber)', sub:'Conversão alimentar' }
+          cor: caG&&caG>=1.0&&caG<=1.6?'var(--green)':'var(--amber)',
+          sub: caG&&caG<1.0?'⚠️ abaixo de 1,0 — conferir ração lançada':'padrão dele: 1,6' }
     ]);
     if (porLote.length) {
         h += relSecao('Biomassa por lote', relBarrasSVG(
@@ -10844,16 +10867,18 @@ function relTanques() {
         }
         if (info) {
             ocup++; volO += vol;
-            const bio = info.tk.ultimaBiomassa || ((info.tk.qtdPeixes||0)*(info.tk.ultimoPesoMedio||0)/1000);
+            const bio = (info.tk.qtdPeixes||0)*(info.tk.ultimoPesoMedio||0)/1000; // derivada, não a gravada
             bioT += bio;
             const dens = vol>0 ? bio/vol : 0;
-            const cor = dens>=30?'var(--red)':dens>=20?'var(--amber)':'var(--green)';
+            const cor = dens>100?'var(--red)':dens>75?'var(--amber)':'var(--green)'; // v54: mesmo critério da Eficiência
             linhas.push(['<strong>'+escHtml(t.num)+'</strong>','#'+info.lote, vol?vol+' m³':'—',
                 (info.tk.qtdPeixes||0).toLocaleString('pt-BR'), fmtBR(bio,1)+' kg',
-                `<strong style="color:${cor}">${dens.toFixed(1)}</strong>`]);
+                vol>0?`<strong style="color:${cor}">${dens.toFixed(1)}</strong>`:'—']);
         } else {
+            const _conf = lotes.some(l=>(l.tanques||[]).some(x=>x.num===t.num && !x.despescado && (x.qtdPeixes||0)<=0 && x.conferirSaldo));
             linhas.push(['<strong>'+escHtml(t.num)+'</strong>',
-                '<span style="color:var(--text3)">livre</span>', vol?vol+' m³':'—','—','—','—']);
+                _conf?'<span style="color:var(--amber);font-weight:700">⚠️ conferir saldo</span>':'<span style="color:var(--text3)">livre</span>',
+                vol?vol+' m³':'—','—','—','—']);
         }
     }
     const densM = volO>0 ? bioT/volO : 0;
@@ -10865,7 +10890,7 @@ function relTanques() {
         { label:'Livres', valor: tanques.length-ocup, cor:'var(--green)' },
         { label:'Volume em uso', valor: fmtBR(volO,0)+' m³', sub:'de '+fmtBR(volT,0)+' m³' },
         { label:'Densidade média', valor: densM.toFixed(1)+' kg/m³',
-          cor: densM>=30?'var(--red)':densM>=20?'var(--amber)':'var(--green)' }
+          cor: densM>100?'var(--red)':densM>75?'var(--amber)':'var(--green)' }
     ]);
     if (ocup) h += relSecao('Ocupação', relRoscaSVG([
         { rotulo:'Ocupados', valor:ocup, cor:'#3b82f6' },
@@ -10874,7 +10899,7 @@ function relTanques() {
     h += relSecao('Tanques', relTabela(
         [{h:'Tanque'},{h:'Lote'},{h:'Volume',a:'right'},{h:'Peixes',a:'right'},{h:'Biomassa',a:'right'},{h:'kg/m³',a:'right'}],
         linhas));
-    h += relAviso('Densidade: até 20 kg/m³ confortável · 20–30 atenção · acima de 30 crítico','info');
+    h += relAviso('Densidade em tanque-rede: até 75 kg/m³ confortável · 75–100 atenção · acima de 100 crítico (mesmo critério da Eficiência)','info');
     relRender('relTanques', h);
 }
 window.relTanques = relTanques;
@@ -10896,8 +10921,9 @@ function relCustos() {
     let totalProd  = totalAlevinos + totalRacao;
 
     // Outros custos (não ração/alevino auto-gerados)
-    let totalOutros = despesas.filter(d => d.cat !== 'racao' && d.cat !== 'alevinos')
-                              .reduce((s, d) => s + (d.valor || 0), 0);
+    let totalOutros = despesas.filter(d => !['racao','alevinos','prolabore'].includes(d.cat) &&
+                              (typeof _despesaPaga!=='function' || _despesaPaga(d)))
+                              .reduce((s, d) => s + (+d.valor || 0), 0);
 
     // Estoque ração (saldo, não custo)
     let estoqueRacao = loadData('estoqueRacao') || [];
@@ -10948,8 +10974,10 @@ function relCustos() {
 function relMortalidade() {
     const lotes = loadData("lotes") || [];
     let hist = loadData("historicoMortalidade") || [];
-    if (!hist.length && typeof gerarHistoricoMortalidadeSimulado === 'function')
-        hist = gerarHistoricoMortalidadeSimulado(lotes) || [];
+    // v54: sem histórico real, NADA de mortalidade simulada — número do
+    // relatório tem que espelhar a realidade. Acumulado sem data vai à parte.
+    const _mortAcumSemData = hist.length ? 0 : lotes.reduce((s,l)=>
+        s+(l.tanques||[]).reduce((a,t)=>a+(+t.mortalidade||0),0),0);
 
     // Filtra pelo período selecionado na barra superior
     const eventos = hist.filter(e => _relNoPeriodo(e.data));
@@ -10989,7 +11017,7 @@ function relMortalidade() {
         { label:'Mortes no período', valor: totalMortes.toLocaleString('pt-BR'), cor:'var(--red)' },
         { label:'Taxa de mortalidade', valor: taxa.toFixed(2)+'%',
           cor: taxa < 2 ? 'var(--green)' : taxa < 5 ? 'var(--amber)' : 'var(--red)',
-          sub:'sobre o plantel inicial' },
+          sub:'mortes ÷ (vivos + mortes do período)' },
         { label:'Peixes vivos', valor: vivos.toLocaleString('pt-BR'), cor:'var(--blue)' },
         { label:'Registros', valor: eventos.length, sub:'ocorrências lançadas' }
     ]);
@@ -11026,6 +11054,9 @@ function relMortalidade() {
         h += relAviso('Sem registros de mortalidade no período selecionado.','ok');
     }
 
+    if (!hist.length && _mortAcumSemData > 0)
+        h += relAviso('Sem histórico de mortalidade com data. Acumulado registrado nos tanques, sem data: ' +
+            _mortAcumSemData.toLocaleString('pt-BR') + ' mortes — não entra no gráfico nem na taxa do período.','alerta');
     relRender('relMortalidade', h);
 }
 window.relMortalidade = relMortalidade;
@@ -11424,7 +11455,7 @@ function formatarDataBio(dataStr) {
         let dataPart = parts[0].trim();
         let dataParts = dataPart.split('/');
         if (dataParts.length === 3) {
-            return `${dataParts[1]}/${dataParts[0]}`;
+            return `${dataParts[0]}/${dataParts[1]}`; // v54 dia/mês
         }
     }
     let iso = new Date(dataStr);
@@ -11442,7 +11473,7 @@ function relConsumoRacao() {
         if (!_relNoPeriodo(cd.data) || _consumoEhTransferencia(cd)) continue;
         const kg = cd.kg||0, cst = cd.custoTotal||0;
         kgT += kg; custoT += cst;
-        const tp = cd.tipoIdeal || cd.tipo || 'Não especificado';
+        const tp = cd.tipo || cd.tipoRacao || cd.tipoIdeal || 'Não especificado';
         if (!porTipo[tp]) porTipo[tp] = { kg:0, custo:0 };
         porTipo[tp].kg += kg; porTipo[tp].custo += cst;
         const d = _parseDateDRE(cd.data);
@@ -11495,8 +11526,11 @@ function relBiomassaDetalhada() {
     let html = lotes.map(l => {
         // BUG FIX: use calcularBiomassaTotalLote to avoid null/undefined crashes
         let biomassaAtual = calcularBiomassaTotalLote(l);
-        let ganho = biomassaAtual - (l.biomassaInicial || 0);
-        return `<div class='card'><strong>Lote #${l.id}</strong><br>📍 ${escHtml(l.cidadeOrigem||'—')}<br>⚖️ Biomassa inicial: ${(l.biomassaInicial || 0).toFixed(1)}kg<br>⚖️ Biomassa atual: ${biomassaAtual.toFixed(1)}kg<br>📈 Ganho de biomassa: ${ganho.toFixed(1)}kg</div>`;
+        let kgVendLote = (typeof loadVendas==='function'?loadVendas():[])
+            .filter(v=>String(v.loteId)===String(l.id))
+            .reduce((s,v)=>s+(+v.kgVendidos||0),0);
+        let ganho = biomassaAtual + kgVendLote - (l.biomassaInicial || 0);
+        return `<div class='card'><strong>Lote #${l.id}</strong><br>📍 ${escHtml(l.cidadeOrigem||'—')}<br>⚖️ Biomassa inicial: ${(l.biomassaInicial || 0).toFixed(1)} kg<br>⚖️ Biomassa atual (estoque): ${biomassaAtual.toFixed(1)} kg<br>🛒 Já vendido do lote: ${kgVendLote.toFixed(1)} kg<br>📈 Ganho (estoque + vendido − inicial): ${ganho.toFixed(1)} kg</div>`;
     }).join('');
     document.getElementById("resultadoRel").innerHTML = html || "<div class='card'>Nenhum lote</div>";
 }
@@ -14549,7 +14583,7 @@ function renderEficienciaLote() {
 
     // ── Volume total dos tanques ───────────────────────────────────────────
     let volTotal = 0;
-    for (let t of lote.tanques) {
+    for (let t of (lote.tanques||[]).filter(t=>!t.despescado && (t.qtdPeixes||0)>0)) {
         let tc = tanques.find(x => x.num === t.num);
         if (tc) volTotal += tc.vol || 0;
     }
@@ -14581,7 +14615,7 @@ function renderEficienciaLote() {
                 b.densidadeKgM3 > (biosSorted[i-1].densidadeKgM3 || 0) && b.gpdReal < (biosSorted[i-1].gpdReal || 0)) {
                 corrDensGpd = '<span title="GPD caiu com aumento de densidade" style="font-size:.65rem;background:rgba(244,63,94,.15);color:var(--red);padding:1px 5px;border-radius:8px;margin-left:3px;">⚠️ dens↑ gpd↓</span>';
             }
-            return `<tr style="border-bottom:1px solid #f1f5f9;font-size:.72rem;">
+            return `<tr style="border-bottom:1px solid var(--border);font-size:.72rem;">
                 <td style="padding:6px 4px;color:var(--text2);">${b.data ? b.data.split(',')[0] : '?'}</td>
                 <td style="padding:6px 4px;">${escHtml(b.tanque || '?')}</td>
                 <td style="padding:6px 4px;font-weight:700;">${b.estimada ? '~' : ''}${(b.pesoMedio||0).toFixed(0)}g${b.estimada ? ' est.' : ''}</td>
@@ -14600,7 +14634,12 @@ function renderEficienciaLote() {
     // ── Dados para gráfico de cenários ─────────────────────────────────────
     // Peso médio atual
     let ultimaBio = bios.length ? [...bios].sort((a,b) => new Date(b.dataISO||b.data) - new Date(a.dataISO||a.data))[0] : null;
-    let pesoAtual = ultimaBio ? ultimaBio.pesoMedio : (lote.pesoMedioAlevino || 50);
+    let _qtdPond = (lote.tanques||[]).filter(t=>!t.despescado&&(t.qtdPeixes||0)>0)
+        .reduce((s,t)=>s+(t.qtdPeixes||0),0);
+    let pesoAtual = _qtdPond>0
+        ? (lote.tanques||[]).filter(t=>!t.despescado&&(t.qtdPeixes||0)>0)
+            .reduce((s,t)=>s+(t.qtdPeixes||0)*(t.ultimoPesoMedio||0),0)/_qtdPond
+        : (ultimaBio ? ultimaBio.pesoMedio : (lote.pesoMedioAlevino || 50));
     let qtdAtual  = _qtdAtivaLote(lote); // v32: cenário sobre peixe vivo
     let caEl = document.getElementById("caSelectRacao");
     let caSel = caEl ? (parseFloat(caEl.value) || 1.4) : 1.4;
@@ -14688,7 +14727,7 @@ function renderEficienciaLote() {
     });
 
     // ── Indicador de capacidade de suporte atual ───────────────────────────
-    let densAtual = ultimaBio?.densidadeKgM3 || (volTotal > 0 ? (ultimaBio?.biomassa || 0) / volTotal : 0);
+    let densAtual = volTotal > 0 ? (calcularBiomassaTotalLote(lote) / volTotal) : 0; // biomassa calculada ÷ volume ativo
     let supCapColor = densAtual > 150 ? '#c2410c' : densAtual > 100 ? '#b45309' : '#15803d';
     let supCapIcon  = densAtual > 150 ? '🔴 CRÍTICA' : densAtual > 100 ? '🟡 ELEVADA' : '🟢 ADEQUADA';
     let supCapMsg   = densAtual > 150
@@ -14716,7 +14755,7 @@ function renderEficienciaLote() {
         let densObs = biosSortedMin.filter(b=>b.densidadeKgM3>0).map(b=>b.densidadeKgM3);
         let densMed = densObs.length ? densObs.reduce((s,v)=>s+v,0)/densObs.length : 0;
         // Capacidade ociosa: quanto do volume está sendo subutilizado
-        let biomassaAtual = lote.biomassaAtual || 0;
+        let biomassaAtual = calcularBiomassaTotalLote(lote);
         let capacidadeTotal = volTotal * 150; // capacidade máxima 150 kg/m³
         let ociosidade = Math.max(0, capacidadeTotal - biomassaAtual);
         let pctOcioso = capacidadeTotal > 0 ? (ociosidade/capacidadeTotal*100) : 0;
@@ -14724,7 +14763,7 @@ function renderEficienciaLote() {
         // Se a densidade mínima com bom GPD foi X, manter pelo menos 0.6*X para não deixar ocioso
         let densMinRecom = melhorDens ? Math.max(5, melhorDens * 0.6) : densMed * 0.6;
         let densMinColor = densAtual < densMinRecom ? '#b45309' : '#15803d';
-        let peixesIdeal = volTotal > 0 && melhorPeso ? Math.round((densMinRecom * volTotal) / (melhorPeso/1000)) : 0;
+        let peixesIdeal = volTotal > 0 && pesoAtual ? Math.round((densMinRecom * volTotal) / (pesoAtual/1000)) : 0; // peso de hoje
         let alertaOcioso = densAtual < densMinRecom && densMinRecom > 0;
 
         densMinHTML = `
@@ -14748,7 +14787,7 @@ function renderEficienciaLote() {
     <div style="background:${supCapColor}18;border:1.5px solid ${supCapColor};border-radius:var(--r-md);padding:12px 14px;margin-bottom:12px;">
         <div style="font-weight:800;color:${supCapColor};font-size:.88rem;">🏋️ Capacidade de Suporte: ${supCapIcon}</div>
         <div style="font-size:.78rem;color:var(--text2);margin-top:4px;">${supCapMsg}</div>
-        ${volTotal > 0 ? `<div style="font-size:.7rem;color:var(--text3);margin-top:3px;">Volume total dos tanques: ${volTotal} m³ · Biomassa atual: ${(lote.biomassaAtual||0).toFixed(1)} kg</div>` : '<div style="font-size:.7rem;color:#f59e0b;margin-top:3px;">⚠️ Volume dos tanques não cadastrado — cadastre os tanques com volume para cálculo de densidade.</div>'}
+        ${volTotal > 0 ? `<div style="font-size:.7rem;color:var(--text3);margin-top:3px;">Volume total dos tanques: ${volTotal} m³ · Biomassa atual: ${calcularBiomassaTotalLote(lote).toFixed(1)} kg</div>` : '<div style="font-size:.7rem;color:#f59e0b;margin-top:3px;">⚠️ Volume dos tanques não cadastrado — cadastre os tanques com volume para cálculo de densidade.</div>'}
     </div>
     ${densMinHTML}
 
@@ -14766,7 +14805,7 @@ function renderEficienciaLote() {
     <div style="background:var(--surf);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:12px;">
         <div style="font-size:.72rem;font-weight:800;color:var(--blue);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">📋 HISTÓRICO DE BIOMETRIAS COM DESEMPENHO REAL</div>
         <div style="overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;font-size:.7rem;min-width:640px;">
+        <table style="width:100%;border-collapse:collapse;font-size:.7rem;min-width:560px;">
             <thead>
             <tr style="background:var(--surf3);font-size:.63rem;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);">
                 <th style="padding:7px 4px;text-align:left;">Data</th>
@@ -15072,12 +15111,27 @@ function _aplicarResumoObs(obs, resumo) {
 window._aplicarResumoObs = _aplicarResumoObs;
 // kg/preco que o CLIENTE ve (eviscerado/postas); vivo/file/saco = internos
 function _kgClienteVenda(v) {
-    return (v && (v.tipoProduto === 'eviscerado' || v.tipoProduto === 'postas'))
-        ? (v.kgProdutoCliente ?? v.kgEviscerado ?? v.kgPostas ?? 0) : (v ? (v.kgVendidos || 0) : 0);
+    if (!v) return 0;
+    // v54: cliente vê o produto que pegou — filé em kg de filé, saco em
+    // quantidade de sacos, eviscerado/postas em kg pronto. Legado sem kg
+    // do produto deriva do total ÷ preço (nunca 0 kg com total positivo).
+    if (v.tipoProduto === 'file' || v.tipoProduto === 'saco')
+        return v.kgProdutoBruto ?? v.kgProdutoCliente ?? 0;
+    if (v.tipoProduto === 'eviscerado' || v.tipoProduto === 'postas') {
+        let kg = v.kgProdutoCliente ?? v.kgEviscerado ?? v.kgPostas;
+        if (!(kg > 0) && v.valorKgProdutoCliente > 0 && v.valorTotal > 0)
+            kg = v.valorTotal / v.valorKgProdutoCliente;
+        return kg || 0;
+    }
+    return v.kgVendidos || 0;
 }
 function _valorKgClienteVenda(v) {
-    return (v && (v.tipoProduto === 'eviscerado' || v.tipoProduto === 'postas'))
-        ? (v.valorKgProdutoCliente ?? v.valorKgEviscerado ?? v.valorKgPostas ?? 0) : (v ? (v.valorKg || 0) : 0);
+    if (!v) return 0;
+    if (v.tipoProduto === 'file' || v.tipoProduto === 'saco')
+        return v.valorKgProdutoCliente ?? v.valorKg ?? 0;
+    if (v.tipoProduto === 'eviscerado' || v.tipoProduto === 'postas')
+        return v.valorKgProdutoCliente ?? v.valorKgEviscerado ?? v.valorKgPostas ?? 0;
+    return v.valorKg || 0;
 }
 window._kgClienteVenda = _kgClienteVenda;
 window._valorKgClienteVenda = _valorKgClienteVenda;
@@ -17536,7 +17590,16 @@ function _ultimos12Meses(){ const a=[],h=new Date(); for(let i=11;i>=0;i--){cons
   a.push({ano:d.getFullYear(),mes:d.getMonth(),rotulo:d.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('.','')});} return a; }
 function _idxMes12(dataStr,meses){ const d=_parseDateDRE(dataStr); if(!d) return -1;
   return meses.findIndex(m=>m.ano===d.getFullYear()&&m.mes===d.getMonth()); }
-function _jurosParcela(d,p){ if(p&&p.juros!==undefined&&p.juros!==null) return +p.juros||0;
+function _jurosParcela(d,p){
+  // v54: parcela paga antecipada com desconto — juros efetivos são os pagos,
+  // não os gravados no contrato.
+  if(p && p.paga && p.valorPago!==undefined && p.valorPago!==null){
+    const n0=Math.max(1,_parcelasArr(d).length||d.nparcelas||1);
+    const princ0=Math.max(0,(+d.valorTotal||0)-(+d.entrada||0))/n0;
+    const jGrav=(p.juros!==undefined&&p.juros!==null)?(+p.juros||0):Math.max(0,(+p.valor||0)-princ0);
+    return Math.max(0, Math.min(jGrav, (+p.valorPago||0)-princ0));
+  }
+  if(p&&p.juros!==undefined&&p.juros!==null) return +p.juros||0;
   const n=Math.max(1,_parcelasArr(d).length||d.nparcelas||1);
   const principal=Math.max(0,(+d.valorTotal||0)-(+d.entrada||0))/n;
   return Math.max(0,(+p?.valor||0)-principal); }
@@ -18252,7 +18315,7 @@ function relVendas() {
         { label:'Receita', valor: fmtR$(total), cor:'var(--green)' },
         { label:'Vendas',  valor: vendas.length, sub: fmtBR(kg,1)+' kg vendidos' },
         { label:'Ticket médio', valor: fmtR$(vendas.length?total/vendas.length:0) },
-        { label:'Preço médio',  valor: fmtR$(kg>0?total/kg:0)+'/kg' },
+        { label:'Preço médio (kg vivo equiv.)', valor: fmtR$((()=>{const vv=vendas.filter(v=>v.tipoProduto!=='saco');const k2=vv.reduce((s,v)=>s+(+v.kgVendidos||0),0);return k2>0?vv.reduce((s,v)=>s+(v.valorTotal||0),0)/k2:0;})())+'/kg' },
         { label:'A receber', valor: fmtR$(pend), cor: pend>0?'var(--amber)':'var(--green)' }
     ]);
     if (!vendas.length) { h += relAviso('Nenhuma venda no período selecionado.','alerta');
@@ -18316,7 +18379,7 @@ function relLucratividade() {
     const cTot = cCMV+cMO+cOut+cPL;
     const lucro = receita-cTot, margem = receita>0?lucro/receita*100:0;
 
-    let h = relCabecalho('💹','Lucratividade', _REL_PERIODOS[_relPeriodo]+' · mesma base do DRE');
+    let h = relCabecalho('💹','Lucratividade', _REL_PERIODOS[_relPeriodo]+' · base do DRE, antes de depreciação e juros');
     h += relKPIs([
         { label:'Receita', valor: fmtR$(receita), cor:'var(--green)' },
         { label:'Custos',  valor: fmtR$(cTot), cor:'var(--red)' },
@@ -18396,6 +18459,23 @@ function _filtrarPorPeriodo(lista, campo) {
     });
 }
 
+// v54: depreciação do período — só meses decorridos, dentro da vida útil,
+// com teto no valor depreciável. Tela e exportação usam ESTA função.
+function _depreciacaoPeriodo(per) {
+    let total = 0;
+    try {
+        const mesesPer = per==='mes'?1:per==='trim'?3:per==='ano'?12:null;
+        (typeof loadAtivos==='function'?loadAtivos():[]).forEach(a=>{
+            const dep = calcularDepreciacaoAtivo(a);
+            const teto = Math.max(0,(+a.valorAquisicao||0)-(+a.valorResidual||0));
+            const meses = mesesPer===null ? dep.mesesUso
+                : Math.max(0, Math.min(mesesPer, dep.mesesUso));
+            total += Math.max(0, Math.min(dep.depMensal*meses, teto));
+        });
+    } catch(e) {}
+    return total;
+}
+window._depreciacaoPeriodo = _depreciacaoPeriodo;
 function renderDRE() {
     const div = document.getElementById('dreContainer');
     if (!div) return;
@@ -18434,16 +18514,7 @@ function renderDRE() {
     const totalDespOp = Object.values(despOpGrupos).reduce((s,v)=>s+v,0);
     // Depreciação do período (ativos fixos) entra antes do EBIT;
     // EBITDA = EBIT + depreciação.
-    let depreciacao = 0;
-    try { const _mesesPer = _pSel==='mes'?1:_pSel==='trim'?3:_pSel==='ano'?12:null;
-        (typeof loadAtivos==='function'?loadAtivos():[]).forEach(a=>{
-            const dep = calcularDepreciacaoAtivo(a);
-            // v22: período só cobra meses dentro da vida útil e após a aquisição
-            const _tetoDep = Math.max(0,(+a.valorAquisicao||0)-(+a.valorResidual||0));
-            const _mesesCobrar = _mesesPer===null ? dep.mesesUso
-                : Math.max(0, Math.min(_mesesPer, dep.mesesRestantes + Math.min(_mesesPer, dep.mesesUso), dep.mesesUso));
-            depreciacao += Math.max(0, Math.min(dep.depMensal*_mesesCobrar, _tetoDep)); });
-    } catch(e) {}
+    const depreciacao = _depreciacaoPeriodo(_pSel); // v54: mesma conta na tela e na exportação
     const ebitda = lucroBruto - totalDespOp;
     const ebit = ebitda - depreciacao;
     const periodoSel = _pSel; const agoraDRE = _aD;
@@ -18546,9 +18617,7 @@ function exportarDREExcel() {
                          (dt.getFullYear()===h.getFullYear()&&Math.floor(dt.getMonth()/3)===Math.floor(h.getMonth()/3));
                 if(!ok) return; }
             juros+=_jurosParcela(dv,p); }); });
-    let dep=0; try{ const mp=per==='mes'?1:per==='trim'?3:per==='ano'?12:null;
-        (typeof loadAtivos==='function'?loadAtivos():[]).forEach(a=>{const dd=calcularDepreciacaoAtivo(a);
-            dep+=mp===null?Math.min(dd.depMensal*dd.mesesUso,(+a.valorAquisicao||0)-(+a.valorResidual||0)):dd.depMensal*mp;}); }catch(e){}
+    const dep=_depreciacaoPeriodo(per); // v54: mesma conta da tela
     const lb=rec-cmv-mo, ebitda=lb-dop, ebit=ebitda-dep, ll=ebit-juros-fun-pl;
     const p=x=>rec>0?(x/rec*100).toFixed(1)+'%':'—';
     const rows=[['DRE AquaGestor PRO','',''],['Período',noms[per],''],['Conta','Valor (R$)','AV%'],
@@ -19639,13 +19708,14 @@ function calcularCapitalTotal2() {
 
     // Preço médio apenas de vendas de peixe vivo
     let vendasVivo2 = vendas.filter(v => !v.tipoProduto || v.tipoProduto === 'vivo');
-    let precoMedioKg = vendasVivo2.length > 0
-        ? vendasVivo2.reduce((s,v)=>s+(v.valorKg||0),0) / vendasVivo2.length : 10;
+    let _kgVivo2 = vendasVivo2.reduce((s,v)=>s+(+v.kgVendidos||0),0);
+    let precoMedioKg = _kgVivo2 > 0
+        ? vendasVivo2.reduce((s,v)=>s+(v.valorTotal||0),0) / _kgVivo2 : 10; // ponderado por kg
 
     // Biomassa apenas de tanques ativos (não despescados, com peixes)
     let biomassaTotal = lotes.reduce((s,l) => s+(l.tanques||[])
         .filter(t => !t.despescado && (t.qtdPeixes||0) > 0)
-        .reduce((s2,t)=>s2+(t.ultimaBiomassa||0),0), 0);
+        .reduce((s2,t)=>s2+(t.qtdPeixes||0)*(t.ultimoPesoMedio||0)/1000,0), 0);
     let valBiomassa = biomassaTotal * precoMedioKg;
     let valEstoque = estoque.reduce((s,e) => s+(e.kgTotal||0)*(e.valorKg||0), 0);
     let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
@@ -19659,7 +19729,7 @@ function calcularCapitalTotal2() {
 
     let sv2 = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
     sv2('capitalTotalVal2',    fmtR$(capitalTotal));
-    sv2('capitalTotalSub2',    `Liquidez: ${fmtR$(liquidez)} + Biomassa: ${fmtR$(valBiomassa)}`);
+    sv2('capitalTotalSub2',    `Liquidez ${fmtR$(liquidez)} + Biomassa ${fmtR$(valBiomassa)} + Estoque ${fmtR$(valEstoque)}`);
     // v24: a receber em conta aparte, fora do Capital Total (expectativa/inadimplência)
     let aReceber2 = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
     let qtdAReceber2 = vendas.filter(v=>_valorAReceberVenda(v)>0).length;
@@ -19753,7 +19823,7 @@ function _projecaoProducao(vendas, lotes, hoje) {
     (lotes || []).forEach(lote => {
         (lote.tanques || []).forEach(tanque => {
             let qtd = +tanque.qtdPeixes || 0;
-            if (qtd <= 0) return;
+            if (qtd <= 0 || tanque.despescado) return;
             let peso = (typeof _pesoMedioExibidoTanque === 'function')
                 ? _pesoMedioExibidoTanque(lote, tanque)
                 : (tanque.ultimoPesoMedio || lote.pesoMedioAlevino || 5);
@@ -19778,7 +19848,7 @@ function _projecaoProducao(vendas, lotes, hoje) {
     const media4 = fechados.length ? Math.round(fechados.reduce((s, m) => s + m.kg, 0) / fechados.length) : 0;
     const pronto3 = futuro.slice(0, 3).reduce((s, m) => s + m.kg, 0);
     let buraco = null;
-    futuro.forEach(m => { if (!buraco || m.kg < buraco.kg) buraco = m; });
+    futuro.slice(0,6).forEach(m => { if (!buraco || m.kg < buraco.kg) buraco = m; }); // v54: buraco só nos próximos 6 meses
     if (buraco && buraco.kg >= _PROJ_META_KG / 2) buraco = null; // só é buraco abaixo de meia meta
     return { passado, futuro, vendidoAtual: passado[5].kg, media4, pronto3, buraco, meta: _PROJ_META_KG };
 }
@@ -19832,7 +19902,7 @@ function executarSimulacao2() {
     let prod    = parseFloat(document.getElementById('simProd2')?.value) || 0;
     let preco   = parseFloat(document.getElementById('simPrecoVenda2')?.value) || 0;
     let prRacao = parseFloat(document.getElementById('simPrecoRacao2')?.value) || 0;
-    let ca      = parseFloat(document.getElementById('simCA2')?.value) || 1.4;
+    let ca      = parseFloat(document.getElementById('simCA2')?.value) || 1.6;
     let mort    = parseFloat(document.getElementById('simMortalidade2')?.value) || 0;
     let outDesp = parseFloat(document.getElementById('simOutrasDespesas2')?.value) || 0;
 
@@ -19931,7 +20001,7 @@ function _dadosInsights() {
         if ((t.ultimoPesoMedio||0) >= 800) biomassaVendavel += t.ultimaBiomassa||0;
     }));
     let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-    let quitacaoHoje = dividas.filter(d=>!d.quitada)
+    let quitacaoHoje = dividas.filter(d=>!d.quitada && d.categoria!=='custeio_rural') // v54: custeio ele paga e renova
         .reduce((s,d)=>s+((typeof _saldoQuitacaoDivida==='function')?_saldoQuitacaoDivida(d):(d.saldo||0)),0);
     let _em30 = new Date(hoje); _em30.setDate(_em30.getDate()+30);
     let parcelas30 = 0;
@@ -19999,7 +20069,7 @@ function _renderInsights(destId, sufixoKpi) {
     </div>`).join('');
     let sv = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
     sv('kpiLucroOperacional'+sufixoKpi, fmtR$(dados.resultadoOp));
-    sv('kpiLucroLiquidoReal'+sufixoKpi, fmtR$(dados.resultadoOp - dados.parcelas30));
+    sv('kpiLucroLiquidoReal'+sufixoKpi, fmtR$(dados.resultadoOp)); // v54: sem misturar parcela futura no lucro
     sv('kpiEficienciaFin'+sufixoKpi, fmtPct(dados.margem));
     sv('kpiValorProjetado'+sufixoKpi, fmtR$(dados.resultadoOp/3*12));
 }
@@ -20032,14 +20102,14 @@ function calcularCapitalTotal() {
 
     // Preço médio usando APENAS vendas de peixe vivo (exclui filé e saco que têm valorKg diferente)
     let vendasVivo = vendas.filter(v => !v.tipoProduto || v.tipoProduto === 'vivo');
-    let precoMedioKg = vendasVivo.length > 0
-        ? vendasVivo.reduce((s,v)=>s+(v.valorKg||0),0) / vendasVivo.length
-        : (vendas.length > 0 ? vendas.filter(v=>v.tipoProduto==='vivo'||!v.tipoProduto).reduce((s,v)=>s+(v.valorKg||0),0)/Math.max(1,vendas.filter(v=>v.tipoProduto==='vivo'||!v.tipoProduto).length) : 10);
+    let _kgVivo = vendasVivo.reduce((s,v)=>s+(+v.kgVendidos||0),0);
+    let precoMedioKg = _kgVivo > 0
+        ? vendasVivo.reduce((s,v)=>s+(v.valorTotal||0),0) / _kgVivo : 10; // ponderado por kg
 
     // Biomassa apenas de tanques ATIVOS (não despescados e com peixes)
     let biomassaTotal = lotes.reduce((s,l) => s+(l.tanques||[])
         .filter(t => !t.despescado && (t.qtdPeixes||0) > 0)
-        .reduce((s2,t)=>s2+(t.ultimaBiomassa||0),0), 0);
+        .reduce((s2,t)=>s2+(t.qtdPeixes||0)*(t.ultimoPesoMedio||0)/1000,0), 0);
     let valBiomassa = biomassaTotal * precoMedioKg;
     let valEstoque = estoque.reduce((s,e) => s+(e.kgTotal||0)*(e.valorKg||0), 0);
     let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
@@ -20057,7 +20127,7 @@ function calcularCapitalTotal() {
 
     let s = (id,v) => { let el=document.getElementById(id); if(el) el.textContent=v; };
     s('capitalTotalVal', fmtR$(capitalTotal));
-    s('capitalTotalSub', `Liquidez: ${fmtR$(liquidez)} + Biomassa: ${fmtR$(valBiomassa)}`);
+    s('capitalTotalSub', `Liquidez ${fmtR$(liquidez)} + Biomassa ${fmtR$(valBiomassa)} + Estoque ${fmtR$(valEstoque)}`);
     // v24: a receber em conta aparte, fora do Capital Total (expectativa/inadimplência)
     let aReceber = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
     let qtdAReceber = vendas.filter(v=>_valorAReceberVenda(v)>0).length;
@@ -20104,7 +20174,7 @@ function executarSimulacao() {
     let prod     = parseFloat(document.getElementById('simProd')?.value) || 0;
     let preco    = parseFloat(document.getElementById('simPrecoVenda')?.value) || 0;
     let prRacao  = parseFloat(document.getElementById('simPrecoRacao')?.value) || 0;
-    let ca       = parseFloat(document.getElementById('simCA')?.value) || 1.4;
+    let ca       = parseFloat(document.getElementById('simCA')?.value) || 1.6;
     let mort     = parseFloat(document.getElementById('simMortalidade')?.value) || 0;
     let outDesp  = parseFloat(document.getElementById('simOutrasDespesas')?.value) || 0;
 
@@ -20199,22 +20269,28 @@ function renderGraficoPatrimonial() {
 }
 
 // ── Relatórios Estratégicos ───────────────────────────────────────────
-function relEstrategico() {
+function relEstrategico(sufixo) {
     let vendas = loadVendas(), despesas = loadDespesas(), dividas = loadDividas();
     let lotes = loadData('lotes') || [];
     let totalR = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
-    let totalD = despesas.reduce((s,d)=>s+(d.valor||0),0);
+    // v54: base do DRE (CMV + mão de obra + desp. operacionais + pró-labore),
+    // não receita menos TODAS as despesas (compra de ração é estoque).
+    let _cmvE = (typeof _cmvVendas==='function') ? _cmvVendas(vendas).total : 0;
+    let totalD = _cmvE
+        + despesas.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(+d.valor||0),0)
+        + despesas.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat)).reduce((s,d)=>s+(+d.valor||0),0)
+        + despesas.filter(d=>d.cat==='prolabore').reduce((s,d)=>s+(+d.valor||0),0);
     let totalL = totalR - totalD;
     let margem = totalR>0?totalL/totalR*100:0;
     let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
-    let biomassa = lotes.reduce((s,l)=>s+(l.tanques||[]).filter(t=>!t.despescado).reduce((s2,t)=>s2+(t.ultimaBiomassa||0),0),0);
-    let div = document.getElementById('resultadoRelEstrategico');
+    let biomassa = lotes.reduce((s,l)=>s+(l.tanques||[]).filter(t=>!t.despescado&&(t.qtdPeixes||0)>0).reduce((s2,t)=>s2+(t.qtdPeixes||0)*(t.ultimoPesoMedio||0)/1000,0),0);
+    let div = document.getElementById('resultadoRelEstrategico'+(sufixo||''));
     if (!div) return;
     div.innerHTML = `<div class="rel-estrategico">
         <div style="font-size:.72rem;opacity:.7;letter-spacing:.8px;text-transform:uppercase;margin-bottom:12px;">📊 RELATÓRIO ESTRATÉGICO</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:.82rem;">
             <div><div style="opacity:.7;font-size:.65rem;">Receita Total</div><div style="font-size:1.1rem;font-weight:800;color:var(--green);">${fmtR$(totalR)}</div></div>
-            <div><div style="opacity:.7;font-size:.65rem;">Despesas Totais</div><div style="font-size:1.1rem;font-weight:800;color:var(--red);">${fmtR$(totalD)}</div></div>
+            <div><div style="opacity:.7;font-size:.65rem;">Custos (base DRE)</div><div style="font-size:1.1rem;font-weight:800;color:var(--red);">${fmtR$(totalD)}</div></div>
             <div><div style="opacity:.7;font-size:.65rem;">Lucro Líquido</div><div style="font-size:1.1rem;font-weight:800;color:${totalL>=0?'#4ade80':'#f87171'};">${fmtR$(totalL)}</div></div>
             <div><div style="opacity:.7;font-size:.65rem;">Margem de Lucro</div><div style="font-size:1.1rem;font-weight:800;color:${margem>=20?'#4ade80':margem>=10?'#fbbf24':'#f87171'};">${fmtPct(margem)}</div></div>
             <div><div style="opacity:.7;font-size:.65rem;">Dívida Total</div><div style="font-size:1.1rem;font-weight:800;color:var(--red);">${fmtR$(dividaTotal)}</div></div>
@@ -20224,9 +20300,9 @@ function relEstrategico() {
     </div>`;
 }
 
-function relDividas() {
+function relDividas(sufixo) {
     let dividas = loadDividas();
-    let div = document.getElementById('resultadoRelEstrategico');
+    let div = document.getElementById('resultadoRelEstrategico'+(sufixo||''));
     if (!div) return;
     let total = dividas.reduce((s,d)=>s+(d.valorTotal||0),0);
     let saldo = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
@@ -20243,10 +20319,13 @@ function relDividas() {
     </div>`;
 }
 
-function relLucratiReal() {
+function relLucratiReal(sufixo) {
     let vendas = loadVendas(), despesas = loadDespesas(), dividas = loadDividas();
     let totalR = vendas.reduce((s,v)=>s+(v.valorTotal||0),0);
-    let totalD = despesas.reduce((s,d)=>s+(d.valor||0),0);
+    let totalD = ((typeof _cmvVendas==='function') ? _cmvVendas(vendas).total : 0)
+        + despesas.filter(d=>d.cat==='mao_de_obra').reduce((s,d)=>s+(+d.valor||0),0)
+        + despesas.filter(d=>!['racao','alevinos','mao_de_obra','prolabore'].includes(d.cat)).reduce((s,d)=>s+(+d.valor||0),0)
+        + despesas.filter(d=>d.cat==='prolabore').reduce((s,d)=>s+(+d.valor||0),0);
     let lucroOp = totalR - totalD;
     let hoje = new Date();
     let parcelasMes = 0;
@@ -20256,20 +20335,20 @@ function relLucratiReal() {
         if (pdt.getMonth()===hoje.getMonth() && pdt.getFullYear()===hoje.getFullYear()) parcelasMes += p.valor;
     }); });
     let lucroReal = lucroOp - parcelasMes;
-    let div = document.getElementById('resultadoRelEstrategico');
+    let div = document.getElementById('resultadoRelEstrategico'+(sufixo||''));
     if (!div) return;
     div.innerHTML = `<div class="card"><strong>💹 Lucratividade Real</strong><br>
         💰 Receita: <strong>${fmtR$(totalR)}</strong><br>
-        💸 Despesas operacionais: <strong>${fmtR$(totalD)}</strong><br>
+        💸 Custos (base DRE): <strong>${fmtR$(totalD)}</strong><br>
         📈 Lucro operacional: <strong style="color:${lucroOp>=0?'var(--green)':'var(--red)'};">${fmtR$(lucroOp)}</strong><br>
         📅 Parcelas este mês: <strong style="color:var(--red);">${fmtR$(parcelasMes)}</strong><br>
-        💹 Lucro líquido REAL: <strong style="color:${lucroReal>=0?'var(--green)':'var(--red)'};font-size:1rem;">${fmtR$(lucroReal)}</strong>
+        💹 Resultado após parcelas do mês: <strong style="color:${lucroReal>=0?'var(--green)':'var(--red)'};font-size:1rem;">${fmtR$(lucroReal)}</strong>
     </div>`;
 }
 
-function relQuitacao() {
+function relQuitacao(sufixo) {
     let dividas = loadDividas();
-    let div = document.getElementById('resultadoRelEstrategico');
+    let div = document.getElementById('resultadoRelEstrategico'+(sufixo||''));
     if (!div) return;
     let hoje = new Date();
     let rows = dividas.filter(d=>!d.quitada).map(d => {
@@ -20290,13 +20369,13 @@ function relQuitacao() {
     </div>`;
 }
 
-function relCapitalGiro() {
+function relCapitalGiro(sufixo) {
     let cap = calcularCapitalTotal();
-    let div = document.getElementById('resultadoRelEstrategico');
+    let div = document.getElementById('resultadoRelEstrategico'+(sufixo||''));
     if (!div) return;
     div.innerHTML = `<div class="card"><strong>💰 Relatório Capital de Giro</strong><br>
         💵 Capital total: <strong>${fmtR$(cap.capitalTotal)}</strong><br>
-        🟢 Capital livre: <strong style="color:var(--green);">${fmtR$(cap.capitalLivre)}</strong><br>
+        🟢 Capital livre: <strong style="color:${cap.capitalLivre>=0?'var(--green)':'var(--red)'};">${fmtR$(cap.capitalLivre)}</strong><br>
         🔴 Capital comprometido: <strong style="color:var(--red);">${fmtR$(cap.capitalComprometido)}</strong><br>
         🌾 Estoque ração: <strong>${fmtR$(cap.valEstoque)}</strong><br>
         🐟 Biomassa viva: <strong>${fmtR$(cap.valBiomassa)}</strong><br>
@@ -20304,11 +20383,11 @@ function relCapitalGiro() {
     </div>`;
 }
 
-function relFinConsolidado() {
-    relEstrategico();
+function relFinConsolidado(sufixo) {
+    relEstrategico(sufixo);
     // Adiciona texto extra
     setTimeout(() => {
-        let div = document.getElementById('resultadoRelEstrategico');
+        let div = document.getElementById('resultadoRelEstrategico'+(sufixo||''));
         if (!div) return;
         let dividas = loadDividas();
         let dividaTotal = dividas.filter(d=>!d.quitada).reduce((s,d)=>s+(d.saldo||0),0);
@@ -20614,7 +20693,7 @@ window.addEventListener('popstate', function(e) {
                 <div class="field"><label>Produção (kg/mês)</label><input type="number" id="simProd" placeholder="ex: 5000" step="1" oninput="executarSimulacao()"></div>
                 <div class="field"><label>Preço de venda (R$/kg)</label><input type="number" id="simPrecoVenda" placeholder="ex: 12" step="0.01" oninput="executarSimulacao()"></div>
                 <div class="field"><label>Preço da ração (R$/kg)</label><input type="number" id="simPrecoRacao" placeholder="ex: 3.50" step="0.01" oninput="executarSimulacao()"></div>
-                <div class="field"><label>Conversão Alimentar (CA)</label><input type="number" id="simCA" placeholder="ex: 1.4" step="0.01" oninput="executarSimulacao()"></div>
+                <div class="field"><label>Conversão Alimentar (CA)</label><input type="number" id="simCA" placeholder="ex: 1.6 (padrão dele)" step="0.01" oninput="executarSimulacao()"></div>
                 <div class="field"><label>Mortalidade (%)</label><input type="number" id="simMortalidade" placeholder="ex: 5" step="0.1" oninput="executarSimulacao()"></div>
                 <div class="field"><label>Outras despesas (R$/mês)</label><input type="number" id="simOutrasDespesas" placeholder="ex: 5000" step="1" oninput="executarSimulacao()"></div>
             </div>
@@ -20645,9 +20724,9 @@ window.addEventListener('popstate', function(e) {
         <div class="card-title" style="margin:12px 0 6px;">📊 KPIs AVANÇADOS</div>
         <div class="fin-kpi-grid">
             <div class="fin-kpi verde"><div class="fin-kpi-val" id="kpiLucroOperacional">R$ 0,00</div><div class="fin-kpi-lbl">Lucro Operacional</div></div>
-            <div class="fin-kpi azul"><div class="fin-kpi-val" id="kpiLucroLiquidoReal">R$ 0,00</div><div class="fin-kpi-lbl">Lucro Líquido Real</div></div>
+            <div class="fin-kpi azul"><div class="fin-kpi-val" id="kpiLucroLiquidoReal">R$ 0,00</div><div class="fin-kpi-lbl">Resultado Operacional (90d)</div></div>
             <div class="fin-kpi verde"><div class="fin-kpi-val" id="kpiEficienciaFin">0%</div><div class="fin-kpi-lbl">Eficiência Financeira</div></div>
-            <div class="fin-kpi roxo"><div class="fin-kpi-val" id="kpiValorProjetado">R$ 0,00</div><div class="fin-kpi-lbl">Valor Projetado 12m</div></div>
+            <div class="fin-kpi roxo"><div class="fin-kpi-val" id="kpiValorProjetado">R$ 0,00</div><div class="fin-kpi-lbl">Projetado 12m (sem sazonalidade)</div></div>
         </div>
 
         <!-- Gráfico evolução patrimonial -->
@@ -20859,7 +20938,7 @@ window.addEventListener('popstate', function(e) {
         <div class="field"><label>Produção (kg/mês)</label><input type="number" id="simProd2" placeholder="ex: 5000" step="1" oninput="executarSimulacao2()"></div>
         <div class="field"><label>Preço de venda (R$/kg)</label><input type="number" id="simPrecoVenda2" placeholder="ex: 12" step="0.01" oninput="executarSimulacao2()"></div>
         <div class="field"><label>Preço da ração (R$/kg)</label><input type="number" id="simPrecoRacao2" placeholder="ex: 3.50" step="0.01" oninput="executarSimulacao2()"></div>
-        <div class="field"><label>Conversão Alimentar (CA)</label><input type="number" id="simCA2" placeholder="ex: 1.4" step="0.01" oninput="executarSimulacao2()"></div>
+        <div class="field"><label>Conversão Alimentar (CA)</label><input type="number" id="simCA2" placeholder="ex: 1.6 (padrão dele)" step="0.01" oninput="executarSimulacao2()"></div>
         <div class="field"><label>Mortalidade (%)</label><input type="number" id="simMortalidade2" placeholder="ex: 5" step="0.1" oninput="executarSimulacao2()"></div>
         <div class="field"><label>Outras despesas (R$/mês)</label><input type="number" id="simOutrasDespesas2" placeholder="ex: 5000" step="1" oninput="executarSimulacao2()"></div>
       </div>
@@ -20882,9 +20961,9 @@ window.addEventListener('popstate', function(e) {
     </div>
     <div class="fin-kpi-grid" style="margin-top:10px;">
       <div class="fin-kpi verde"><div class="fin-kpi-val" id="kpiLucroOperacional2">R$ 0,00</div><div class="fin-kpi-lbl">Lucro Operacional</div></div>
-      <div class="fin-kpi azul"><div class="fin-kpi-val" id="kpiLucroLiquidoReal2">R$ 0,00</div><div class="fin-kpi-lbl">Lucro Líquido Real</div></div>
+      <div class="fin-kpi azul"><div class="fin-kpi-val" id="kpiLucroLiquidoReal2">R$ 0,00</div><div class="fin-kpi-lbl">Resultado Operacional (90d)</div></div>
       <div class="fin-kpi verde"><div class="fin-kpi-val" id="kpiEficienciaFin2">0%</div><div class="fin-kpi-lbl">Eficiência Financeira</div></div>
-      <div class="fin-kpi roxo"><div class="fin-kpi-val" id="kpiValorProjetado2">R$ 0,00</div><div class="fin-kpi-lbl">Valor Projetado 12m</div></div>
+      <div class="fin-kpi roxo"><div class="fin-kpi-val" id="kpiValorProjetado2">R$ 0,00</div><div class="fin-kpi-lbl">Projetado 12m (sem sazonalidade)</div></div>
     </div>
     <div class="grafico-wrap">
       <div class="grafico-title">📈 Evolução Patrimonial</div>
@@ -20892,12 +20971,12 @@ window.addEventListener('popstate', function(e) {
     </div>
     <div class="card-title" style="margin:12px 0 6px;">📑 RELATÓRIOS ESTRATÉGICOS</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <button onclick="relEstrategico()" class="btn-full" style="background:linear-gradient(135deg,var(--surf3),var(--surf4));">📊 Rel. Estratégico</button>
-      <button onclick="relDividas()" class="btn-full btn-danger">📉 Rel. Dívidas</button>
-      <button onclick="relLucratiReal()" class="btn-full btn-success">💹 Lucratividade Real</button>
-      <button onclick="relQuitacao()" class="btn-full btn-teal">🏦 Previsão Quitação</button>
-      <button onclick="relCapitalGiro()" class="btn-full btn-amber">💰 Capital de Giro</button>
-      <button onclick="relFinConsolidado()" class="btn-full" style="background:var(--purple);">📋 Consolidado</button>
+      <button onclick="relEstrategico('2')" class="btn-full" style="background:linear-gradient(135deg,var(--surf3),var(--surf4));">📊 Rel. Estratégico</button>
+      <button onclick="relDividas('2')" class="btn-full btn-danger">📉 Rel. Dívidas</button>
+      <button onclick="relLucratiReal('2')" class="btn-full btn-success">💹 Lucratividade Real</button>
+      <button onclick="relQuitacao('2')" class="btn-full btn-teal">🏦 Previsão Quitação</button>
+      <button onclick="relCapitalGiro('2')" class="btn-full btn-amber">💰 Capital de Giro</button>
+      <button onclick="relFinConsolidado('2')" class="btn-full" style="background:var(--purple);">📋 Consolidado</button>
     </div>
     <div id="resultadoRelEstrategico2" style="margin-top:12px;"></div>
   </div>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2152,6 +2152,24 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   #dreContainer th{font-size:.66rem!important;color:var(--text2)!important}
   .insight-text,.insight-sub{overflow-wrap:anywhere}
 }
+/* v55: cards de relatórios organizados — accordion fácil de acessar no Galaxy M30 */
+.rel-groups{gap:8px;margin-bottom:10px}
+.rel-group{transition:border-color .18s}
+.rel-group.aberto{border-color:rgba(59,158,255,.45)}
+.rel-group-header{min-height:56px;padding:10px 14px;gap:10px;-webkit-tap-highlight-color:transparent}
+.rel-group-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rel-group-chevron{flex-shrink:0;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--surf3)}
+.rel-group.aberto .rel-group-chevron{background:var(--blue-l);color:var(--blue)}
+.rel-group-body{padding:2px 10px 12px}
+.rel-btn-item{min-width:0}
+.rel-btn-item.ativo{background:var(--blue-l);border-color:var(--blue);color:var(--blue)}
+.rel-btn-lbl{min-width:0;overflow-wrap:anywhere}
+#resultadoRel{scroll-margin-top:72px}
+@media (max-width:480px){
+  .rel-btn-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+  .rel-btn-item{padding:10px;gap:7px;font-size:.72rem;min-height:52px}
+  .rel-group-title{font-size:.84rem}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -3853,7 +3871,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         <div class="rel-groups">
             <!-- Grupo 1: Produção & Crescimento -->
             <div class="rel-group">
-                <div class="rel-group-header" onclick="toggleRelGroup(this)">
+                <div class="rel-group-header" role="button" aria-expanded="false" onclick="toggleRelGroup(this)">
                     <div class="rel-group-title">
                         <div class="rg-ico" style="background:rgba(6,214,240,.15);font-size:1.1rem;">📈</div>
                         Produção &amp; Crescimento
@@ -3873,7 +3891,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
 
             <!-- Grupo 2: Financeiro & Custos -->
             <div class="rel-group">
-                <div class="rel-group-header" onclick="toggleRelGroup(this)">
+                <div class="rel-group-header" role="button" aria-expanded="false" onclick="toggleRelGroup(this)">
                     <div class="rel-group-title">
                         <div class="rg-ico" style="background:rgba(245,158,11,.15);font-size:1.1rem;">💰</div>
                         Financeiro &amp; Custos
@@ -3896,7 +3914,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
 
             <!-- Grupo 3: Alimentação & Estoque -->
             <div class="rel-group">
-                <div class="rel-group-header" onclick="toggleRelGroup(this)">
+                <div class="rel-group-header" role="button" aria-expanded="false" onclick="toggleRelGroup(this)">
                     <div class="rel-group-title">
                         <div class="rg-ico" style="background:rgba(34,197,94,.15);font-size:1.1rem;">🌾</div>
                         Alimentação, Estoque &amp; Sanidade
@@ -14474,14 +14492,63 @@ function registrarAlimentacaoComConclusao() {
     registrarAlimentacao();
 }
 
+// v55: cards de relatórios em accordion — um aberto por vez; ao apertar
+// numa função, o card de opções fecha e a tela rola até o relatório,
+// sem obrigar a rolar a página pra baixo (pedido do Jeferson).
+function _relFecharGrupos(exceto) {
+    document.querySelectorAll("#relatorios .rel-group").forEach(function(g) {
+        if (g === exceto) return;
+        g.classList.remove("aberto");
+        let b = g.querySelector(".rel-group-body");
+        let c = g.querySelector(".rel-group-chevron");
+        let h = g.querySelector(".rel-group-header");
+        if (b) b.classList.remove("open");
+        if (c) c.classList.remove("open");
+        if (h) h.setAttribute("aria-expanded", "false");
+    });
+}
 function toggleRelGroup(headerEl) {
+    let grupo   = headerEl.closest(".rel-group");
     let body    = headerEl.nextElementSibling;
     let chevron = headerEl.querySelector(".rel-group-chevron");
     if (!body) return;
     let opening = !body.classList.contains("open");
+    _relFecharGrupos(grupo);
     body.classList.toggle("open", opening);
     if (chevron) chevron.classList.toggle("open", opening);
+    if (grupo) grupo.classList.toggle("aberto", opening);
+    headerEl.setAttribute("aria-expanded", opening ? "true" : "false");
+    if (opening) {
+        // Se o card aberto ficou fora da tela, traz o cabeçalho pra vista.
+        requestAnimationFrame(function() {
+            let r = headerEl.getBoundingClientRect();
+            if (r.top < 60 || r.bottom > window.innerHeight - 140) {
+                headerEl.scrollIntoView({behavior:"smooth", block:"start"});
+            }
+        });
+    }
 }
+window.toggleRelGroup = toggleRelGroup;
+// Escolheu a função: fecha o card de opções, marca o botão e mostra o
+// relatório. Roda depois do onclick inline (listener no document, fase
+// de bolha), então vale pra todos os relatórios, inclusive os que
+// escrevem direto no #resultadoRel sem passar pelo relRender.
+document.addEventListener("click", function(ev) {
+    let btn = ev.target && ev.target.closest ? ev.target.closest("#relatorios .rel-btn-item") : null;
+    if (!btn) return;
+    document.querySelectorAll("#relatorios .rel-btn-item.ativo").forEach(function(b){ b.classList.remove("ativo"); });
+    btn.classList.add("ativo");
+    _relFecharGrupos(null);
+    requestAnimationFrame(function() {
+        setTimeout(function() {
+            let sec = document.getElementById("relatorios");
+            let res = document.getElementById("resultadoRel");
+            if (!sec || !res || sec.classList.contains("hidden")) return; // DRE/Fluxo navegam pra outra tela
+            if (!res.innerHTML.trim()) return;
+            res.scrollIntoView({behavior:"smooth", block:"start"});
+        }, 60);
+    });
+});
 
 function toggleLoteCard(loteId) {
     let body    = document.getElementById("lote_body_" + loteId);

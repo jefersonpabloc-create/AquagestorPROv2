@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -3997,7 +3997,8 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
       </div>
     </div>
     <div class="grafico-wrap">
-      <div class="grafico-title">📈 Receita — Acumulado total</div>
+      <div class="grafico-title" id="tituloGraficoReceita">📈 Receita de vendas por mês</div>
+      <div style="font-size:.68rem;color:var(--text3);margin:-4px 0 8px;line-height:1.35">Valor vendido no mês, incluindo o que ainda está a receber. Não é lucro.</div>
       <canvas id="graficoReceita" height="180"></canvas>
     </div>
     <div class="grafico-wrap">
@@ -4005,7 +4006,8 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
       <canvas id="graficoCategorias" height="180"></canvas>
     </div>
     <div class="grafico-wrap">
-      <div class="grafico-title">💹 Lucro x Despesas (Mensal)</div>
+      <div class="grafico-title" id="tituloGraficoLucroDespesas">💹 O que sobrou no mês</div>
+      <div style="font-size:.68rem;color:var(--text3);margin:-4px 0 8px;line-height:1.35">Recebido das vendas − despesas pagas no mês. Verde sobrou, vermelho faltou. Mês de compra de ração (carrada) pode ficar vermelho: o dinheiro virou estoque, não é prejuízo da produção.</div>
       <canvas id="graficoLucroDespesas" height="180"></canvas>
     </div>
     <div class="grafico-wrap">
@@ -10545,12 +10547,131 @@ function relAviso(txt, tipo) {
 
 // ── Gráfico de linhas em SVG puro ──────────────────────────────────────
 // series: [{ nome, cor, pontos:[{x:'rótulo', y:número}] }]
+
+// ── v60: rótulos de gráfico sem encavalar (Galaxy M30) ────────────────
+// Todos os gráficos SVG passam por relBarrasSVG/relLinhasSVG/relRoscaSVG.
+// Antes: o título vertical do eixo Y ficava sobre os números do eixo, os
+// valores de barras vizinhas se sobrepunham e o último rótulo do eixo X
+// era forçado mesmo colado no anterior. Agora a margem esquerda é
+// calculada pelo texto real, valores grandes viram "57,8 mil" (o exato
+// fica no toque/tooltip), valores apertados sobem em fileiras alternadas
+// e rótulos do eixo X só entram se couberem sem tocar no vizinho.
+function _grafLarguraTexto(txt, fs, bold) {
+    fs = fs || 11;
+    let w = 0;
+    for (const ch of String(txt)) {
+        if (ch === ' ') w += 0.32;
+        else if ('ilj.,:;|!'.includes(ch)) w += 0.30;
+        else if ('mwMW'.includes(ch)) w += 0.88;
+        else if (ch >= '0' && ch <= '9') w += 0.56;
+        else if (ch === '−' || ch === '-') w += 0.38;
+        else if (ch.codePointAt(0) > 0x2500) w += 1.05; // emoji/símbolo
+        else w += 0.58;
+    }
+    return w * fs * (bold ? 1.06 : 1);
+}
+function _grafCompacto(v) {
+    const a = Math.abs(+v || 0), sinal = v < 0 ? '−' : '';
+    const trim = x => x.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+    if (a >= 1000000) return sinal + trim(a / 1000000) + ' mi';
+    if (a >= 10000) return sinal + trim(a / 1000) + ' mil';
+    if (a > 0 && a < 10 && !Number.isInteger(a)) return sinal + trim(a);
+    return sinal + Math.round(a).toLocaleString('pt-BR');
+}
+function _grafFmtEixo(v, passo) {
+    const a = Math.abs(v);
+    if (a >= 10000 || passo >= 1000) return _grafCompacto(v);
+    if (passo > 0 && passo < 0.1) return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (passo > 0 && passo < 10 && !Number.isInteger(v)) return v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return Math.round(v).toLocaleString('pt-BR');
+}
+function _grafFmtValorBarra(v, passoX) {
+    const a = Math.abs(+v || 0);
+    if (a >= 10000) return _grafCompacto(v);
+    const exato = (Math.round(v * 10) / 10).toLocaleString('pt-BR');
+    if (a >= 1000 && _grafLarguraTexto(exato, 11, true) > passoX * 2.1) return _grafCompacto(v);
+    return exato;
+}
+// Índices cujos rótulos cabem lado a lado sem se tocar (primeiro e último
+// têm prioridade; o último nunca é forçado colado no anterior).
+function _grafIndicesRotulos(centros, larguras, largTotal) {
+    const intervalo = i => {
+        const w = larguras[i];
+        return [Math.max(2, centros[i] - w / 2), Math.min(largTotal - 2, centros[i] + w / 2)];
+    };
+    const sel = [];
+    let fim = -Infinity;
+    centros.forEach((cx, i) => {
+        const [ini, f] = intervalo(i);
+        if (ini >= fim + 4) { sel.push(i); fim = f; }
+    });
+    const ultimo = centros.length - 1;
+    if (ultimo > 0 && !sel.includes(ultimo)) {
+        const [ini] = intervalo(ultimo);
+        while (sel.length > 1 && ini < intervalo(sel[sel.length - 1])[1] + 4) sel.pop();
+        if (!sel.length || ini >= intervalo(sel[sel.length - 1])[1] + 4) sel.push(ultimo);
+    }
+    return sel;
+}
+// Decide rotação/margem inferior dos rótulos X e devolve o SVG deles.
+function _grafRotulosX(rotulos, centros, larg, alt, espacamento) {
+    const textos = rotulos.map(r => String(r).replace(/_/g, ' ').replace(/\.? de (\d{2})$/, '/$1'));
+    const larguras = textos.map(t => _grafLarguraTexto(t, 10.5));
+    const maior = Math.max(...larguras, 0);
+    const rotacionar = textos.length > 4 && maior > espacamento * 1.2;
+    const largEfetiva = larguras.map(w => rotacionar ? w * 0.82 + 8 : w);
+    const sel = _grafIndicesRotulos(centros, largEfetiva, larg);
+    const margemBaixo = rotacionar
+        ? Math.min(74, 26 + Math.ceil(Math.max(...sel.map(i => larguras[i]), 0) * 0.58))
+        : 34;
+    return { sel, textos, larguras, rotacionar, margemBaixo };
+}
+function _grafSvgRotulosX(info, centros, larg, alt) {
+    const y = alt - info.margemBaixo + 17;
+    return info.sel.map(i => {
+        const t = escHtml(info.textos[i]);
+        if (info.rotacionar) {
+            const x = Math.min(larg - 4, centros[i] + 4);
+            return `<text x="${x.toFixed(1)}" y="${y}" text-anchor="end" font-size="10.5" fill="#94A3B8" transform="rotate(-35 ${x.toFixed(1)} ${y})">${t}</text>`;
+        }
+        const meia = info.larguras[i] / 2;
+        const x = Math.max(meia + 2, Math.min(larg - meia - 2, centros[i]));
+        return `<text x="${x.toFixed(1)}" y="${y}" text-anchor="middle" font-size="10.5" fill="#94A3B8">${t}</text>`;
+    }).join('');
+}
+// Posiciona valores de barras em até 3 fileiras, sem sobrepor vizinhos.
+// Quem não cabe em nenhuma fileira fica só no tooltip (maiores primeiro).
+function _grafPosicionarValores(itens, sinal, obstaculos) {
+    const colocados = (obstaculos || []).slice();
+    const pos = new Map();
+    [...itens].sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor)).forEach(it => {
+        const ini = it.cx - it.w / 2, fim = it.cx + it.w / 2;
+        for (let r = 0; r < 3; r++) {
+            const y = it.yBaseEst + (sinal > 0 ? -r * 14 : r * 14);
+            if (colocados.every(c => Math.abs(c.y - y) >= 12 || ini >= c.fim + 3 || fim <= c.ini - 3)) {
+                colocados.push({ ini, fim, y });
+                pos.set(it.i, r);
+                return;
+            }
+        }
+    });
+    const usadas = pos.size ? Math.max(...pos.values()) + 1 : 0;
+    return { pos, fileiras: usadas };
+}
+function _grafMargemEsquerda(textosEixo, tituloY) {
+    const maiorTick = Math.max(...textosEixo.map(t => _grafLarguraTexto(t, 11)), 0);
+    // título vertical ocupa ~16px à esquerda dos números, sem encostar
+    return Math.max(42, Math.min(82, Math.ceil(maiorTick + 10 + (tituloY ? 21 : 0))));
+}
+function _grafTituloY(tituloY, mT, gh) {
+    if (!tituloY) return '';
+    const y = mT + gh / 2;
+    return `<text x="11" y="${y.toFixed(1)}" text-anchor="middle" font-size="11" fill="#94A3B8" transform="rotate(-90 11 ${y.toFixed(1)})">${escHtml(tituloY)}</text>`;
+}
+
 function relLinhasSVG(series, opts) {
     opts = opts || {};
     const larg = 360, alt = opts.altura || 240;
-    const mE = 44, mD = 10, mT = opts.legenda === false ? 14 : 34, mB = 46;
-    const gw = larg - mE - mD, gh = alt - mT - mB;
-
     series = (series || []).filter(s => s && s.pontos && s.pontos.length);
     if (!series.length) return `<div class="rel-vazio">📭 Sem dados suficientes para o gráfico.</div>`;
 
@@ -10559,119 +10680,114 @@ function relLinhasSVG(series, opts) {
     if (min === max) { min = min - 1; max = max + 1; }
     const folga = (max - min) * 0.1 || 1;
     max += folga;
-    // O mínimo PODE ser negativo (saldo de caixa no vermelho). Antes era
-    // forçado a zero com Math.max(0, ...), e a linha era desenhada fora da
-    // moldura, invadindo o conteúdo abaixo do gráfico.
     if (opts.iniciarZero && min >= 0) min = 0;
     else min -= folga;
-    // Se todos os valores são positivos, ancorar a base em zero fica mais legível
     if (Math.min(...todos) >= 0 && min > 0) min = 0;
+
+    // Eixo Y compacto + margem pelo texto real (título não encosta)
+    const passoEixo = (max - min) / 4;
+    const textosEixo = [0,1,2,3,4].map(i => _grafFmtEixo(min + passoEixo * i, passoEixo));
+    const mE = _grafMargemEsquerda(textosEixo, opts.tituloY), mD = 10;
+    const gw = larg - mE - mD;
+
+    // Legenda em fileiras (nome longo quebra de fileira, não vaza)
+    let legendaSvg = '', mT = 14;
+    if (opts.legenda !== false) {
+        let lx = 8, ly = 14;
+        series.forEach((s, si) => {
+            const cor = s.cor || _REL_CORES[si % _REL_CORES.length];
+            let nome = String(s.nome || '');
+            const maxNome = larg - 44;
+            while (nome.length > 4 && _grafLarguraTexto(nome, 11) > maxNome) nome = nome.slice(0, -2);
+            if (nome !== String(s.nome || '')) nome = nome.trimEnd() + '…';
+            const wItem = 24 + _grafLarguraTexto(nome, 11);
+            if (lx > 8 && lx + wItem > larg - 6) { lx = 8; ly += 18; }
+            legendaSvg += `<rect x="${lx}" y="${ly - 6}" width="14" height="4" rx="2" fill="${cor}"/>`;
+            legendaSvg += `<text x="${lx + 20}" y="${ly}" font-size="11" fill="#CBD5E1">${escHtml(nome)}</text>`;
+            lx += wItem + 12;
+        });
+        mT = ly + 12;
+    }
 
     const rotulos = series[0].pontos.map(p => p.x);
     const n = Math.max(rotulos.length, 2);
-    const px = i => rotulos.length === 1 ? mE + gw/2 : mE + (gw * i / (n - 1));
+    const px = i => rotulos.length === 1 ? mE + gw / 2 : mE + (gw * i / (n - 1));
+    const centros = rotulos.map((_, i) => px(i));
+    const infoX = _grafRotulosX(rotulos, centros, larg, alt, rotulos.length > 1 ? gw / (rotulos.length - 1) : gw);
+    const mB = infoX.margemBaixo;
+    const gh = alt - mT - mB;
     const py = v => mT + gh - ((v - min) / (max - min)) * gh;
 
-    // overflow hidden + clipPath: nada é desenhado fora da moldura
-    const _cid = 'clip' + Math.random().toString(36).slice(2,8);
+    const _cid = 'clip' + Math.random().toString(36).slice(2, 8);
     let svg = `<svg viewBox="0 0 ${larg} ${alt}" width="100%" height="${alt}"
         preserveAspectRatio="xMidYMid meet" style="display:block;overflow:hidden">
-        <defs><clipPath id="${_cid}"><rect x="${mE-2}" y="${mT-6}"
-            width="${gw+6}" height="${gh+12}"/></clipPath></defs>`;
+        <defs><clipPath id="${_cid}"><rect x="${mE - 2}" y="${mT - 6}"
+            width="${gw + 6}" height="${gh + 12}"/></clipPath></defs>`;
+    svg += legendaSvg;
 
-    // Grade + eixo Y
     for (let i = 0; i <= 4; i++) {
-        const v = min + (max - min) * i / 4, y = mT + gh - (gh * i / 4);
-        svg += `<line x1="${mE}" y1="${y.toFixed(1)}" x2="${larg-mD}" y2="${y.toFixed(1)}"
-            stroke="rgba(148,163,184,.16)" stroke-width="1"/>`;
-        svg += `<text x="${mE-8}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="11"
-            fill="#94A3B8">${(max-min<20?v.toFixed(1):Math.round(v)).toLocaleString('pt-BR')}</text>`;
+        const y = mT + gh - (gh * i / 4);
+        svg += `<line x1="${mE}" y1="${y.toFixed(1)}" x2="${larg - mD}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,.16)" stroke-width="1"/>`;
+        svg += `<text x="${mE - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#94A3B8">${textosEixo[i]}</text>`;
     }
+    svg += _grafSvgRotulosX(infoX, centros, larg, alt);
 
-    // Rótulos do eixo X (afina se houver muitos pontos)
-    const passoRot = Math.max(1, Math.ceil(rotulos.length / 8));
-    rotulos.forEach((r, i) => {
-        if (i % passoRot !== 0 && i !== rotulos.length - 1) return;
-        svg += `<text x="${px(i).toFixed(1)}" y="${alt-24}" text-anchor="middle"
-            font-size="10.5" fill="#94A3B8">${escHtml(String(r))}</text>`;
-    });
-
-    // Linha do zero destacada — referência visual quando há saldo negativo
     if (min < 0 && max > 0) {
         const y0 = py(0);
-        svg += `<line x1="${mE}" y1="${y0.toFixed(1)}" x2="${larg-mD}" y2="${y0.toFixed(1)}"
-            stroke="rgba(248,113,113,.55)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+        svg += `<line x1="${mE}" y1="${y0.toFixed(1)}" x2="${larg - mD}" y2="${y0.toFixed(1)}" stroke="rgba(248,113,113,.55)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
     }
 
-    // Linhas + pontos (dentro do recorte, para nunca vazar da moldura)
     svg += `<g clip-path="url(#${_cid})">`;
     series.forEach((s, si) => {
         const cor = s.cor || _REL_CORES[si % _REL_CORES.length];
-        const d = s.pontos.map((p, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)} ${py(+p.y||0).toFixed(1)}`).join(' ');
-        // Área sob a linha (leve)
+        const d = s.pontos.map((p, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)} ${py(+p.y || 0).toFixed(1)}`).join(' ');
         if (s.pontos.length > 1) {
-            svg += `<path d="${d} L${px(s.pontos.length-1).toFixed(1)} ${(mT+gh).toFixed(1)}
-                L${px(0).toFixed(1)} ${(mT+gh).toFixed(1)} Z" fill="${cor}" opacity="0.10"/>`;
+            svg += `<path d="${d} L${px(s.pontos.length - 1).toFixed(1)} ${(mT + gh).toFixed(1)} L${px(0).toFixed(1)} ${(mT + gh).toFixed(1)} Z" fill="${cor}" opacity="0.10"/>`;
         }
-        svg += `<path d="${d}" fill="none" stroke="${cor}" stroke-width="2.5"
-            stroke-linejoin="round" stroke-linecap="round"/>`;
+        svg += `<path d="${d}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+        // Ponto em todo dado só quando cabe; senão, só nos extremos
+        const mostrarPontos = s.pontos.length <= 24;
         s.pontos.forEach((p, i) => {
-            svg += `<circle cx="${px(i).toFixed(1)}" cy="${py(+p.y||0).toFixed(1)}" r="4"
-                fill="${cor}" stroke="#0f172a" stroke-width="1.5">
-                <title>${escHtml(String(p.x))}: ${(+p.y||0).toLocaleString('pt-BR')}${opts.sufixo||''}</title></circle>`;
+            if (!mostrarPontos && i !== 0 && i !== s.pontos.length - 1) return;
+            svg += `<circle cx="${px(i).toFixed(1)}" cy="${py(+p.y || 0).toFixed(1)}" r="4" fill="${cor}" stroke="#0f172a" stroke-width="1.5"><title>${escHtml(String(p.x))}: ${(+p.y || 0).toLocaleString('pt-BR')}${opts.sufixo || ''}</title></circle>`;
         });
     });
-
     svg += `</g>`;
-
-    // Legenda no topo
-    if (opts.legenda !== false) {
-        let lx = mE;
-        series.forEach((s, si) => {
-            const cor = s.cor || _REL_CORES[si % _REL_CORES.length];
-            svg += `<rect x="${lx}" y="8" width="14" height="4" rx="2" fill="${cor}"/>`;
-            svg += `<text x="${lx+20}" y="14" font-size="11" fill="#CBD5E1">${escHtml(s.nome||'')}</text>`;
-            lx += 30 + String(s.nome||'').length * 6.2;
-        });
-    }
-
-    svg += `<line x1="${mE}" y1="${mT+gh}" x2="${larg-mD}" y2="${mT+gh}"
-        stroke="rgba(148,163,184,.4)" stroke-width="1"/>`;
-    if (opts.tituloY) {
-        svg += `<text x="13" y="${mT+gh/2}" text-anchor="middle" font-size="11" fill="#94A3B8"
-            transform="rotate(-90 13 ${mT+gh/2})">${escHtml(opts.tituloY)}</text>`;
-    }
+    svg += `<line x1="${mE}" y1="${mT + gh}" x2="${larg - mD}" y2="${mT + gh}" stroke="rgba(148,163,184,.4)" stroke-width="1"/>`;
+    svg += _grafTituloY(opts.tituloY, mT, gh);
     svg += `</svg>`;
     return `<div style="width:100%;margin:8px 0">${svg}</div>`;
 }
 window.relLinhasSVG = relLinhasSVG;
 
+
 function relRoscaSVG(dados, opts) {
     opts = opts || {};
     const cx = 90, cy = 90, rExt = 78, rInt = 46;
-    const limpos = (dados||[]).filter(d => (+d.valor||0) > 0);
-    const total = limpos.reduce((s,d) => s + (+d.valor||0), 0);
+    const limpos = (dados || []).filter(d => (+d.valor || 0) > 0);
+    const total = limpos.reduce((s, d) => s + (+d.valor || 0), 0);
     if (total <= 0) return `<div class="rel-vazio">📭 Sem dados para exibir.</div>`;
-    let ang = -Math.PI/2, fatias = '';
-    limpos.forEach((d,i) => {
-        const v = +d.valor || 0, frac = v/total, delta = frac * Math.PI * 2, a2 = ang + delta;
+    let ang = -Math.PI / 2, fatias = '';
+    limpos.forEach((d, i) => {
+        const v = +d.valor || 0, frac = v / total, delta = frac * Math.PI * 2, a2 = ang + delta;
         const cor = d.cor || _REL_CORES[i % _REL_CORES.length];
         if (frac >= 0.999) {
-            fatias += `<circle cx="${cx}" cy="${cy}" r="${(rExt+rInt)/2}" fill="none" stroke="${cor}" stroke-width="${rExt-rInt}"><title>${escHtml(d.rotulo)}: 100%</title></circle>`;
+            fatias += `<circle cx="${cx}" cy="${cy}" r="${(rExt + rInt) / 2}" fill="none" stroke="${cor}" stroke-width="${rExt - rInt}"><title>${escHtml(d.rotulo)}: 100%</title></circle>`;
         } else {
-            const x1=cx+rExt*Math.cos(ang),y1=cy+rExt*Math.sin(ang),x2=cx+rExt*Math.cos(a2),y2=cy+rExt*Math.sin(a2);
-            const x3=cx+rInt*Math.cos(a2),y3=cy+rInt*Math.sin(a2),x4=cx+rInt*Math.cos(ang),y4=cy+rInt*Math.sin(ang);
+            const x1 = cx + rExt * Math.cos(ang), y1 = cy + rExt * Math.sin(ang), x2 = cx + rExt * Math.cos(a2), y2 = cy + rExt * Math.sin(a2);
+            const x3 = cx + rInt * Math.cos(a2), y3 = cy + rInt * Math.sin(a2), x4 = cx + rInt * Math.cos(ang), y4 = cy + rInt * Math.sin(ang);
             const grande = delta > Math.PI ? 1 : 0;
-            fatias += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${rExt} ${rExt} 0 ${grande} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${x3.toFixed(1)} ${y3.toFixed(1)} A${rInt} ${rInt} 0 ${grande} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z" fill="${cor}"><title>${escHtml(d.rotulo)}: ${(frac*100).toFixed(1)}%</title></path>`;
+            fatias += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${rExt} ${rExt} 0 ${grande} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${x3.toFixed(1)} ${y3.toFixed(1)} A${rInt} ${rInt} 0 ${grande} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z" fill="${cor}"><title>${escHtml(d.rotulo)}: ${(frac * 100).toFixed(1)}%</title></path>`;
         }
         ang = a2;
     });
-    const leg = limpos.map((d,i) => {
-        const v=+d.valor||0, cor=d.cor||_REL_CORES[i%_REL_CORES.length];
-        return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.78rem;min-width:0">
-          <span style="width:11px;height:11px;border-radius:3px;background:${cor};flex-shrink:0"></span>
-          <span style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(d.rotulo)}</span>
-          <strong style="white-space:nowrap">${(v/total*100).toFixed(1)}%${opts.sufixo?' · '+v.toLocaleString('pt-BR')+escHtml(opts.sufixo):''}</strong></div>`;
+    const leg = limpos.map((d, i) => {
+        const v = +d.valor || 0, cor = d.cor || _REL_CORES[i % _REL_CORES.length];
+        const valorTxt = opts.sufixo ? ' · ' + (v >= 10000 ? _grafCompacto(v) : (Math.round(v * 10) / 10).toLocaleString('pt-BR')) + escHtml(opts.sufixo) : '';
+        return `<div style="display:grid;grid-template-columns:11px minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:4px 0;font-size:.78rem;line-height:1.3">
+          <span style="width:11px;height:11px;border-radius:3px;background:${cor}"></span>
+          <span style="min-width:0;overflow-wrap:anywhere">${escHtml(String(d.rotulo).replace(/_/g, ' '))}</span>
+          <strong style="white-space:nowrap">${(v / total * 100).toFixed(1)}%${valorTxt}</strong></div>`;
     }).join('');
     return `<div style="width:100%;margin:8px 0">
       <svg viewBox="0 0 180 180" width="180" height="180" style="display:block;margin:0 auto;max-width:100%">${fatias}</svg>
@@ -10679,79 +10795,94 @@ function relRoscaSVG(dados, opts) {
 }
 window.relRoscaSVG = relRoscaSVG;
 
+
 function relBarrasSVG(dados, opts) {
     opts = opts || {};
+    dados = dados || [];
     const larg = 360, alt = opts.altura || 230;
-    const mE = 40, mD = 8, mT = 14, mB = 42;     // margens
-    const gw = larg - mE - mD, gh = alt - mT - mB; // área do gráfico
     const vals = dados.map(d => +d.valor || 0);
-    const max = Math.max(...vals, 1, opts.meta ? opts.meta * 1.02 : 0); // v25: meta cabe no gráfico
-    // Escala "redonda" para o topo (evita eixo com números quebrados)
-    const passo = Math.pow(10, Math.floor(Math.log10(max))) / 2 || 1;
-    const topo = Math.max(passo, Math.ceil(max / passo) * passo);
-
+    const brutoMax = Math.max(0, ...vals, opts.meta ? opts.meta * 1.02 : 0);
+    const brutoMin = Math.min(0, ...vals);
+    const faixa = Math.max(brutoMax - brutoMin, 1);
+    const passo = Math.pow(10, Math.floor(Math.log10(faixa))) / 2 || 1;
+    let topo = Math.ceil(brutoMax / passo) * passo;
+    let fundo = Math.floor(brutoMin / passo) * passo;
+    if (topo === fundo) topo = fundo + passo;
+    const passoEixo = (topo - fundo) / 4;
+    const textosEixo = [0,1,2,3,4].map(i => _grafFmtEixo(fundo + passoEixo * i, passoEixo));
+    const mE = _grafMargemEsquerda(textosEixo, opts.tituloY), mD = 8;
+    const gw = larg - mE - mD;
     const n = dados.length || 1;
     const passoX = gw / n;
     const bw = Math.min(passoX * 0.62, 46);
+    const centros = dados.map((_, i) => mE + i * passoX + passoX / 2);
+
+    // Valores das barras: compactos e em fileiras, sem encavalar
+    const itensValor = dados.map((d, i) => {
+        const v = +d.valor || 0;
+        if (!v) return null;
+        const txt = _grafFmtValorBarra(v, passoX);
+        return { i, valor: v, txt, cx: centros[i], w: _grafLarguraTexto(txt, 11, true), yBaseEst: -(v / (topo - fundo)) * Math.max(80, alt - 100) };
+    }).filter(Boolean);
+    const _ghEst = Math.max(80, alt - 100);
+    const _obstaculos = [0,1,2,3,4].map(i => ({ ini: 0, fim: mE - 4, y: -((fundo + passoEixo * i) / (topo - fundo)) * _ghEst }));
+    if (opts.meta > 0) _obstaculos.push({ ini: mE, fim: mE + 115, y: -(opts.meta / (topo - fundo)) * _ghEst });
+    const posPos = _grafPosicionarValores(itensValor.filter(x => x.valor > 0), 1, _obstaculos);
+    const posNeg = _grafPosicionarValores(itensValor.filter(x => x.valor < 0), -1, _obstaculos);
+    const mT = 16 + Math.max(0, posPos.fileiras - 1) * 14;
+
+    const infoX = _grafRotulosX(dados.map(d => d.rotulo), centros, larg, alt, passoX);
+    const mB = infoX.margemBaixo + (posNeg.fileiras ? posNeg.fileiras * 14 + 2 : 0);
+    const gh = alt - mT - mB;
+    const py = v => mT + gh - ((v - fundo) / (topo - fundo)) * gh;
+    const y0 = py(0);
 
     let svg = `<svg viewBox="0 0 ${larg} ${alt}" width="100%" height="${alt}"
-        preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible">`;
+        preserveAspectRatio="xMidYMid meet" style="display:block;overflow:hidden">`;
 
-    // Linhas de grade + rótulos do eixo Y
-    const nLinhas = 4;
-    for (let i = 0; i <= nLinhas; i++) {
-        const v = topo * i / nLinhas;
-        const y = mT + gh - (gh * i / nLinhas);
-        svg += `<line x1="${mE}" y1="${y}" x2="${larg - mD}" y2="${y}"
-            stroke="rgba(148,163,184,.16)" stroke-width="1"/>`;
-        svg += `<text x="${mE - 7}" y="${y + 4}" text-anchor="end"
-            font-size="11" fill="#94A3B8">${Math.round(v).toLocaleString('pt-BR')}</text>`;
+    for (let i = 0; i <= 4; i++) {
+        const y = mT + gh - (gh * i / 4);
+        svg += `<line x1="${mE}" y1="${y.toFixed(1)}" x2="${larg - mD}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,.16)" stroke-width="1"/>`;
+        svg += `<text x="${mE - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#94A3B8">${textosEixo[i]}</text>`;
     }
 
-    // Barras + rótulos do eixo X
     dados.forEach((d, i) => {
         const v = +d.valor || 0;
-        const h = topo > 0 ? (v / topo) * gh : 0;
         const x = mE + i * passoX + (passoX - bw) / 2;
-        const y = mT + gh - h;
-        if (v > 0) {
-            svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}"
-                height="${Math.max(h,2).toFixed(1)}" rx="4" fill="${d.cor || '#3b82f6'}">
-                <title>${escHtml(d.rotulo)}: ${v.toLocaleString('pt-BR')}</title></rect>`;
-            // Valor sempre visível acima da barra
-            svg += `<text x="${(x + bw/2).toFixed(1)}" y="${(y - 5).toFixed(1)}"
-                text-anchor="middle" font-size="11" font-weight="700"
-                fill="${d.cor || '#3b82f6'}">${(Math.round(v*10)/10).toLocaleString('pt-BR')}</text>`;
+        const cor = d.cor || '#3b82f6';
+        const detalhe = d.detalhe || (String(d.rotulo) + ': ' + v.toLocaleString('pt-BR'));
+        if (v !== 0) {
+            const yTopo = Math.min(py(v), y0);
+            const h = Math.max(Math.abs(py(v) - y0), 2);
+            svg += `<rect x="${x.toFixed(1)}" y="${yTopo.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${cor}"><title>${escHtml(detalhe)}</title></rect>`;
         } else {
-            // Marca discreta para meses sem ocorrência
-            svg += `<rect x="${x.toFixed(1)}" y="${(mT + gh - 2).toFixed(1)}"
-                width="${bw.toFixed(1)}" height="2" rx="1" fill="rgba(100,116,139,.35)"/>`;
+            svg += `<rect x="${x.toFixed(1)}" y="${(y0 - 1).toFixed(1)}" width="${bw.toFixed(1)}" height="2" rx="1" fill="rgba(100,116,139,.35)"/>`;
         }
-        const _passoRotB = Math.max(1, Math.ceil(dados.length / 9));
-        if (i % _passoRotB === 0 || i === dados.length - 1)
-        svg += `<text x="${(mE + i*passoX + passoX/2).toFixed(1)}" y="${alt - 22}"
-            text-anchor="middle" font-size="10.5" fill="#94A3B8">${escHtml(d.rotulo)}</text>`;
+        const item = itensValor.find(x2 => x2.i === i);
+        const pos = v > 0 ? posPos : posNeg;
+        if (item && pos.pos.has(i)) {
+            const fileira = pos.pos.get(i);
+            const yTxt = v > 0 ? py(v) - 5 - fileira * 14 : py(v) + 14 + fileira * 14;
+            const meia = item.w / 2;
+            const xTxt = Math.max(meia + 2, Math.min(larg - meia - 2, centros[i]));
+            svg += `<text x="${xTxt.toFixed(1)}" y="${yTxt.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${cor}" style="paint-order:stroke" stroke="rgba(10,15,30,.85)" stroke-width="3">${item.txt}</text>`;
+        }
     });
+    svg += _grafSvgRotulosX(infoX, centros, larg, alt);
 
-    // v25: linha de meta opcional (ex.: 8.000 kg/mês)
-    if (opts.meta > 0 && topo > 0) {
-        const yMeta = mT + gh - (opts.meta / topo) * gh;
-        svg += `<line x1="${mE}" y1="${yMeta.toFixed(1)}" x2="${larg - mD}" y2="${yMeta.toFixed(1)}"
-            stroke="#ef4444" stroke-width="1.6" stroke-dasharray="6,4"/>`;
-        svg += `<text x="${larg - mD}" y="${(yMeta - 5).toFixed(1)}" text-anchor="end"
-            font-size="11" font-weight="700" fill="#ef4444">${escHtml(opts.metaLabel || ('Meta ' + Math.round(opts.meta).toLocaleString('pt-BR')))}</text>`;
+    if (opts.meta > 0) {
+        const yMeta = py(opts.meta);
+        svg += `<line x1="${mE}" y1="${yMeta.toFixed(1)}" x2="${larg - mD}" y2="${yMeta.toFixed(1)}" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="6,4"/>`;
+        const yRot = yMeta - mT > 18 ? yMeta - 5 : yMeta + 14;
+        svg += `<text x="${mE + 4}" y="${yRot.toFixed(1)}" font-size="11" font-weight="700" fill="#ef4444" style="paint-order:stroke" stroke="rgba(10,15,30,.9)" stroke-width="3">${escHtml(opts.metaLabel || ('Meta ' + Math.round(opts.meta).toLocaleString('pt-BR')))}</text>`;
     }
-    // Eixo de base
-    svg += `<line x1="${mE}" y1="${mT + gh}" x2="${larg - mD}" y2="${mT + gh}"
-        stroke="rgba(148,163,184,.4)" stroke-width="1"/>`;
-    if (opts.tituloY) {
-        svg += `<text x="12" y="${mT + gh/2}" text-anchor="middle" font-size="11" fill="#94A3B8"
-            transform="rotate(-90 12 ${mT + gh/2})">${escHtml(opts.tituloY)}</text>`;
-    }
+    svg += `<line x1="${mE}" y1="${y0.toFixed(1)}" x2="${larg - mD}" y2="${y0.toFixed(1)}" stroke="rgba(148,163,184,.45)" stroke-width="1"/>`;
+    svg += _grafTituloY(opts.tituloY, mT, gh);
     svg += `</svg>`;
     return `<div style="width:100%;margin:8px 0">${svg}</div>`;
 }
 window.relBarrasSVG = relBarrasSVG;
+
 
 // (relGrafico removida — era a ponte com o Chart.js; os relatórios agora
 //  usam relBarrasSVG / relLinhasSVG / relRoscaSVG diretamente)
@@ -18167,10 +18298,11 @@ function renderDashboardFinanceiro() {
     // Gráficos
     // Gráficos — títulos dinâmicos
     let periodoTxt = _finPeriodoLabels[_finPeriodo] || '';
-    let gRecEl = document.querySelector('#finPane_dashboard .grafico-wrap:nth-child(1) .grafico-title');
-    let gLucEl = document.querySelector('#finPane_dashboard .grafico-wrap:nth-child(3) .grafico-title');
-    if (gRecEl) gRecEl.textContent = '📈 Receita — ' + periodoTxt;
-    if (gLucEl) gLucEl.textContent = '💹 Lucro x Despesas — ' + periodoTxt;
+    // v59: título pelo próprio gráfico (nth-child punha o título errado)
+    let gRecEl = document.getElementById('tituloGraficoReceita');
+    let gLucEl = document.getElementById('tituloGraficoLucroDespesas');
+    if (gRecEl) gRecEl.textContent = '📈 Receita de vendas por mês — ' + periodoTxt;
+    if (gLucEl) gLucEl.textContent = '💹 O que sobrou no mês — ' + periodoTxt;
     renderGraficoReceita(vendas);
     renderGraficoCategorias(vendas);
     renderGraficoLucroDespesas(vendas, despesas);
@@ -18248,21 +18380,39 @@ function renderGraficoCategorias(vendas) {
     });
 }
 
-// ── Gráfico Lucro x Despesas ──────────────────────────────────────────
+// ── Gráfico: o que sobrou no mês (v59) ───────────────────────────────
+// Uma barra por mês = recebido das vendas − despesas pagas no mês.
+// Verde sobrou, vermelho faltou. É caixa do mês: compra de ração
+// (carrada) derruba o mês porque o dinheiro virou estoque — o
+// subtítulo do card avisa, sem esconder o número.
+function _sobrouNoMes(vendas, despesas, meses) {
+    let recebido = Array(meses.length).fill(0), pagas = Array(meses.length).fill(0);
+    (vendas||[]).forEach(v => { let i = _idxMes12(v.data||v.dataISO, meses); if (i>=0) recebido[i] += _valorRecebidoVenda(v); });
+    (despesas||[]).filter(_despesaPaga).forEach(d => { let i = _idxMes12(d.data||d.dataISO, meses); if (i>=0) pagas[i] += (+d.valor||0); });
+    return meses.map((m,i) => ({ rotulo:m.rotulo, recebido:recebido[i], despesas:pagas[i], sobrou:recebido[i]-pagas[i] }));
+}
+window._sobrouNoMes = _sobrouNoMes;
+
 function renderGraficoLucroDespesas(vendas, despesas) {
     destroyChart('lucrodesp');
-    let cvs=document.getElementById('graficoLucroDespesas'); if(!cvs) return;
-    let meses=_ultimos12Meses();
-    let receitas=Array(12).fill(0),despArr=Array(12).fill(0),resultado=Array(12).fill(0);
-    vendas.forEach(v=>{let i=_idxMes12(v.data||v.dataISO,meses); if(i>=0) receitas[i]+=_valorRecebidoVenda(v);});
-    despesas.filter(_despesaPaga).forEach(d=>{let i=_idxMes12(d.data||d.dataISO,meses); if(i>=0) despArr[i]+=d.valor||0;});
-    for(let i=0;i<12;i++) resultado[i]=receitas[i]-despArr[i];
-    _charts['lucrodesp']=_chartSVG(cvs,{type:'line',data:{labels:meses.map(m=>m.rotulo),datasets:[
-        {label:'Recebido',data:receitas,borderColor:'#15803d',backgroundColor:'#dcfce755',fill:true,tension:.3,borderWidth:2},
-        {label:'Despesas pagas',data:despArr,borderColor:'#c2410c',backgroundColor:'#fee2e255',fill:true,tension:.3,borderWidth:2},
-        {label:'Resultado de caixa',data:resultado,borderColor:'#0a7ea4',backgroundColor:'transparent',tension:.3,borderWidth:2,borderDash:[5,3]}]},
-        options:{responsive:true,plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:12}}},
-        scales:{y:{ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')},beginAtZero:false}}}});
+    let cvs = document.getElementById('graficoLucroDespesas'); if (!cvs) return;
+    let meses = _ultimos12Meses();
+    let dados = _sobrouNoMes(vendas, despesas, meses);
+    let box = cvs.nextElementSibling;
+    if (!box || !box.classList || !box.classList.contains('_svgChartBox')) {
+        box = document.createElement('div'); box.className = '_svgChartBox'; box.style.width = '100%';
+        if (cvs.parentNode) cvs.parentNode.insertBefore(box, cvs.nextSibling);
+    }
+    cvs.style.display = 'none';
+    // v60: mesmo gerador dos outros gráficos (valores/eixos sem encavalar),
+    // com sinal: verde sobrou, vermelho faltou. Detalhe exato no toque.
+    box.innerHTML = relBarrasSVG(dados.map(d => ({
+        rotulo: d.rotulo,
+        valor: Math.round(d.sobrou),
+        cor: d.sobrou >= 0 ? '#22c55e' : '#f43f5e',
+        detalhe: d.rotulo + ': sobrou ' + fmtR$(d.sobrou) + ' (recebido ' + fmtR$(d.recebido) + ' − despesas pagas ' + fmtR$(d.despesas) + ')'
+    })), { altura: 250, tituloY: 'Sobrou (R$)' });
+    _charts['lucrodesp'] = { destroy(){}, update(){} };
 }
 
 // ── Gráfico Despesas por Categoria ────────────────────────────────────

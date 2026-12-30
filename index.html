@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2170,6 +2170,20 @@ header { backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(2
   .rel-btn-item{padding:10px;gap:7px;font-size:.72rem;min-height:52px}
   .rel-group-title{font-size:.84rem}
 }
+
+/* v58: a receber avulso */
+.avulso-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.avulso-card{border-left:3px solid var(--amber)}
+.avulso-linha{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.avulso-valor{font-weight:800;white-space:nowrap}
+.avulso-meta{font-size:.74rem;color:var(--text3);line-height:1.45;overflow-wrap:anywhere}
+.avulso-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.avulso-acoes button{white-space:nowrap;min-height:40px}
+.avulso-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.68rem;font-weight:700;white-space:nowrap;background:rgba(245,158,11,.14);color:var(--amber)}
+.avulso-badge.ok{background:rgba(34,197,94,.14);color:var(--green)}
+.avulso-baixa{font-size:.74rem;color:var(--text2);padding:6px 0;border-top:1px dashed var(--border);overflow-wrap:anywhere}
+.avulso-resumo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+@media (max-width:420px){.avulso-grid{grid-template-columns:1fr 1fr}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -3315,7 +3329,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;">
                     <div>
                         <div class="kpi-val" id="dashCustoPorKg">—</div>
-                        <div class="kpi-lbl">Custo médio/kg produzido</div>
+                        <div class="kpi-lbl">Custo médio/kg produzido · acumulado</div>
                         <div class="kpi-sub" id="dashCustoTotal">Custo total de produção</div>
                     </div>
                     <span id="custoDetalheChv" style="font-size:.7rem;color:var(--amber);transition:transform .2s;display:inline-block;margin-top:2px;">▼</span>
@@ -3457,6 +3471,18 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
                     <div class="field"><label>Data de estocagem</label><input type="date" id="ldataEstocagem"></div>
                     <div class="field"><label>Fornecedor</label><input type="text" id="lfornecedor" placeholder="Nome do fornecedor"></div>
                     <div class="field"><label>Cidade de origem</label><input type="text" id="lcidadeOrigem" placeholder="Ex: Patos de Minas"></div>
+                    <div class="field" style="grid-column:1/-1">
+                        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-weight:700;">
+                            <input type="checkbox" id="lEmAndamento" onchange="toggleLoteEmAndamento()" style="width:20px;height:20px;flex-shrink:0;margin-top:1px;">
+                            <span>⚠️ Peixe já em andamento (cadastrando lote que já está criado)</span>
+                        </label>
+                        <small style="display:block;margin-top:4px;color:var(--text3);line-height:1.5;">Sem isso, o custo de antes do cadastro fica de fora e o custo/kg sai falso (diluído). Marcando, informe quanto já foi gasto até aqui — esse valor é só estimativa de custo, <strong>não</strong> sai do caixa/banco e não deve ser lançado de novo no valor dos alevinos.</small>
+                    </div>
+                    <div class="field" id="lCustoInicialField" style="grid-column:1/-1;display:none;">
+                        <label>Custo acumulado estimado até o cadastro (R$) *</label>
+                        <input type="number" id="lCustoInicialEstimado" placeholder="ex: 18000.00" step="0.01" min="0">
+                        <small style="display:block;margin-top:4px;color:var(--text3);line-height:1.5;">Alevinos + ração já consumidos antes de hoje, pela sua estimativa. A biomassa inicial sai do peso médio × quantidade acima.</small>
+                    </div>
                     <div class="field" style="grid-column:1/-1"><label>🌾 Tipo de Ração Recomendado</label><input type="text" id="lTipoRacao" readonly placeholder="Calculado pelo peso do alevino" style="background:var(--blue-xl);cursor:default;font-weight:600;color:var(--blue);"></div>
                 </div>
 
@@ -3947,6 +3973,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
     <div class="fin-tab ativo" id="finTab_dashboard" onclick="abrirFinTab('dashboard')">📊 Dashboard</div>
     <div class="fin-tab" id="finTab_dre" onclick="abrirFinTab('dre')">📋 DRE</div>
     <div class="fin-tab" id="finTab_vendas" onclick="abrirFinTab('vendas')">🛒 Vendas</div>
+    <div class="fin-tab" id="finTab_receber" onclick="abrirFinTab('receber')">⏳ A receber</div>
     <div class="fin-tab" id="finTab_fluxo" onclick="abrirFinTab('fluxo')">🔄 Fluxo de Caixa</div>
     <div class="fin-tab" id="finTab_prolabore" onclick="abrirFinTab('prolabore')">💵 Pró-labore</div>
   </div>
@@ -4163,6 +4190,86 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
       <div id="vendasLista"></div>
       <div id="vendasPaginacao"></div>
     </div>
+  </div>
+
+
+  <!-- ABA: A RECEBER AVULSO (v58) — fora da venda de peixe e do DRE -->
+  <div id="finPane_receber" class="hidden">
+    <div class="section-toggle-bar">
+      <div class="section-toggle-title">A receber avulso <span class="count-badge" id="cntReceberAvulso">0</span></div>
+      <button class="btn-sm btn-success" onclick="toggleFormReceberAvulso()">➕ Novo a receber</button>
+    </div>
+    <div style="font-size:.74rem;color:var(--text3);margin:4px 0 8px;">Outras receitas (ex.: venda de alevinos). Fica na conta aparte, fora do Capital Total, e não entra no DRE nem no preço/kg do peixe.</div>
+    <div id="receberAvulsoResumo"></div>
+    <div id="formReceberAvulso" class="form-collapse">
+      <div class="card avulso-card" style="margin-top:4px;">
+        <div class="card-title">⏳ Novo a receber avulso</div>
+        <div class="avulso-grid">
+          <div class="field"><label>Quem deve *</label><input type="text" id="raDevedor" placeholder="ex: Acácio Júnior"></div>
+          <div class="field"><label>Valor total (R$) *</label><input id="raValor" placeholder="ex: 5.387,17" inputmode="decimal" autocomplete="off"></div>
+          <div class="field" style="grid-column:1/-1;"><label>Descrição</label><input type="text" id="raDescricao" placeholder="ex: Venda de alevinos"></div>
+          <div class="field"><label>Vai pagar em</label>
+            <select id="raFormaEsperada" style="height:44px;">
+              <option value="dinheiro">💵 Dinheiro / Pix</option>
+              <option value="racao">🌾 Ração</option>
+            </select>
+          </div>
+          <div class="field"><label>Data</label><input type="date" id="raData"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button onclick="salvarReceberAvulso()" id="btnSalvarReceberAvulso" class="btn-success" style="flex:1;">⏳ Cadastrar a receber</button>
+          <button onclick="toggleFormReceberAvulso()" class="btn-outline btn-sm">✕</button>
+        </div>
+      </div>
+    </div>
+    <div id="formBaixaReceberAvulso" class="form-collapse">
+      <div class="card" style="border-left:3px solid var(--green);margin-top:4px;">
+        <div class="card-title" id="baixaAvulsoTitulo">✅ Baixar a receber</div>
+        <input type="hidden" id="baixaAvulsoId">
+        <div class="avulso-grid">
+          <div class="field"><label>Recebeu em</label>
+            <select id="baixaAvulsoTipo" style="height:44px;" onchange="toggleBaixaAvulsoTipo()">
+              <option value="dinheiro">💵 Dinheiro / Pix</option>
+              <option value="racao">🌾 Ração</option>
+            </select>
+          </div>
+          <div class="field"><label>Valor que abate (R$) *</label><input id="baixaAvulsoValor" placeholder="ex: 5.387,17" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewBaixaAvulso()"></div>
+          <div class="field"><label>Data</label><input type="date" id="baixaAvulsoData"></div>
+          <div class="field" id="baixaAvulsoOrigemBox"><label>Entra onde</label>
+            <select id="baixaAvulsoOrigem" style="height:44px;">
+              <option value="caixa">💵 Caixa</option>
+              <option value="banco">🏦 Banco</option>
+            </select>
+          </div>
+        </div>
+        <div id="baixaAvulsoRacaoBox" style="display:none;">
+          <div class="avulso-grid">
+            <div class="field"><label>Marca da ração</label><input type="text" id="baixaAvulsoMarca" placeholder="ex: Supra"></div>
+            <div class="field"><label>Pellet *</label>
+              <select id="baixaAvulsoPellet" style="height:44px;">
+                <option value="po">🍼 Pó</option>
+                <option value="0.8-1mm">0,8–1 mm</option>
+                <option value="1.3-1.5mm">1,3–1,5 mm</option>
+                <option value="1.8-2.3mm">1,8–2,3 mm</option>
+                <option value="2-3mm">2–3 mm</option>
+                <option value="4-6mm">4–6 mm</option>
+                <option value="6-8mm" selected>6–8 mm</option>
+              </select>
+            </div>
+            <div class="field"><label>Sacos recebidos *</label><input id="baixaAvulsoSacos" placeholder="ex: 65" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewBaixaAvulso()"></div>
+            <div class="field"><label>Peso do saco (kg)</label><input id="baixaAvulsoPesoSaco" value="25" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewBaixaAvulso()"></div>
+            <div class="field"><label>Proteína (%)</label><input id="baixaAvulsoPb" placeholder="ex: 32" inputmode="decimal" autocomplete="off"></div>
+          </div>
+          <div id="baixaAvulsoPreview" style="font-size:.76rem;color:var(--text3);margin:4px 0;"></div>
+          <div style="font-size:.72rem;color:var(--text3);">A ração entra no estoque pelo valor abatido e a dívida diminui. Não mexe no caixa nem vira despesa.</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button onclick="salvarBaixaReceberAvulso()" id="btnSalvarBaixaAvulso" class="btn-success" style="flex:1;">✅ Confirmar baixa</button>
+          <button onclick="fecharBaixaReceberAvulso()" class="btn-outline btn-sm">✕</button>
+        </div>
+      </div>
+    </div>
+    <div id="receberAvulsoLista"></div>
   </div>
 
   <!-- ABA: FLUXO DE CAIXA -->
@@ -4756,7 +4863,7 @@ function resetarDadosPiscicultura() {
             let keysParaRemover = ['tanques','lotes','estoqueRacao','colab','adiantamentos','modelosRacao',
                 'historicoMortalidade','historicoDiasAlimentacao','alimentacaoSuspensa',
                 'historicoClassificacoes','ultimaDataReset','horariosTratos','vendas','despesas',
-                'dividas','ativos_fixos','capitalAtual','transferenciasCaixaBanco','configAlimentacao','pesoCoposPorTipo',
+                'dividas','ativos_fixos','capitalAtual','transferenciasCaixaBanco','receberAvulso','configAlimentacao','pesoCoposPorTipo',
                 'retiradas_prolabore','retiradas_prolabore_' + ativa,'prolaboreConta','prolaboreConta_' + ativa];
             const _apagarChave = (fullKey) => {
                 localStorage.removeItem(fullKey);
@@ -5404,13 +5511,19 @@ function _dadosAtuaisTanque(tanqueNum) {
     if (!info) return null;
     const pm = _pesoMedioExibidoTanque(info.lote, info.tanque);
     const bio = info.tanque.ultimaBiomassa || (info.qtdPeixes * pm / 1000);
-    let custoKg = 0;
+    let custoKg = 0, custoRotulo = 'Custo/kg do lote inteiro';
     try {
         const r = calcularCustoPorKGLote(info.lote, {});
-        custoKg = r ? r.custoPorKg : 0;
+        // v57: sem custo inicial completo, parcial/estimado rotulado
+        if (r && r.custoInicial) {
+            custoKg = r.custoInicial.exibicaoValor || 0;
+            custoRotulo = '💼 ' + (r.custoInicial.incompleto
+                ? r.custoInicial.exibicaoRotulo + ' (lote)'
+                : 'Custo/kg do lote inteiro');
+        } else custoKg = r ? r.custoPorKg : 0;
     } catch(e) {}
     return { loteId: info.loteId, qtdPeixes: info.qtdPeixes, pesoMedio: pm,
-             biomassa: bio, custoPorKg: custoKg,
+             biomassa: bio, custoPorKg: custoKg, custoRotulo,
              dataEstocagem: info.lote.dataEstocagem,
              valorAlevinos: info.lote.valorAlevinos || 0,
              recebidoRacao: _custoTransferidoRecebidoRS(info.lote),
@@ -5534,7 +5647,7 @@ function verLinhagemTanque(tanqueNum) {
         if (atual.biomassa > 0)
             linhas.push(['📊 <strong>Custo por kg vivo</strong>',
                          `<span style="color:var(--green)">${fmtR$(acumulado / atual.biomassa)}</span>`]);
-        linhas.push(['💼 Custo/kg do lote inteiro', fmtR$(atual.custoPorKg)]);
+        linhas.push([atual.custoRotulo || '💼 Custo/kg do lote inteiro', fmtR$(atual.custoPorKg)]);
 
         corpo += _cardLinhagem('🎯 ' + escHtml(tanqueNum) + ' — atual',
             `Lote #${atual.loteId}`, linhas, '#0891b2', true);
@@ -5899,6 +6012,13 @@ function distribuirIgualmente() {
     validarDistribuicaoLote();
 }
 
+function toggleLoteEmAndamento() {
+    let chk = document.getElementById('lEmAndamento');
+    let campo = document.getElementById('lCustoInicialField');
+    if (campo) campo.style.display = (chk && chk.checked) ? '' : 'none';
+}
+window.toggleLoteEmAndamento = toggleLoteEmAndamento;
+
 function addLote() {
     let qtd            = parseInt(document.getElementById("lqtd").value);
     let valorTotal     = parseFloat(document.getElementById("lvalor").value);
@@ -5910,6 +6030,20 @@ function addLote() {
 
     if (isNaN(qtd) || qtd <= 0)          { showMessage("❌ Quantidade inválida", true); return; }
     if (isNaN(pesoMedioAlev) || pesoMedioAlev <= 0) { showMessage("❌ Informe o peso médio dos alevinos", true); return; }
+    // v57: não recriar lote sem custo inicial — ou valor dos alevinos,
+    // ou marcação "já em andamento" com custo acumulado estimado.
+    let emAndamento = !!document.getElementById('lEmAndamento')?.checked;
+    let custoInicialEstimado = parseFloat(document.getElementById('lCustoInicialEstimado')?.value);
+    if (emAndamento) {
+        if (isNaN(custoInicialEstimado) || custoInicialEstimado <= 0) {
+            showMessage("❌ Lote já em andamento: informe o custo acumulado estimado até o cadastro (alevinos + ração já consumidos). Sem ele o custo/kg sai falso.", true); return;
+        }
+        if (valorTotal && valorTotal > 0) {
+            showMessage("❌ Não lance duas vezes: o custo acumulado estimado já inclui os alevinos. Deixe o valor dos alevinos vazio, ou desmarque \"já em andamento\".", true); return;
+        }
+    } else if (isNaN(valorTotal) || valorTotal <= 0) {
+        showMessage("❌ Informe o valor total dos alevinos — ou marque \"Peixe já em andamento\" e informe o custo acumulado estimado. Sem custo inicial o custo/kg sai falso.", true); return;
+    }
     if (!tanquesSel.length)              { showMessage("❌ Selecione ao menos um tanque", true); return; }
     for (let t of tanquesSel) { if (isTanqueOcupado(t)) { showMessage(`❌ Tanque ${t} já está ocupado`, true); return; } }
 
@@ -5951,6 +6085,10 @@ function addLote() {
         pesoMedioAlevino: pesoMedioAlev,
         dataEstocagem: dataEstocagem || new Date().toISOString().slice(0, 10),
         biomassaInicial, tipoRacao,
+        // v57: cadastro em andamento com custo inicial estimado informado
+        // (campo próprio; não é despesa nem mexe em caixa/banco)
+        cadastroEmAndamento: emAndamento,
+        custoInicialEstimado: emAndamento ? custoInicialEstimado : 0,
         tanques: tanquesSel.map(num => ({
             num,
             tid: `${novoId}_${num}`,   // ID único: loteId_num — identifica esta instância
@@ -5998,9 +6136,11 @@ function addLote() {
     renderDashboardFinanceiro();
 
     // Limpar
-    ['lqtd','lvalor','lfornecedor','lcidadeOrigem','lpesoMedioAlevino','ldataEstocagem'].forEach(id => {
+    ['lqtd','lvalor','lfornecedor','lcidadeOrigem','lpesoMedioAlevino','ldataEstocagem','lCustoInicialEstimado'].forEach(id => {
         let el = document.getElementById(id); if(el) el.value = '';
     });
+    let _chkAnd = document.getElementById('lEmAndamento');
+    if (_chkAnd) { _chkAnd.checked = false; toggleLoteEmAndamento(); }
     let lTR = document.getElementById("lTipoRacao"); if(lTR) lTR.value = '';
     _tanquesSelecionadosLote = new Set();
     let fm = document.getElementById("formLote"); if(fm) fm.classList.remove("open");
@@ -6342,11 +6482,16 @@ function renderLotes() {
             </div>`;
         }
 
+        let _infoLoteCard = custos.custoInicial;
         let tanquesInfo = l.tanques.map(t => {
             let custo = calcularCustoTanque(l, t.num, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {});
             let isDp = !!t.despescado;
+            // v57: tanque de lote sem custo inicial completo não mostra o
+            // custo/kg diluído — o parcial/estimado fica no cartão do lote.
+            let _custoTag = (_infoLoteCard && _infoLoteCard.incompleto)
+                ? ' · ⚠️ parcial' : ' · R$'+custo.custoPorKg.toFixed(2)+'/kg';
             return `<span class="tanque-tag" style="${isDp?'opacity:.55;text-decoration:line-through;':''}">
-                ${escHtml(t.num)}: ${isDp ? '🎣' : t.qtdPeixes+'p'}${!isDp?' · R$'+custo.custoPorKg.toFixed(2)+'/kg':''}
+                ${escHtml(t.num)}: ${isDp ? '🎣' : t.qtdPeixes+'p'}${!isDp?_custoTag:''}
             </span>`;
         }).join('');
         
@@ -6356,14 +6501,14 @@ function renderLotes() {
             <div class="lote-header" onclick=\"toggleLoteCard(${escId(l.id)})\">
                 <div style="flex:1;min-width:0;">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <strong style="font-size:.95rem;">🐟 Lote #${l.id}</strong>
+                        <strong style="font-size:.95rem;">🐟 Lote #${l.id}</strong> ${_badgeCustoInicialHTML(_infoLoteCard)}
                         <span style="font-size:.7rem;color:var(--text3);">📅 ${l.dataEstocagem} · ${escHtml(l.cidadeOrigem||'—')}</span>
                     </div>
                     <div style="display:flex;gap:12px;margin-top:5px;font-size:.75rem;flex-wrap:wrap;">
                         <span>🐟 <strong>${_qtdAtivaLote(l)}</strong> peixes</span>
                         <span>⚖️ <strong>${pesoMedioAtual.toFixed(0)}g</strong></span>
                         <span style="color:var(--text2);">📦 <strong>${biomassaTotalProduzida.toFixed(1)} kg</strong> <span style="font-size:.65rem;color:var(--text3);">(${biomassaEstoque.toFixed(1)}kg + ${biomassaVendida.toFixed(1)}kg)</span></span>
-                        <span>💰 <strong>R$ ${custos.custoPorKg.toFixed(2)}/kg</strong></span>
+                        <span>💰 <strong>R$ ${(_infoLoteCard ? _infoLoteCard.exibicaoValor : custos.custoPorKg).toFixed(2)}/kg</strong>${_infoLoteCard && _infoLoteCard.rotuloCurto ? ' <span style="font-size:.65rem;color:var(--amber);font-weight:700;">' + _infoLoteCard.rotuloCurto + '</span>' : ''}</span>
                         <span style="color:${ca<1.5?'var(--green)':ca<1.8?'var(--amber)':'var(--red)'};">CA ${ca.toFixed(2)} ${ca<1.5?'✅':ca<1.8?'👍':'⚠️'}</span>
                         <span style="background:var(--blue-xl);color:var(--blue);padding:1px 7px;border-radius:20px;font-weight:700;">🌾 ${tipoRacaoPorPeso(pesoMedioAtual)}</span>
                     </div>
@@ -6375,13 +6520,14 @@ function renderLotes() {
             </div>
             <div class="lote-body" id="${loteIdStr}">
                 <div class="stat-row">
-                    <div class="stat-cell"><strong>R$ ${custos.custoTotal.toFixed(2)}</strong><span>💰 Custo total</span></div>
-                    <div class="stat-cell"><strong>R$ ${custos.custoPorKg.toFixed(2)}/kg</strong><span>📊 Custo por kg</span></div>
+                    <div class="stat-cell"><strong>R$ ${custos.custoTotal.toFixed(2)}</strong><span>💰 Custo total${_infoLoteCard && _infoLoteCard.incompleto ? ' registrado' : ''}</span></div>
+                    <div class="stat-cell"><strong>R$ ${(_infoLoteCard ? _infoLoteCard.exibicaoValor : custos.custoPorKg).toFixed(2)}/kg</strong><span>📊 ${_infoLoteCard ? _infoLoteCard.exibicaoRotulo : 'Custo por kg'}</span></div>
                     <div class="stat-cell"><strong>R$ ${(l.valorAlevinos || 0).toFixed(2)}</strong><span>🎣 Custo alevinos</span></div>
                     <div class="stat-cell"><strong>R$ ${custoRacaoDetalhado.custoTotal.toFixed(2)}</strong><span>🌾 Custo ração</span></div>
                     <div class="stat-cell"><strong>${consumoTotal.toFixed(2)} kg</strong><span>🌾 Ração consumida</span></div>
                     <div class="stat-cell"><strong>${l.tanques.filter(t=>!t.despescado).length} ativos${l.tanques.filter(t=>t.despescado).length>0?' / '+l.tanques.filter(t=>t.despescado).length+' despescados':''}</strong><span>🏞️ Tanques</span></div>
                 </div>
+                ${_avisoCustoLoteHTML(_infoLoteCard)}
                 ${blocoRacaoHTML}
                 <div style="margin-top:10px;">
                     <div class="card-title">🏞️ Tanques do Lote</div>
@@ -10656,6 +10802,10 @@ function relCustosDetalhados() {
     let valorEstoque = estoqueReal.reduce((s, i) => s + (i.kgTotal * (i.valorKg || 0)), 0);
     let kgEstoque    = estoqueReal.reduce((s, i) => s + i.kgTotal, 0);
 
+    // v57: mesma base honesta do dashboard/Custos — resumo só com lotes
+    // completos; incompleto aparece no bloco dele, rotulado, fora da média.
+    let _baseDet = _baseCustoGlobalHonesta(lotes);
+    let _infoDetPorLote = new Map(_baseDet.porLote.map(x => [String(x.lote.id), x.info]));
     let custoTotalGeral   = 0;
     let biomassaTotalGeral = 0;
     let totalAlevinosGeral = 0;
@@ -10669,10 +10819,13 @@ function relCustosDetalhados() {
         let custos        = calcularCustoPorKGLote(l, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {});
         let racaoReal     = calcularCustoRacaoLoteReal(l);
 
-        totalAlevinosGeral += custos.custoAlevinos || 0;
-        totalRacaoGeral    += custos.custoRacao || 0; // líquido de transferências (sem dupla contagem)
-        custoTotalGeral    += custos.custoTotal;
-        biomassaTotalGeral += (custos.biomassaTotal || biomassaTotal); // kg produzidos: estoque + vendido
+        let _infoDet = _infoDetPorLote.get(String(l.id)) || custos.custoInicial;
+        if (!_infoDet || !_infoDet.incompleto) {
+            totalAlevinosGeral += custos.custoAlevinos || 0;
+            totalRacaoGeral    += custos.custoRacao || 0; // líquido de transferências (sem dupla contagem)
+            custoTotalGeral    += custos.custoTotal + (_infoDet ? _infoDet.custoInicialInformado : 0);
+            biomassaTotalGeral += (custos.biomassaTotal || biomassaTotal); // kg produzidos: estoque + vendido
+        }
 
         // Detalhes por tanque
         let tanquesHTML = l.tanques.map(t => {
@@ -10682,7 +10835,7 @@ function relCustosDetalhados() {
                 <span style="${isDp?'opacity:.5;text-decoration:line-through;':''}">
                     🏞️ <strong>${escHtml(t.num)}</strong> · ${t.qtdPeixes} peixes · ${(t.consumoRacao||0).toFixed(1)} kg ração
                 </span>
-                <span style="color:var(--blue);font-weight:700;">R$ ${ct.custoPorKg.toFixed(2)}/kg</span>
+                <span style="color:var(--blue);font-weight:700;white-space:nowrap;">${_infoDet && _infoDet.incompleto ? '⚠️ parcial' : 'R$ ' + ct.custoPorKg.toFixed(2) + '/kg'}</span>
             </div>`;
         }).join('');
 
@@ -10701,11 +10854,11 @@ function relCustosDetalhados() {
             <!-- Cabeçalho do lote -->
             <div style="background:rgba(59,158,255,.08);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
                 <div>
-                    <span style="font-size:.9rem;font-weight:800;">🐟 Lote #${l.id}</span>
+                    <span style="font-size:.9rem;font-weight:800;">🐟 Lote #${l.id}</span> ${_badgeCustoInicialHTML(_infoDet)}
                     <span style="font-size:.7rem;color:var(--text3);margin-left:8px;">📅 ${l.dataEstocagem} · ${escHtml(l.fornecedor||'—')}</span>
                 </div>
-                <div style="font-size:.78rem;font-weight:700;color:var(--blue);">
-                    📦 ${biomassaTotal.toFixed(1)} kg · CA ${ca.toFixed(2)} · R$ ${custos.custoPorKg.toFixed(2)}/kg prod.
+                <div style="font-size:.78rem;font-weight:700;color:var(--blue);overflow-wrap:anywhere;">
+                    📦 ${biomassaTotal.toFixed(1)} kg · CA ${ca.toFixed(2)} · R$ ${(_infoDet ? _infoDet.exibicaoValor : custos.custoPorKg).toFixed(2)}/kg${_infoDet && _infoDet.rotuloCurto ? ' ' + _infoDet.rotuloCurto : ' prod.'}
                 </div>
             </div>
 
@@ -10726,11 +10879,14 @@ function relCustosDetalhados() {
                 <!-- Custo total produção -->
                 <div style="background:rgba(59,158,255,.06);padding:10px 12px;">
                     <div style="font-size:.62rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--blue);margin-bottom:4px;">💰 Total produção</div>
-                    <div style="font-size:.88rem;font-weight:800;color:var(--blue);">R$ ${custos.custoTotal.toFixed(2)}</div>
-                    <div style="font-size:.66rem;color:var(--text3);margin-top:2px;">R$ ${custos.custoPorKg.toFixed(2)}/kg produzido</div>
+                    <div style="font-size:.88rem;font-weight:800;color:var(--blue);">R$ ${custos.custoTotal.toFixed(2)}${_infoDet && _infoDet.incompleto ? ' <span style="font-size:.62rem;color:var(--amber);">registrado</span>' : ''}</div>
+                    <div style="font-size:.66rem;color:var(--text3);margin-top:2px;overflow-wrap:anywhere;">${_infoDet
+                        ? 'R$ ' + _infoDet.exibicaoValor.toFixed(2) + '/kg · ' + _infoDet.exibicaoRotulo
+                        : 'R$ ' + custos.custoPorKg.toFixed(2) + '/kg produzido'}</div>
                 </div>
             </div>
 
+            ${_infoDet && _infoDet.incompleto ? '<div style="padding:0 12px 10px;">' + _avisoCustoLoteHTML(_infoDet) + '</div>' : ''}
             <!-- Detalhes expansíveis -->
             <details style="border-top:1px solid var(--border);">
                 <summary style="cursor:pointer;padding:8px 14px;font-size:.75rem;font-weight:700;color:var(--text2);list-style:none;display:flex;justify-content:space-between;">
@@ -10746,10 +10902,18 @@ function relCustosDetalhados() {
         </div>`;
     }
 
-    // ── Resumo geral ──────────────────────────────────────────────────────
-    let custoMedioGeral = biomassaTotalGeral > 0 ? custoTotalGeral / biomassaTotalGeral : 0;
-    let custoTotalComOutros = custoTotalGeral + totalOutros;
-    let custoMedioComOutros = biomassaTotalGeral > 0 ? custoTotalComOutros / biomassaTotalGeral : 0;
+    // ── Resumo geral (v57: base honesta; sem lote completo, estimativa rotulada) ──
+    let custoMedioGeral = _baseDet.custoPorKg;
+    let _outrosPorKgDet = _baseDet.kgTotalProduzido > 0 ? totalOutros / _baseDet.kgTotalProduzido : 0;
+    let custoMedioComOutros = custoMedioGeral + _outrosPorKgDet;
+    let _estDet = _baseDet.estimado ? ' (estimado CA 1,6)' : '';
+    if (_baseDet.estimado) {
+        totalAlevinosGeral = _baseDet.incompletos.reduce(
+            (a, x) => a + (x.custo.custoAlevinos || 0) + x.info.alevinoEstimado, 0);
+        totalRacaoGeral = _baseDet.incompletos.reduce(
+            (a, x) => a + (x.custo.custoRacao || 0) + x.info.racaoInicialEstimada, 0);
+        biomassaTotalGeral = _baseDet.kgIncompleto;
+    }
 
     let outrosHTML = despesasOutros.length > 0
         ? despesasOutros.map(d =>
@@ -10778,6 +10942,8 @@ function relCustosDetalhados() {
         </div>
         <div style="font-size:.66rem;color:var(--text3);margin-top:3px;">Capital imobilizado · vira custo quando fornecido aos tanques</div>
     </div>
+
+    ${_resumoBaseCustoHTML(_baseDet)}
 
     <!-- Lotes -->
     <div style="font-size:.68rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);padding:4px 0 2px;">🐟 Custo por Lote</div>
@@ -10808,18 +10974,23 @@ function relCustosDetalhados() {
                 <span style="color:var(--text2);">⚙️ Outros custos</span>
                 <strong>R$ ${totalOutros.toFixed(2)}</strong>
             </div>
-            <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--surf3);">
-                <span style="color:var(--text2);">📦 Kg produzidos (estoque + vendido)</span>
-                <strong>${biomassaTotalGeral.toFixed(1)} kg</strong>
+            <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--surf3);">
+                <span style="color:var(--text2);min-width:0;overflow-wrap:anywhere;">📦 Kg na base${_baseDet.estimado ? ' estimada' : ' completa'} (estoque + vendido)</span>
+                <strong style="white-space:nowrap;">${biomassaTotalGeral.toFixed(1)} kg</strong>
             </div>
+            ${_baseDet.kgFora > 0.5 && !_baseDet.estimado ? `
+            <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--surf3);grid-column:1/-1;">
+                <span style="color:var(--amber);min-width:0;overflow-wrap:anywhere;">⚠️ Fora da média: ${_baseDet.kgFora.toFixed(0)} kg · cobertura ${_baseDet.coberturaPct.toFixed(0)}% · registrado nos incompletos</span>
+                <strong style="white-space:nowrap;">R$ ${_baseDet.custoRegistradoIncompleto.toFixed(2)}</strong>
+            </div>` : ''}
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
             <div style="background:var(--surf3);border-radius:var(--r-sm);padding:8px 12px;text-align:center;">
-                <div style="font-size:.65rem;color:var(--text3);">Só ração + alevinos</div>
+                <div style="font-size:.65rem;color:var(--text3);overflow-wrap:anywhere;">Só ração + alevinos${_estDet}</div>
                 <div style="font-size:1rem;font-weight:800;color:var(--blue);">R$ ${custoMedioGeral.toFixed(2)}/kg</div>
             </div>
             <div style="background:var(--surf3);border-radius:var(--r-sm);padding:8px 12px;text-align:center;">
-                <div style="font-size:.65rem;color:var(--text3);">Com demais custos</div>
+                <div style="font-size:.65rem;color:var(--text3);overflow-wrap:anywhere;">Com demais custos (rateados)${_estDet}</div>
                 <div style="font-size:1rem;font-weight:800;color:var(--amber);">R$ ${custoMedioComOutros.toFixed(2)}/kg</div>
             </div>
         </div>
@@ -10925,68 +11096,80 @@ window.relTanques = relTanques;
 function relCustos() {
     let lotes    = loadData("lotes");
     let despesas = loadDespesas ? loadDespesas() : (loadData('despesas') || []);
+    // v57: MESMA base honesta do dashboard e dos Custos Detalhados —
+    // média só com lotes de custo inicial completo, cobertura à mostra,
+    // acumulado do ciclo (período não dilui mão de obra/outras).
+    let base = _baseCustoGlobalHonesta(lotes);
+    let totalAlevinos = base.custoAlevinosCompleto;
+    let totalRacao    = base.custoRacaoCompleto;
+    let totalInicialInformado = base.custoInicialInformadoCompleto;
+    if (base.estimado) {
+        totalRacao = base.incompletos.reduce(
+            (a, x) => a + (x.custo.custoRacao || 0) + x.info.racaoInicialEstimada, 0);
+        totalAlevinos = base.incompletos.reduce(
+            (a, x) => a + (x.custo.custoAlevinos || 0) + x.info.alevinoEstimado, 0);
+        totalInicialInformado = 0;
+    }
+    let totalProd = base.kgCompleto > 0 ? base.custoCompleto : base.custoEstimadoIncompleto;
+    let kgBase = base.kgCompleto > 0 ? base.kgCompleto : base.kgIncompleto;
 
-    // Custo de produção = apenas alevinos + ração consumida (sem duplicar compra de carrada)
-    let totalAlevinos = lotes.reduce((s, l) => {
-        let c = calcularCustoPorKGLote(l, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {});
-        return s + (c.custoAlevinos || 0);
-    }, 0);
-    let totalRacao = lotes.reduce((s, l) => {
-        // Líquido de transferências: somar o bruto por lote duplicava a
-        // ração que acompanhou peixes classificados para outro lote.
-        let c = calcularCustoPorKGLote(l, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {});
-        return s + (c.custoRacao || 0);
-    }, 0);
-    let totalProd  = totalAlevinos + totalRacao;
-
-    // Outros custos (não ração/alevino auto-gerados)
+    // Outros custos acumulados (não ração/alevino/prolabore), pagos
     let totalOutros = despesas.filter(d => !['racao','alevinos','prolabore'].includes(d.cat) &&
                               (typeof _despesaPaga!=='function' || _despesaPaga(d)))
-                              .reduce((s, d) => s + (+d.valor || 0), 0);
-
+                              .reduce((a, d) => a + (+d.valor || 0), 0);
     // Estoque ração (saldo, não custo)
     let estoqueRacao = loadData('estoqueRacao') || [];
     let estoqueReal  = estoqueRacao.filter(i => !['estornado','suspenso'].includes((i.pellet||'').toLowerCase()));
-    let valorEstoque = estoqueReal.reduce((s, i) => s + (i.kgTotal * (i.valorKg || 0)), 0);
-    let kgEstoque    = estoqueReal.reduce((s, i) => s + i.kgTotal, 0);
+    let valorEstoque = estoqueReal.reduce((a, i) => a + (i.kgTotal * (i.valorKg || 0)), 0);
+    let kgEstoque    = estoqueReal.reduce((a, i) => a + i.kgTotal, 0);
 
-    let biomassaTotal = lotes.reduce((s, l) => s + calcularBiomassaTotalLote(l), 0);
-    // v22: custo acumulado divide por kg PRODUZIDO (estoque + vendido)
-    let _kgVendRel = (typeof loadVendas==='function'?loadVendas():[]).reduce((s,v)=>s+(+v.kgVendidos||0),0);
-    let _baseKgRel = biomassaTotal + _kgVendRel;
-    let custoPorKg    = _baseKgRel > 0 ? totalProd / _baseKgRel : 0;
-    let custoPorKgTotal = _baseKgRel > 0 ? (totalProd + totalOutros) / _baseKgRel : 0;
+    let custoPorKg = kgBase > 0 ? totalProd / kgBase : 0;
+    // Outros rateados por kg produzido (serviram a todos os lotes)
+    let outrosPorKg = base.kgTotalProduzido > 0 ? totalOutros / base.kgTotalProduzido : 0;
+    let custoPorKgTotal = custoPorKg + outrosPorKg;
+    let _est = base.estimado ? ' (estimado CA 1,6)' : '';
+    let _linha = (rotulo, valor) => `
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:.78rem;padding:3px 0;border-bottom:1px solid var(--surf3);">
+                <span style="min-width:0;overflow-wrap:anywhere;">${rotulo}</span>
+                <strong style="white-space:nowrap;">R$ ${valor.toFixed(2)}</strong>
+            </div>`;
 
     document.getElementById("resultadoRel").innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:8px;">
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+        ${_resumoBaseCustoHTML(base)}
         <div style="background:rgba(59,158,255,.07);border:1.5px solid rgba(59,158,255,.2);border-radius:var(--r-md);padding:10px 14px;">
-            <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--blue);margin-bottom:6px;">💰 Custo de Produção</div>
-            <div style="display:flex;justify-content:space-between;font-size:.78rem;padding:3px 0;border-bottom:1px solid var(--surf3);">
-                <span>🎣 Alevinos</span><strong>R$ ${totalAlevinos.toFixed(2)}</strong>
+            <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--blue);margin-bottom:6px;">💰 Custo de Produção · acumulado do ciclo${_est}</div>
+            ${_linha('🎣 Alevinos' + (base.estimado ? ' (est.)' : ''), totalAlevinos)}
+            ${_linha('🌾 Ração consumida' + (base.estimado ? ' (est.)' : ''), totalRacao)}
+            ${totalInicialInformado > 0 ? _linha('🧮 Custo inicial estimado informado', totalInicialInformado) : ''}
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:.85rem;font-weight:800;padding:6px 0 0;">
+                <span style="min-width:0;overflow-wrap:anywhere;">Total produção${_est}</span>
+                <span style="color:var(--blue);white-space:nowrap;">R$ ${totalProd.toFixed(2)} · R$ ${custoPorKg.toFixed(2)}/kg</span>
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:.78rem;padding:3px 0;border-bottom:1px solid var(--surf3);">
-                <span>🌾 Ração consumida</span><strong>R$ ${totalRacao.toFixed(2)}</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:.85rem;font-weight:800;padding:6px 0 0;">
-                <span>Total produção</span><span style="color:var(--blue);">R$ ${totalProd.toFixed(2)} · R$ ${custoPorKg.toFixed(2)}/kg</span>
+            <div style="font-size:.66rem;color:var(--text3);margin-top:3px;line-height:1.5;overflow-wrap:anywhere;">
+                Base: ${kgBase.toFixed(0)} kg produzidos (estoque + vendido)${base.kgFora > 0.5 && !base.estimado
+                    ? ` · fora da média: ${base.kgFora.toFixed(0)} kg (registrado R$ ${base.custoRegistradoIncompleto.toFixed(2)} nos lotes sem custo inicial completo)` : ''}
             </div>
         </div>
         <div style="background:rgba(245,158,11,.07);border:1.5px solid rgba(245,158,11,.2);border-radius:var(--r-md);padding:10px 14px;">
-            <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--amber);margin-bottom:6px;">⚙️ Outros custos · ⚙️ Demais despesas</div>
-            <div style="display:flex;justify-content:space-between;font-size:.85rem;font-weight:800;">
-                <span>Total outros</span><span style="color:var(--amber);">R$ ${totalOutros.toFixed(2)}</span>
+            <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--amber);margin-bottom:6px;">⚙️ Outros custos · acumulado total</div>
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:.85rem;font-weight:800;">
+                <span style="min-width:0;">Total outros</span>
+                <span style="color:var(--amber);white-space:nowrap;">R$ ${totalOutros.toFixed(2)} · R$ ${outrosPorKg.toFixed(2)}/kg</span>
             </div>
+            <div style="font-size:.66rem;color:var(--text3);margin-top:3px;line-height:1.5;overflow-wrap:anywhere;">Rateado por todos os kg produzidos; o período selecionado não altera o custo/kg do ciclo.</div>
         </div>
         <div style="background:rgba(34,197,94,.07);border:1.5px solid rgba(34,197,94,.2);border-radius:var(--r-md);padding:10px 14px;">
             <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--green);margin-bottom:6px;">📦 Estoque de Ração — Saldo</div>
-            <div style="display:flex;justify-content:space-between;font-size:.85rem;font-weight:800;">
-                <span>${kgEstoque.toFixed(1)} kg disponíveis</span><span style="color:var(--green);">R$ ${valorEstoque.toFixed(2)}</span>
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:.85rem;font-weight:800;">
+                <span style="min-width:0;">${kgEstoque.toFixed(1)} kg disponíveis</span>
+                <span style="color:var(--green);white-space:nowrap;">R$ ${valorEstoque.toFixed(2)}</span>
             </div>
             <div style="font-size:.66rem;color:var(--text3);margin-top:2px;">Capital imobilizado · não é custo até ser consumido</div>
         </div>
-        <div style="background:var(--surf2);border:1.5px solid var(--border);border-radius:var(--r-md);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:.78rem;color:var(--text2);">Custo médio <em>com</em> todos os custos</span>
-            <strong style="font-size:.95rem;color:var(--amber);">R$ ${custoPorKgTotal.toFixed(2)}/kg</strong>
+        <div style="background:var(--surf2);border:1.5px solid var(--border);border-radius:var(--r-md);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <span style="font-size:.78rem;color:var(--text2);min-width:0;overflow-wrap:anywhere;">Custo médio <em>com</em> todos os custos${_est}</span>
+            <strong style="font-size:.95rem;color:var(--amber);white-space:nowrap;">R$ ${custoPorKgTotal.toFixed(2)}/kg</strong>
         </div>
     </div>`;
 }
@@ -11659,50 +11842,58 @@ function atualizarDashboard() {
         }
     }
 
-    // ── Custo Médio/Kg Produzido — respeita o seletor de período global
-    // (_finPeriodo, o mesmo badge "Mês/Trim/Sem/12m" mostrado no cabeçalho).
-    // OTIMIZAÇÃO + CONSISTÊNCIA: calcularCustoPorKGLote (função pesada) é
-    // chamada UMA ÚNICA VEZ por lote, já filtrada pelo período selecionado,
-    // e o MESMO resultado é reutilizado no número grande (header) e no
-    // detalhamento por componente abaixo — elimina qualquer divergência.
-    let _periodoOpts = typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {};
-    let _dp = filtrarPorPeriodo(loadData("despesas") || [], 'dataISO');
-    let _dpTudo = loadData("despesas") || []; // sem filtro, usado só nos fallbacks legados
-    let _custoInfoPorLote = [];
-    let totalRacaoGlobal = 0, totalAlevinosGlobal = 0;
-    for (let l of lotes) {
-        let _lc = calcularCustoPorKGLote(l, _periodoOpts);
-        _custoInfoPorLote.push({ lote: l, custoInfo: _lc });
-        totalRacaoGlobal    += _lc.custoRacao    || 0;
-        totalAlevinosGlobal += _lc.custoAlevinos || 0;
+    // ── Custo Médio/Kg Produzido (v57: base honesta, acumulada do ciclo) ──
+    // Custo/kg é do CICLO (custo acumulado ÷ kg produzido): NÃO muda com o
+    // seletor de período — período filtrando mão de obra/outras sobre o
+    // denominador acumulado diluía o número. Mão de obra e outras entram
+    // pelo acumulado total, rateadas por kg produzido. Lote sem custo
+    // inicial completo e venda sem lote ficam FORA dos dois lados, com a
+    // cobertura dos kg à mostra — mesma base de Custos/Custos Detalhados.
+    let _baseCustoDash = _baseCustoGlobalHonesta(lotes);
+    let totalRacaoGlobal = _baseCustoDash.custoRacaoCompleto;
+    let totalAlevinosGlobal = _baseCustoDash.custoAlevinosCompleto;
+    let totalInicialInformadoGlobal = _baseCustoDash.custoInicialInformadoCompleto;
+    let _despesasTodasDash = loadData("despesas") || [];
+    let _fallbackLegadoDash = false;
+    // Fallback legado: nenhum custo registrado em lote, mas há despesa de
+    // ração/alevinos lançada — usa o acumulado (rotulado), nunca o período.
+    if (totalRacaoGlobal + totalAlevinosGlobal + _baseCustoDash.custoRegistradoIncompleto === 0) {
+        const _fbR = _despesasTodasDash.filter(d => d.cat === 'racao' && _despesaPaga(d))
+                                       .reduce((a, d) => a + (+d.valor || 0), 0);
+        const _fbA = _despesasTodasDash.filter(d => d.cat === 'alevinos' && _despesaPaga(d))
+                                       .reduce((a, d) => a + (+d.valor || 0), 0);
+        if (_fbR + _fbA > 0) { totalRacaoGlobal = _fbR; totalAlevinosGlobal = _fbA; _fallbackLegadoDash = true; }
     }
-    // Fallback: sem consumoDetalhado no período, usar despesas de ração do mesmo período
-    if (totalRacaoGlobal === 0) {
-        totalRacaoGlobal = _dp.filter(d => d.cat === 'racao').reduce((s, d) => s + (d.valor || 0), 0);
+    let totalMaoObraGlobal = _despesasTodasDash
+        .filter(d => d.cat === 'mao_de_obra' && _despesaPaga(d))
+        .reduce((a, d) => a + (+d.valor || 0), 0);
+    let totalOutrasGlobal = _despesasTodasDash
+        .filter(d => !['mao_de_obra','racao','alevinos','prolabore'].includes(d.cat) && _despesaPaga(d))
+        .reduce((a, d) => a + (+d.valor || 0), 0);
+    let _outrosAcumDash = totalMaoObraGlobal + totalOutrasGlobal;
+    // Produção na base honesta; sem lote completo, a estimativa CA 1,6
+    // rotulada (ração/alevinos exibidos são os estimados dos incompletos).
+    let _kgBaseDash = _baseCustoDash.kgCompleto > 0 ? _baseCustoDash.kgCompleto
+                                                    : _baseCustoDash.kgIncompleto;
+    let _custoProducaoDash = _fallbackLegadoDash
+        ? totalRacaoGlobal + totalAlevinosGlobal
+        : (_baseCustoDash.kgCompleto > 0 ? _baseCustoDash.custoCompleto
+                                         : _baseCustoDash.custoEstimadoIncompleto);
+    if (_baseCustoDash.estimado && !_fallbackLegadoDash) {
+        totalRacaoGlobal = _baseCustoDash.incompletos.reduce(
+            (a, x) => a + (x.custo.custoRacao || 0) + x.info.racaoInicialEstimada, 0);
+        totalAlevinosGlobal = _baseCustoDash.incompletos.reduce(
+            (a, x) => a + (x.custo.custoAlevinos || 0) + x.info.alevinoEstimado, 0);
+        totalInicialInformadoGlobal = 0;
     }
-    // Fallback: sem lote.valorAlevinos no período, usar despesas de alevinos do mesmo período
-    if (totalAlevinosGlobal === 0) {
-        totalAlevinosGlobal = _dp.filter(d => d.cat === 'alevinos').reduce((s, d) => s + (d.valor || 0), 0);
-    }
-    let totalMaoObraGlobal = _dp.filter(d => d.cat === 'mao_de_obra').reduce((s, d) => s + (d.valor || 0), 0);
-    let totalOutrasGlobal  = _dp.filter(d =>
-        d.cat !== 'mao_de_obra' && d.cat !== 'racao' &&
-        d.cat !== 'alevinos'    && d.cat !== 'prolabore'
-    ).reduce((s, d) => s + (d.valor || 0), 0);
-
-    // custoTotalGlobal (número grande) = soma exata dos 4 componentes do detalhamento —
-    // garante que "Total investido" bata sempre com a soma do painel abaixo
-    let custoTotalGlobal = totalRacaoGlobal + totalAlevinosGlobal + totalMaoObraGlobal + totalOutrasGlobal;
-
-    // Denominador do custo/kg PRODUZIDO: estoque atual + kg já vendidos.
-    // O numerador é acumulado do ciclo (inclui custo dos peixes vendidos e
-    // de lotes encerrados); dividir só pela biomassa de hoje inflava o
-    // cartão (R$ 9,52/kg com 22,2 t vendidas fora da conta).
-    let kgVendidosGlobal = 0;
-    try { kgVendidosGlobal = (loadVendas() || []).reduce((s,v)=>s+(+v.kgVendidos||0), 0); } catch(e) {}
-    let biomassaProduzidaGlobal = biomassaTotal + kgVendidosGlobal;
-    let custoPorKgGlobal = biomassaProduzidaGlobal > 0 ? custoTotalGlobal / biomassaProduzidaGlobal : 0;
-    let custoPorKgEstoqueGlobal = biomassaTotal > 0 ? custoTotalGlobal / biomassaTotal : 0;
+    // Outros rateados pela fração dos kg que está na base (serviram a
+    // todos os lotes; jogar tudo sobre os completos inflaria, e o período
+    // sobre o acumulado diluía).
+    let _fracaoBaseDash = _baseCustoDash.kgTotalProduzido > 0
+        ? _kgBaseDash / _baseCustoDash.kgTotalProduzido : 0;
+    let custoTotalGlobal = _custoProducaoDash + _outrosAcumDash * _fracaoBaseDash;
+    let custoPorKgGlobal = _kgBaseDash > 0 ? custoTotalGlobal / _kgBaseDash : 0;
+    let _custoProducaoPorKgDash = _kgBaseDash > 0 ? _custoProducaoDash / _kgBaseDash : 0;
     setEl("dashBiomassaTotal", biomassaTotal.toFixed(1)+" kg");
     setEl("dashBiomassaTotalSub", lotes.length+" lotes · "+totalPeixes.toLocaleString()+" peixes");
 
@@ -11713,57 +11904,64 @@ function atualizarDashboard() {
 
     let cEl = document.getElementById("dashCustoPorKg");
     let cSub = document.getElementById("dashCustoTotal");
-    if (cEl) cEl.textContent = "R$ "+custoPorKgGlobal.toFixed(2)+"/kg";
-    if (cSub) cSub.textContent = "Total investido: R$ "+custoTotalGlobal.toFixed(2) + " · R$ "+custoPorKgEstoqueGlobal.toFixed(2)+"/kg em estoque";
+    if (cEl) cEl.textContent = "R$ "+custoPorKgGlobal.toFixed(2)+"/kg"
+        + (_baseCustoDash.estimado && !_fallbackLegadoDash ? " est." : "");
+    if (cSub) cSub.textContent = _baseCustoDash.kgFora > 0.5
+        ? "Produção R$ "+_custoProducaoPorKgDash.toFixed(2)+"/kg · cobertura "
+          + _baseCustoDash.coberturaPct.toFixed(0)+"% dos kg · acumulado"
+        : "Produção R$ "+_custoProducaoPorKgDash.toFixed(2)+"/kg · acumulado do ciclo";
 
-    // ── Detalhamento do custo por componente ─────────────
-    // (totalRacaoGlobal, totalAlevinosGlobal, totalMaoObraGlobal, totalOutrasGlobal
-    // já foram calculados acima, de forma consistente com custoTotalGlobal)
-    let totalCompletoGlobal = custoTotalGlobal;
-    let bioRef = biomassaProduzidaGlobal > 0 ? biomassaProduzidaGlobal : 1;
-    let pct = v => totalCompletoGlobal > 0 ? ((v / totalCompletoGlobal) * 100).toFixed(1) : '0.0';
-    let pkgR = v => 'R$&nbsp;' + (v / bioRef).toFixed(2) + '/kg';
-    // ── Aviso se ração/alevinos = 0 mas há consumo no sistema ──────────────
+    // ── Detalhamento do custo por componente (mesma base do número grande) ──
     let _temConsumo = lotes.some(l => l.tanques && l.tanques.some(t =>
         (t.consumoDetalhado && t.consumoDetalhado.length > 0) || (t.consumoRacao && t.consumoRacao > 0)
     ));
-    let _semCustoRacao = totalRacaoGlobal === 0 && totalAlevinosGlobal === 0;
+    let _semCustoRacao = _custoProducaoDash === 0 && _baseCustoDash.custoRegistradoIncompleto === 0;
     let _alertaCusto = document.getElementById('alertaCustoZero');
     if (_alertaCusto) {
         _alertaCusto.style.display = (_temConsumo && _semCustoRacao) ? '' : 'none';
     }
-
     let divDetalhe = document.getElementById('custoPorComponente');
-    if (divDetalhe && totalCompletoGlobal > 0) {
+    if (divDetalhe && custoTotalGlobal > 0) {
         let fmt = v => v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+        let pct = v => custoTotalGlobal > 0 ? ((v / custoTotalGlobal) * 100).toFixed(1) : '0.0';
+        // Produção: ÷ kg da base. MO/outras: valor acumulado total, com
+        // R$/kg rateado por TODOS os kg produzidos (é o que entra no total).
+        let pkgBase = v => 'R$&nbsp;' + (_kgBaseDash > 0 ? v / _kgBaseDash : 0).toFixed(2) + '/kg';
+        let pkgRateio = v => 'R$&nbsp;' + (_baseCustoDash.kgTotalProduzido > 0
+            ? v / _baseCustoDash.kgTotalProduzido : 0).toFixed(2) + '/kg';
+        let _linhaComp = (cor, rotulo, valor, pctVal, pkg) => `
+            <span style="color:${cor};font-weight:700;min-width:0;overflow-wrap:anywhere;">${rotulo}</span>
+            <span style="color:var(--text2);text-align:right;white-space:nowrap;">R$&nbsp;${fmt(valor)}</span>
+            <span style="color:var(--text3);text-align:right;white-space:nowrap;">${pct(pctVal)}%&nbsp;·&nbsp;${pkg}</span>`;
         divDetalhe.innerHTML = `
-          <div style="font-size:.65rem;color:var(--text3);margin-bottom:6px;background:rgba(245,158,11,.07);border-radius:6px;padding:4px 8px;">
-            ⚠️ Ração = custo do consumo acumulado · Ração em estoque não contabilizada aqui<br>⚖️ R$/kg ÷ biomassa produzida (estoque ${biomassaTotal.toFixed(0)} kg + vendido ${kgVendidosGlobal.toFixed(0)} kg)
+          <div style="margin-bottom:6px;">${_resumoBaseCustoHTML(_baseCustoDash)}</div>
+          <div style="font-size:.65rem;color:var(--text3);margin-bottom:6px;background:rgba(245,158,11,.07);border-radius:6px;padding:4px 8px;line-height:1.55;overflow-wrap:anywhere;">
+            ⚠️ Acumulado do ciclo — não muda com o período selecionado. Ração = consumo acumulado (estoque não entra).
+            Mão de obra e outras pelo acumulado total, rateadas por kg produzido.
+            ${_fallbackLegadoDash ? 'Sem custo em lote: ração/alevinos pelas despesas lançadas (legado).' : ''}
           </div>
-          <div style="display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;">
-            <span style="color:var(--amber);font-weight:700;">🌾 Ração</span>
-            <span style="color:var(--text2);text-align:right;">R$&nbsp;${fmt(totalRacaoGlobal)}</span>
-            <span style="color:var(--text3);text-align:right;">${pct(totalRacaoGlobal)}%&nbsp;·&nbsp;${pkgR(totalRacaoGlobal)}</span>
-
-            <span style="color:#60a5fa;font-weight:700;">🐟 Alevinos</span>
-            <span style="color:var(--text2);text-align:right;">R$&nbsp;${fmt(totalAlevinosGlobal)}</span>
-            <span style="color:var(--text3);text-align:right;">${pct(totalAlevinosGlobal)}%&nbsp;·&nbsp;${pkgR(totalAlevinosGlobal)}</span>
-
-            <span style="color:#a78bfa;font-weight:700;">👷 Mão de Obra</span>
-            <span style="color:var(--text2);text-align:right;">R$&nbsp;${fmt(totalMaoObraGlobal)}</span>
-            <span style="color:var(--text3);text-align:right;">${pct(totalMaoObraGlobal)}%&nbsp;·&nbsp;${pkgR(totalMaoObraGlobal)}</span>
-
-            <span style="color:#f87171;font-weight:700;">📋 Despesas Op.</span>
-            <span style="color:var(--text2);text-align:right;">R$&nbsp;${fmt(totalOutrasGlobal)}</span>
-            <span style="color:var(--text3);text-align:right;">${pct(totalOutrasGlobal)}%&nbsp;·&nbsp;${pkgR(totalOutrasGlobal)}</span>
-
-            <span style="color:var(--text);font-weight:800;border-top:1px solid rgba(245,158,11,0.25);padding-top:4px;">TOTAL</span>
-            <span style="color:var(--amber);font-weight:800;text-align:right;border-top:1px solid rgba(245,158,11,0.25);padding-top:4px;">R$&nbsp;${fmt(totalCompletoGlobal)}</span>
-            <span style="color:var(--amber);text-align:right;border-top:1px solid rgba(245,158,11,0.25);padding-top:4px;">${pkgR(totalCompletoGlobal)}</span>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;">
+            ${_linhaComp('var(--amber)', '🌾 Ração' + (_baseCustoDash.estimado && !_fallbackLegadoDash ? ' (est.)' : ''), totalRacaoGlobal, totalRacaoGlobal, pkgBase(totalRacaoGlobal))}
+            ${_linhaComp('#60a5fa', '🐟 Alevinos' + (_baseCustoDash.estimado && !_fallbackLegadoDash ? ' (est.)' : ''), totalAlevinosGlobal, totalAlevinosGlobal, pkgBase(totalAlevinosGlobal))}
+            ${totalInicialInformadoGlobal > 0 ? _linhaComp('#38bdf8', '🧮 Inicial estimado informado', totalInicialInformadoGlobal, totalInicialInformadoGlobal, pkgBase(totalInicialInformadoGlobal)) : ''}
+            ${_linhaComp('#a78bfa', '👷 Mão de Obra (acum.)', totalMaoObraGlobal, totalMaoObraGlobal * _fracaoBaseDash, pkgRateio(totalMaoObraGlobal))}
+            ${_linhaComp('#f87171', '📋 Despesas Op. (acum.)', totalOutrasGlobal, totalOutrasGlobal * _fracaoBaseDash, pkgRateio(totalOutrasGlobal))}
+            ${_baseCustoDash.kgIncompleto > 0.5 && !_baseCustoDash.estimado ? `
+            <span style="color:var(--text3);font-weight:700;min-width:0;overflow-wrap:anywhere;">⚠️ Registrado fora da média</span>
+            <span style="color:var(--text3);text-align:right;white-space:nowrap;">R$&nbsp;${fmt(_baseCustoDash.custoRegistradoIncompleto)}</span>
+            <span style="color:var(--text3);text-align:right;white-space:nowrap;">${_baseCustoDash.kgIncompleto.toFixed(0)} kg fora</span>` : ''}
+            <span style="color:var(--text);font-weight:800;border-top:1px solid rgba(245,158,11,0.25);padding-top:4px;min-width:0;">TOTAL${_baseCustoDash.estimado && !_fallbackLegadoDash ? ' (estimado)' : ''}</span>
+            <span style="color:var(--amber);font-weight:800;text-align:right;border-top:1px solid rgba(245,158,11,0.25);padding-top:4px;white-space:nowrap;">R$&nbsp;${fmt(custoTotalGlobal)}</span>
+            <span style="color:var(--amber);text-align:right;border-top:1px solid rgba(245,158,11,0.25);padding-top:4px;white-space:nowrap;">${pkgBase(custoTotalGlobal)}</span>
+          </div>
+          <div style="font-size:.65rem;color:var(--text3);margin-top:6px;line-height:1.55;overflow-wrap:anywhere;">
+            Só produção (ração + alevinos): <strong>R$ ${_custoProducaoPorKgDash.toFixed(2)}/kg</strong>${_baseCustoDash.estimado && !_fallbackLegadoDash ? ' estimado CA 1,6' : ''} ·
+            base de ${_kgBaseDash.toFixed(0)} kg produzidos (estoque + vendido dos lotes da base).
           </div>
         `;
     } else if (divDetalhe) {
-        divDetalhe.innerHTML = '<span style="color:var(--text3);font-size:.68rem;">Nenhum custo registrado ainda.</span>';
+        divDetalhe.innerHTML = '<span style="color:var(--text3);font-size:.68rem;">Nenhum custo registrado ainda.</span>'
+            + _resumoBaseCustoHTML(_baseCustoDash);
     }
 
     // ── Consumo hoje ────────────────────────────────────
@@ -13350,6 +13548,260 @@ function _diagnosticoReatribuicaoVendas() {
 }
 if (typeof window !== 'undefined') window._diagnosticoReatribuicaoVendas = _diagnosticoReatribuicaoVendas;
 
+
+// ══════════════════════════════════════════════════════════════════════
+// v57 — CUSTO INICIAL INCOMPLETO (lote cadastrado com produção em andamento)
+// Os primeiros lotes entraram no app já com peixe grande: a biomassa
+// inicial entra no denominador do custo/kg, mas a ração (e às vezes o
+// alevino) de antes do cadastro não existe no numerador — o custo/kg
+// saía ~R$ 4, falso. Tratamento honesto, SEM alterar dado gravado:
+//  1) lote provavelmente sem custo inicial completo é MARCADO só para
+//     exibição/cálculo (heurística conservadora abaixo);
+//  2) a média global (dashboard/Custos/Custos Detalhados) usa só lotes
+//     completos dos dois lados e mostra a cobertura dos kg;
+//  3) por lote incompleto: "custo desde o cadastro por kg de ganho"
+//     (parcial, só custo registrado) e, à parte, estimativa rotulada
+//     "estimado CA 1,6" — estimativa nunca se funde ao real nem
+//     alimenta DRE/CMV em silêncio (o piso do CMV usa a base completa
+//     ou, sem lote completo, a estimativa rotulada com teto revisado).
+// ══════════════════════════════════════════════════════════════════════
+const _CA_PADRAO_CUSTO_V57 = 1.6; // padrão dele (27/12/2026)
+let _refsCustoCacheV57 = { t: 0, n: -1, refs: null };
+function _medianaV57(arr) {
+    if (!arr.length) return 0;
+    const a = [...arr].sort((x, y) => x - y);
+    const m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+function _referenciasCustoInicial(lotes) {
+    lotes = lotes || (loadData('lotes') || []);
+    const agora = Date.now();
+    if (_refsCustoCacheV57.refs && agora - _refsCustoCacheV57.t < 2000
+        && _refsCustoCacheV57.n === lotes.length) return _refsCustoCacheV57.refs;
+    // Preço de alevino: mediana do que ELE pagou nos lotes com valor.
+    // Sem referência nos próprios dados, não inventa preço (fica 0).
+    const precosAlevino = [];
+    for (const l of lotes)
+        if ((+l.valorAlevinos || 0) > 0 && (+l.qtdTotal || 0) > 0)
+            precosAlevino.push(l.valorAlevinos / l.qtdTotal);
+    // Preço da ração: média ponderada do estoque valorado atual.
+    let kgEst = 0, valEst = 0;
+    try {
+        for (const i of (loadData('estoqueRacao') || [])) {
+            const kg = +i.kgTotal || 0, v = +i.valorKg || 0;
+            if (kg > 0 && v > 0) { kgEst += kg; valEst += kg * v; }
+        }
+    } catch (e) {}
+    const refs = {
+        precoAlevinoUnit: _medianaV57(precosAlevino),
+        precoRacaoEstoque: kgEst > 0 ? valEst / kgEst : 0
+    };
+    _refsCustoCacheV57 = { t: agora, n: lotes.length, refs };
+    return refs;
+}
+function _primeiroConsumoLoteMs(lote) {
+    let min = null;
+    for (const t of (lote.tanques || []))
+        for (const c of (t.consumoDetalhado || [])) {
+            if (!c.data) continue;
+            const ms = new Date(c.data).getTime();
+            if (!isNaN(ms) && (min === null || ms < min)) min = ms;
+        }
+    return min;
+}
+// Info de custo inicial de UM lote. `custo` = retorno de
+// calcularCustoPorKGLote (passado para não recalcular nem recursar).
+function _custoInicialInfo(lote, custo, refs) {
+    custo = custo || calcularCustoPorKGLote(lote);
+    refs = refs || _referenciasCustoInicial();
+    const pesoInicialG = +lote.pesoMedioAlevino || 0;
+    const biomassaInicial = (+lote.biomassaInicial || 0) > 0
+        ? +lote.biomassaInicial
+        : (pesoInicialG / 1000) * (+lote.qtdTotal || 0);
+    const kgProduzido = custo.biomassaTotal || 0;
+    const kgGanho = kgProduzido - biomassaInicial;
+    const custoRegistrado = custo.custoTotal || 0;
+    const custoInicialInformado = Math.max(0, +lote.custoInicialEstimado || 0);
+    const andamento = !!lote.cadastroEmAndamento;
+    // Preço médio da ração: o do próprio lote (custo ÷ kg consumido);
+    // senão o do estoque; senão o fallback legado de R$ 3,00/kg.
+    let kgRacaoConsumida = 0;
+    try { kgRacaoConsumida = calcularConsumoRacaoLote(lote) || 0; } catch (e) {}
+    const precoRacaoRef = (kgRacaoConsumida > 50 && (custo.custoRacao || 0) > 0)
+        ? custo.custoRacao / kgRacaoConsumida
+        : (refs.precoRacaoEstoque || _valorMedioKgEstoque() || 3);
+    const alevinoEstimado = (custo.custoAlevinos || 0) > 0 ? 0
+        : (+lote.qtdTotal || 0) * (refs.precoAlevinoUnit || 0);
+    const racaoInicialEstimada = biomassaInicial * _CA_PADRAO_CUSTO_V57 * precoRacaoRef;
+    // ── Heurística conservadora (só marca; não grava nada) ──
+    const motivos = [];
+    let incompleto = false;
+    if (andamento && !(custoInicialInformado > 0)) {
+        incompleto = true;
+        motivos.push('cadastrado já em andamento sem custo acumulado informado');
+    } else if (!(custoInicialInformado > 0)) {
+        if (!((custo.custoAlevinos || 0) > 0) && (kgProduzido >= 200 || biomassaInicial >= 20)) {
+            incompleto = true;
+            motivos.push('valor dos alevinos zerado com biomassa relevante');
+        }
+        // Peixe já grande no cadastro e custo registrado muito abaixo da
+        // ração que essa biomassa inicial exigiria a CA 1,6: falta o antes.
+        const esperadoInicial = racaoInicialEstimada + alevinoEstimado;
+        if (pesoInicialG >= 50 && biomassaInicial >= 50 && esperadoInicial > 0
+            && custoRegistrado < esperadoInicial * 0.6) {
+            incompleto = true;
+            motivos.push('biomassa/peso inicial altos com custo registrado abaixo do esperado até o cadastro');
+        }
+        // Primeiro consumo detalhado muito depois da estocagem, com peixe
+        // já grande: o trato de antes provavelmente não foi lançado.
+        const primMs = _primeiroConsumoLoteMs(lote);
+        const estocMs = lote.dataEstocagem
+            ? new Date(String(lote.dataEstocagem).slice(0, 10) + 'T12:00:00').getTime() : NaN;
+        if (primMs !== null && !isNaN(estocMs) && pesoInicialG >= 50 && biomassaInicial >= 100
+            && (primMs - estocMs) > 90 * 86400000) {
+            incompleto = true;
+            motivos.push('primeiro consumo lançado muito depois da estocagem, com biomassa inicial alta');
+        }
+    }
+    // ── Parcial (real, desde o cadastro) e estimativa (rotulada) ──
+    const custoDesdeCadastroPorKgGanho = kgGanho > 10 ? custoRegistrado / kgGanho : 0;
+    let custoEstimadoTotal, estimativaDescricao;
+    if (custoInicialInformado > 0) {
+        custoEstimadoTotal = custoRegistrado + custoInicialInformado;
+        estimativaDescricao = 'inclui o custo inicial estimado informado no cadastro';
+    } else {
+        custoEstimadoTotal = custoRegistrado + racaoInicialEstimada + alevinoEstimado;
+        estimativaDescricao = 'estimado CA 1,6: registrado + biomassa inicial × 1,6 × preço médio da ração'
+            + (alevinoEstimado > 0 ? ' + alevino estimado' : '');
+    }
+    const custoEstimadoPorKg = kgProduzido > 0 ? custoEstimadoTotal / kgProduzido : 0;
+    // Valor de exibição: completo = real; incompleto = parcial desde o
+    // cadastro (nunca o diluído); sem ganho ainda, a estimativa rotulada.
+    let exibicaoValor, exibicaoRotulo, exibicaoTipo;
+    if (!incompleto) {
+        exibicaoValor = kgProduzido > 0 ? (custoRegistrado + custoInicialInformado) / kgProduzido : 0;
+        exibicaoTipo = custoInicialInformado > 0 ? 'informado' : 'real';
+        exibicaoRotulo = custoInicialInformado > 0
+            ? 'custo/kg (c/ inicial estimado informado)' : 'custo/kg';
+    } else if (custoDesdeCadastroPorKgGanho > 0) {
+        exibicaoValor = custoDesdeCadastroPorKgGanho;
+        exibicaoTipo = 'parcial';
+        exibicaoRotulo = 'custo desde o cadastro/kg de ganho (parcial)';
+    } else {
+        exibicaoValor = custoEstimadoPorKg;
+        exibicaoTipo = 'estimado';
+        exibicaoRotulo = 'custo/kg estimado CA 1,6';
+    }
+    return {
+        incompleto, motivos, andamento, custoInicialInformado,
+        biomassaInicial, pesoInicialG, kgProduzido, kgGanho,
+        custoRegistrado, precoRacaoRef, alevinoEstimado, racaoInicialEstimada,
+        custoDesdeCadastroPorKgGanho, custoEstimadoTotal, custoEstimadoPorKg,
+        estimativaDescricao, exibicaoValor, exibicaoRotulo, exibicaoTipo,
+        rotuloCurto: exibicaoTipo === 'parcial' ? 'parcial'
+            : exibicaoTipo === 'estimado' ? 'estimado CA 1,6'
+            : exibicaoTipo === 'informado' ? 'c/ inicial estimado' : ''
+    };
+}
+function _badgeCustoInicialHTML(info) {
+    if (!info) return '';
+    if (info.incompleto)
+        return '<span style="font-size:.62rem;background:rgba(245,158,11,.16);color:var(--amber);padding:1px 7px;border-radius:20px;font-weight:800;white-space:nowrap;">⚠️ sem custo inicial completo</span>';
+    if (info.custoInicialInformado > 0)
+        return '<span style="font-size:.62rem;background:rgba(59,158,255,.14);color:var(--blue);padding:1px 7px;border-radius:20px;font-weight:800;white-space:nowrap;">custo inicial estimado informado</span>';
+    return '';
+}
+// Aviso por lote incompleto: parcial e estimativa separados e rotulados.
+function _avisoCustoLoteHTML(info) {
+    if (!info || !info.incompleto) return '';
+    const fmt = v => 'R$ ' + v.toFixed(2);
+    return '<div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:8px 11px;margin-top:8px;font-size:.72rem;color:var(--text2);line-height:1.55;overflow-wrap:anywhere;">'
+        + '<strong style="color:var(--amber);">⚠️ Sem custo inicial completo</strong> — '
+        + info.motivos.join('; ') + '. A biomassa de antes do cadastro '
+        + '(' + info.biomassaInicial.toFixed(0) + ' kg) não tem a ração anterior lançada, '
+        + 'então este lote <strong>não entra na média global</strong> de custo/kg.<br>'
+        + (info.custoDesdeCadastroPorKgGanho > 0
+            ? '📍 <strong>Custo desde o cadastro por kg de ganho (parcial): '
+              + fmt(info.custoDesdeCadastroPorKgGanho) + '/kg</strong> — só o custo registrado '
+              + '÷ ganho desde o cadastro.<br>' : '')
+        + '🧮 <strong>Custo/kg estimado CA 1,6: ' + fmt(info.custoEstimadoPorKg) + '/kg</strong> '
+        + '(' + info.estimativaDescricao + '). Estimativa à parte: não é custo real '
+        + 'e não entra no DRE/CMV como se fosse.'
+        + '</div>';
+}
+// Base global honesta ÚNICA (dashboard, Custos e Custos Detalhados):
+// média só com lotes completos dos dois lados; vendas sem lote fora;
+// cobertura dos kg sempre visível. Sem lote completo, devolve a
+// estimativa CA 1,6 dos incompletos, marcada como estimada.
+function _baseCustoGlobalHonesta(lotesOpt) {
+    const lotes = lotesOpt || (loadData('lotes') || []);
+    const refs = _referenciasCustoInicial(lotes);
+    const porLote = lotes.map(l => {
+        const custo = calcularCustoPorKGLote(l);
+        return { lote: l, custo, info: _custoInicialInfo(l, custo, refs) };
+    });
+    const completos = porLote.filter(x => !x.info.incompleto);
+    const incompletos = porLote.filter(x => x.info.incompleto);
+    const soma = (arr, f) => arr.reduce((a, x) => a + (f(x) || 0), 0);
+    const kgCompleto = soma(completos, x => x.custo.biomassaTotal);
+    const kgIncompleto = soma(incompletos, x => x.custo.biomassaTotal);
+    const custoCompleto = soma(completos, x => x.info.custoRegistrado + x.info.custoInicialInformado);
+    const custoEstimadoIncompleto = soma(incompletos, x => x.info.custoEstimadoTotal);
+    let kgVendidoTotal = 0;
+    try { kgVendidoTotal = (loadVendas() || []).reduce((a, v) => a + (+v.kgVendidos || 0), 0); } catch (e) {}
+    const kgVendidoLotes = soma(porLote, x => x.custo.kgVendidos);
+    const kgSemLote = Math.max(0, kgVendidoTotal - kgVendidoLotes);
+    const kgTotalProduzido = kgCompleto + kgIncompleto + kgSemLote;
+    const estimado = !(kgCompleto > 0) && kgIncompleto > 0;
+    return {
+        porLote, completos, incompletos,
+        kgCompleto, kgIncompleto, kgSemLote, kgTotalProduzido,
+        kgFora: kgIncompleto + kgSemLote,
+        coberturaPct: kgTotalProduzido > 0 ? kgCompleto / kgTotalProduzido * 100 : 0,
+        custoCompleto,
+        custoRacaoCompleto: soma(completos, x => x.custo.custoRacao),
+        custoAlevinosCompleto: soma(completos, x => x.custo.custoAlevinos),
+        custoInicialInformadoCompleto: soma(completos, x => x.info.custoInicialInformado),
+        custoRegistradoIncompleto: soma(incompletos, x => x.info.custoRegistrado),
+        custoEstimadoIncompleto,
+        estimado,
+        custoPorKg: kgCompleto > 0 ? custoCompleto / kgCompleto
+            : (estimado ? custoEstimadoIncompleto / kgIncompleto : 0),
+        // Só para referência rotulada (nunca como média real):
+        custoPorKgEstimadoGeral: (kgCompleto + kgIncompleto) > 0
+            ? (custoCompleto + custoEstimadoIncompleto) / (kgCompleto + kgIncompleto) : 0
+    };
+}
+// Bloco de cobertura/aviso reutilizável (celular: quebra linha, sem estourar).
+function _resumoBaseCustoHTML(base) {
+    const kg = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' kg';
+    if (!base || !(base.kgTotalProduzido > 0)) return '';
+    if (!(base.kgFora > 0.5))
+        return '<div style="font-size:.72rem;color:var(--text2);line-height:1.55;overflow-wrap:anywhere;">'
+            + '✅ Base completa: ' + kg(base.kgCompleto) + ' produzidos (estoque + vendido), '
+            + 'todos com custo inicial. Média acumulada do ciclo.</div>';
+    let h = '<div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:8px 11px;font-size:.72rem;color:var(--text2);line-height:1.55;overflow-wrap:anywhere;">';
+    if (base.estimado) {
+        h += '<strong style="color:var(--amber);">⚠️ Nenhum lote com custo inicial completo.</strong> '
+            + 'O custo/kg mostrado é <strong>estimado CA 1,6</strong> sobre '
+            + kg(base.kgIncompleto) + ' de lotes sem custo inicial completo';
+    } else {
+        h += '<strong style="color:var(--amber);">⚠️ Cobertura ' + base.coberturaPct.toFixed(0)
+            + '% dos kg</strong> (' + kg(base.kgCompleto) + ' de ' + kg(base.kgTotalProduzido)
+            + ' produzidos). A média usa <strong>só lotes com custo inicial completo</strong>';
+    }
+    const fora = [];
+    if (base.kgIncompleto > 0.5) fora.push(kg(base.kgIncompleto) + ' de lote(s) sem custo inicial completo');
+    if (base.kgSemLote > 0.5) fora.push(kg(base.kgSemLote) + ' vendidos sem lote');
+    if (fora.length) h += '; fora da média: ' + fora.join(' + ');
+    h += '. Sem isso, a biomassa antiga sem ração lançada diluía o custo/kg para baixo.</div>';
+    return h;
+}
+if (typeof window !== 'undefined') {
+    window._custoInicialInfo = _custoInicialInfo;
+    window._baseCustoGlobalHonesta = _baseCustoGlobalHonesta;
+}
+
 // ── CMV de uma venda (leitura) ────────────────────────────────────────────
 // Vendas antigas gravaram custoTotal com o custo/kg de outro ciclo do mesmo
 // numero de tanque e/ou com o denominador do ciclo encolhido: custo/kg
@@ -13362,43 +13814,50 @@ if (typeof window !== 'undefined') window._diagnosticoReatribuicaoVendas = _diag
 // passava direto (lote antigo com alevino zerado no cadastro, venda antiga
 // sem custo completo, ate venda com custo zero), e o CMV do DRE ficava
 // otimista demais (~15% da receita), inflando o lucro. Correcao de
-// leitura: piso de estimativa derivado dos proprios dados,
-//   piso = soma(custo racao+alevinos de todos os lotes)
-//          / (biomassa em estoque + kg ja vendidos),
-// a mesma base do cartao de custo medio do painel, SEM mao de obra e
-// outras despesas (no DRE elas ja tem linha propria; inclui-las no piso
-// contaria duas vezes). CMV da venda = max(custo base saneado, kg x piso):
-// venda bem lancada acima do piso mantem o gravado, o piso so eleva a
-// subestimada. Nenhum dado gravado e alterado.
-let _cmvCache = { t: 0, custos: {}, teto: 30, piso: 0 };
+// leitura: piso de estimativa derivado dos proprios dados, SEM mao de
+// obra e outras despesas (no DRE elas ja tem linha propria; inclui-las
+// no piso contaria duas vezes). CMV da venda = max(custo base saneado,
+// kg x piso): venda bem lancada acima do piso mantem o gravado, o piso
+// so eleva a subestimada. Nenhum dado gravado e alterado.
+// v57: o piso NAO herda mais a diluicao dos lotes cadastrados em
+// andamento — base = lotes com custo inicial completo (maduros, se
+// houver), a mesma do cartao de custo medio; sem lote completo, a
+// estimativa CA 1,6 rotulada, com teto revisado de R$ 7,50/kg.
+let _cmvCache = { t: 0, custos: {}, teto: 30, piso: 0, pisoEstimado: false, coberturaPct: 0 };
 function _cmvPreparar() {
     const agora = Date.now();
     if (agora - _cmvCache.t < 2000) return _cmvCache;
-    const custos = {}; let somaCusto = 0, somaBio = 0;
-    let somaCustoTodos = 0, somaBioEstoque = 0;
+    const custos = {};
+    let somaCustoMaduro = 0, somaBioMaduro = 0, base = null;
     try {
-        for (const l of (loadData('lotes') || [])) {
-            const r = calcularCustoPorKGLote(l);
-            custos[String(l.id)] = r.custoPorKg || 0;
-            somaCustoTodos += r.custoTotal || 0;
-            somaBioEstoque += r.biomassaEstoque || 0;
-            // Referencia: lotes maduros (ciclo com biomassa relevante)
-            if (r.biomassaTotal >= 1000 && r.custoPorKg > 0) {
-                somaCusto += r.custoTotal; somaBio += r.biomassaTotal;
+        // v57: mesma base honesta do dashboard/relatórios. Lote sem custo
+        // inicial completo NÃO entra no piso (diluía o CMV) e o custo/kg
+        // dele para recálculo é o parcial desde o cadastro (ou a
+        // estimativa CA 1,6 rotulada), nunca o diluído.
+        base = _baseCustoGlobalHonesta();
+        for (const x of base.porLote) {
+            custos[String(x.lote.id)] = x.info.exibicaoValor || 0;
+            if (!x.info.incompleto && x.custo.biomassaTotal >= 1000 && x.info.exibicaoValor > 0) {
+                somaCustoMaduro += x.info.custoRegistrado + x.info.custoInicialInformado;
+                somaBioMaduro += x.custo.biomassaTotal;
             }
         }
     } catch(e) {}
-    const ref = somaBio > 0 ? somaCusto / somaBio : 0;
-    // Piso v17: custo medio de producao (racao+alevinos) por kg produzido.
-    // So com biomassa produzida relevante e com teto de sanidade, para uma
-    // base so de lotes jovens (alevino caro, pouca biomassa) nao explodir
-    // o CMV estimado.
-    let kgVendidosGlobal = 0;
-    try { kgVendidosGlobal = (loadVendas() || []).reduce((s,v)=>s+(+v.kgVendidos||0), 0); } catch(e) {}
-    const produzida = somaBioEstoque + kgVendidosGlobal;
-    const pisoBruto = produzida >= 1000 ? somaCustoTodos / produzida : 0;
-    const piso = pisoBruto > 0 ? Math.min(pisoBruto, 8) : 0;
-    _cmvCache = { t: agora, custos, teto: ref > 0 ? Math.max(20, ref * 3) : 30, piso };
+    const refMaduro = somaBioMaduro > 0 ? somaCustoMaduro / somaBioMaduro : 0;
+    // Piso: produção (ração+alevinos) por kg produzido, SEM mão de obra
+    // e outras (no DRE têm linha própria; incluir contaria duas vezes).
+    // Base: lotes completos maduros; sem maduro, completos em geral; sem
+    // nenhum completo, a estimativa CA 1,6 rotulada. Teto revisado na
+    // v57: R$ 7,50/kg (produção real ~6,10–6,30 a CA 1,6; contábil
+    // ago–dez/2026 ~6,97) — base só de lote jovem não explode o CMV.
+    let pisoBruto = 0, pisoEstimado = false;
+    if (refMaduro > 0) pisoBruto = refMaduro;
+    else if (base && base.kgCompleto > 0) pisoBruto = base.custoCompleto / base.kgCompleto;
+    else if (base && base.estimado && base.custoPorKg > 0) { pisoBruto = base.custoPorKg; pisoEstimado = true; }
+    const piso = pisoBruto > 0 ? Math.min(pisoBruto, 7.5) : 0;
+    const ref = pisoBruto || refMaduro;
+    _cmvCache = { t: agora, custos, teto: ref > 0 ? Math.max(20, ref * 3) : 30, piso,
+                  pisoEstimado, coberturaPct: base ? base.coberturaPct : 0 };
     return _cmvCache;
 }
 function _cmvVendaDetalhe(v) {
@@ -13408,7 +13867,7 @@ function _cmvVendaDetalhe(v) {
         : ((+v.kgVendidos || 0) > 0 ? [{ kg: +v.kgVendidos, loteId: v.loteId }] : []);
     const kgTotal = origens.reduce((a,o) => a + (+o.kg || 0), 0);
     if (!(kgTotal > 0)) return { valor: gravado, base: gravado, elevou: false, recalculou: false, piso: 0 };
-    const { custos, teto, piso } = _cmvPreparar();
+    const { custos, teto, piso, pisoEstimado } = _cmvPreparar();
     let base, recalculou = false;
     if (gravado / kgTotal <= teto) {
         base = gravado;   // plausivel: mantem
@@ -13429,19 +13888,21 @@ function _cmvVendaDetalhe(v) {
     // v17: piso de estimativa — eleva venda com custo subestimado, nunca
     // reduz venda bem lancada acima do piso.
     const valor = Math.max(base, kgTotal * piso);
-    return { valor, base, elevou: valor > base + 0.005, recalculou, piso };
+    return { valor, base, elevou: valor > base + 0.005, recalculou, piso, pisoEstimado: !!pisoEstimado };
 }
 function _cmvVenda(v) { return _cmvVendaDetalhe(v).valor; }
 function _cmvVendas(vendas) {
-    let total = 0, totalSemPiso = 0, ajustadas = 0, elevadas = 0, piso = 0;
+    let total = 0, totalSemPiso = 0, ajustadas = 0, elevadas = 0, piso = 0, pisoEstimado = false, coberturaPct = 0;
+    try { const _prep = _cmvPreparar(); coberturaPct = _prep.coberturaPct || 0; } catch(e) {}
     for (const v of (vendas || [])) {
         const d = _cmvVendaDetalhe(v);
         total += d.valor; totalSemPiso += d.base;
         if (d.recalculou) ajustadas++;
         if (d.elevou) elevadas++;
         if (d.piso > 0) piso = d.piso;
+        if (d.pisoEstimado) pisoEstimado = true;
     }
-    return { total, totalSemPiso, ajustadas, elevadas, piso };
+    return { total, totalSemPiso, ajustadas, elevadas, piso, pisoEstimado, coberturaPct };
 }
 window._cmvVenda = _cmvVenda; window._cmvVendas = _cmvVendas; window._cmvVendaDetalhe = _cmvVendaDetalhe;
 window._kgVendaDoLote=_kgVendaDoLote;
@@ -13844,7 +14305,8 @@ function _diagnosticoCALote(lote) {
         consumoCA: comp.consumo, ganhoCA: comp.ganho,
         ca: comp.ganho > 0 ? comp.consumo / comp.ganho : 0,
         custoRacaoRS: custo.custoRacao, custoAlevinosRS: custo.custoAlevinos,
-        custoPorKg: custo.custoPorKg, porTanque
+        // v57: custoPorKg legado pode estar diluído; custoInicial traz o honesto
+        custoPorKg: custo.custoPorKg, custoInicial: custo.custoInicial || null, porTanque
     };
 }
 window._diagnosticoCALote = _diagnosticoCALote;
@@ -14115,19 +14577,20 @@ function calcularCustoPorKGLote(lote, opcoes) {
     for (let v of vendas) kgVendidosLote += _kgVendaDoLote(v, lote.id);
     let biomassaTotal = biomassaEstoque + kgVendidosLote;
 
-    if (biomassaTotal > 0) {
-        return {
-            custoTotal,
-            custoPorKg: custoTotal / biomassaTotal,
-            custoAlevinos: custoAlevinosEfetivo,
-            custoRacao,
-            biomassaEstoque,
-            kgVendidos: kgVendidosLote,
-            biomassaTotal
-        };
-    }
-    return { custoTotal, custoPorKg: 0, custoAlevinos: custoAlevinosEfetivo, custoRacao,
-             biomassaEstoque, kgVendidos: kgVendidosLote, biomassaTotal: 0 };
+    // custoPorKg legado = registrado ÷ produzido: em lote sem custo
+    // inicial completo ele é DILUÍDO (v57) — exibição e média global
+    // usam `custoInicial` (parcial/estimativa rotulados, base honesta).
+    const _resCustoLote = {
+        custoTotal,
+        custoPorKg: biomassaTotal > 0 ? custoTotal / biomassaTotal : 0,
+        custoAlevinos: custoAlevinosEfetivo,
+        custoRacao,
+        biomassaEstoque,
+        kgVendidos: kgVendidosLote,
+        biomassaTotal: biomassaTotal > 0 ? biomassaTotal : 0
+    };
+    try { _resCustoLote.custoInicial = _custoInicialInfo(lote, _resCustoLote); } catch(e) {}
+    return _resCustoLote;
 }
 
 // Calcular CA (Conversão Alimentar) do Lote
@@ -14911,7 +15374,7 @@ function fmtPct(v) { return (isNaN(v)||!isFinite(v)) ? '0%' : v.toFixed(1) + '%'
 
 // ── Abas do módulo financeiro ─────────────────────────────────────────
 function abrirFinTab(aba) {
-    ['dashboard','dre','vendas','fluxo','prolabore'].forEach(t => {
+    ['dashboard','dre','vendas','receber','fluxo','prolabore'].forEach(t => {
         let pane = document.getElementById('finPane_'+t);
         let tab  = document.getElementById('finTab_'+t);
         if (pane) pane.classList.toggle('hidden', t !== aba);
@@ -14920,6 +15383,7 @@ function abrirFinTab(aba) {
     if (aba === 'dashboard')  { renderDashboardFinanceiro(); renderDespesas(); }
     if (aba === 'dre')        renderDRE();
     if (aba === 'vendas')     { renderVendas(); atualizarSelectVenda(); atualizarDatalistClientes(); }
+    if (aba === 'receber')    renderReceberAvulso();
     if (aba === 'fluxo')      renderFluxoCaixa();
     if (aba === 'prolabore')  {
         calcularProLabore();
@@ -15596,8 +16060,15 @@ window._flushCalcVenda = _flushCalcVenda;
 
 // ── ETAPA 2: identidade e validação das origens de venda ───────────────
 function _custoKgLoteSeguro(lote) {
-    try { return (typeof calcularCustoPorKGLote === 'function' ? calcularCustoPorKGLote(lote).custoPorKg : 0) || 0; }
-    catch(e) { return 0; }
+    // v57: venda nova não herda o custo/kg diluído de lote sem custo
+    // inicial completo — usa o parcial desde o cadastro (custo
+    // registrado ÷ ganho) ou, sem ganho ainda, a estimativa CA 1,6.
+    // O piso do CMV continua corrigindo para cima na leitura do DRE.
+    try {
+        const r = calcularCustoPorKGLote(lote);
+        if (r.custoInicial) return r.custoInicial.exibicaoValor || 0;
+        return r.custoPorKg || 0;
+    } catch(e) { return 0; }
 }
 function _resolverOrigemAtiva(lotes, tanque, loteId, tid) {
     const candidatos = [];
@@ -17683,7 +18154,7 @@ function renderDashboardFinanceiro() {
     set('fKpiTicket',    fmtR$(ticket));
     set('fKpiPrecoPorKg',fmtR$(precoPorKg));
     set('fKpiKgTotal',   totalKg.toFixed(1) + ' kg');
-    set('fKpiPendente',  fmtR$(totalPendente));
+    set('fKpiPendente',  fmtR$(totalPendente + _totalReceberAvulso())); // v58: + avulso
     set('fKpiSaldoCaixa', fmtR$(saldoCaixa));
     set('fKpiReceitaSub',`${vendas.length} venda(s) | ${fmtR$(totalRecPago)} recebido`);
     set('fKpiDespesaSub',`📦 CMV vendas: ${fmtR$(totalCMV)} · 👷 MO: ${fmtR$(totalMaoObraDesp)} · 💵 Pró-lab: ${fmtR$(totalProLaboreDesp)} · ⚙️ Outros: ${fmtR$(totalOutrosDesp)}${totalFunrural>0?' · 🏛️ FUNRURAL est.: '+fmtR$(totalFunrural):''}`);
@@ -17721,7 +18192,7 @@ function renderDashboardFinanceiro() {
             <div class="kpi-card kpi-green"><div class="kpi-val">${fmtR$(totalReceita)}</div><div class="kpi-lbl">💰 Receita vendas</div></div>
             <div class="kpi-card kpi-blue"><div class="kpi-val" style="color:${totalLucro>=0?'var(--green)':'var(--red)'};">${fmtR$(totalLucro)}</div><div class="kpi-lbl">📈 Lucro líquido</div></div>
             <div class="kpi-card kpi-amber"><div class="kpi-val">${fmtPct(margem)}</div><div class="kpi-lbl">📊 Margem</div></div>
-            <div class="kpi-card kpi-blue"><div class="kpi-val">${fmtR$(totalPendente)}</div><div class="kpi-lbl">⏳ A receber</div></div>
+            <div class="kpi-card kpi-blue"><div class="kpi-val">${fmtR$(totalPendente + _totalReceberAvulso())}</div><div class="kpi-lbl">⏳ A receber</div></div>
             ${dividaTotal>0?`<div class="kpi-card kpi-red" style="grid-column:1/-1;"><div class="kpi-val" style="color:var(--red);">${fmtR$(dividaTotal)}</div><div class="kpi-lbl">📉 Dívida total · ${fmtR$(parcelasMesAtual)} este mês</div></div>`:''}
         </div>`;
     }
@@ -17841,12 +18312,21 @@ function renderFluxoCaixa() {
     // recorta a exibição/totais, sem zerar o saldo de abertura.
     // v51: transferência aparece no extrato com os dois lados, mas valor 0:
     // não é entrada nem saída, o saldo acumulado (caixa+banco) não muda.
+    // v58: baixa avulsa em dinheiro é entrada; em ração é neutra (valor 0)
+    let avulsoAll = [];
+    loadReceberAvulso().forEach(r => (r.baixas||[]).forEach(b => {
+        if (b.tipo === 'racao') avulsoAll.push({ data:b.data, dataISO:b.data, tipo:'avulso_racao', valor:0,
+            avulsoValor:+(b.valor)||0,
+            desc:`🌾 A receber avulso em ração — ${escHtml(r.devedor||'')} (${fmtBR(b.kg||0,1)} kg ${escHtml(b.pellet||'')})` });
+        else avulsoAll.push({ data:b.data, dataISO:b.data, tipo:'entrada', valor:+(b.valor)||0,
+            desc:`🧾 A receber avulso — ${escHtml(r.devedor||'')}${r.descricao?' · '+escHtml(r.descricao):''}` });
+    }));
     let transferenciasAll = loadTransferencias().map(t => ({
         data:t.data, dataISO:t.dataISO||t.data, tipo:'transferencia', valor:0,
         trfId:t.id, trfValor:+(t.valor)||0,
         desc:`⇄ Transferência ${t.origem==='caixa'?'💵 Caixa → 🏦 Banco':'🏦 Banco → 💵 Caixa'}${t.desc?' — '+escHtml(t.desc):''}`
     }));
-    let todos = [...entradasAll, ...saidasAll, ...transferenciasAll]
+    let todos = [...entradasAll, ...saidasAll, ...transferenciasAll, ...avulsoAll]
         .sort((a,b) => new Date(a.dataISO||a.data+'T12:00:00') - new Date(b.dataISO||b.data+'T12:00:00'));
     let _acumTodos = 0; todos.forEach(t=>{_acumTodos+=t.valor; t._saldo=_acumTodos;});
     let cronologico = todos.filter(x => {
@@ -17922,6 +18402,15 @@ function renderFluxoCaixa() {
     div.innerHTML = resumoCaixa + pagina.map(t => {
         let dt = t.data ? new Date(t.data+'T12:00:00').toLocaleDateString('pt-BR') : '—';
         let isRacao = t.cat === 'racao';
+        if (t.tipo === 'avulso_racao') {
+            return `<div class="fluxo-row transferencia" style="border-left:3px solid var(--amber);">
+                <div style="font-size:.75rem;">${dt} · ${t.desc}</div>
+                <div style="text-align:right;">
+                    <div style="font-weight:700;white-space:nowrap;color:var(--amber);">🌾 ${fmtR$(t.avulsoValor)}</div>
+                    <div style="font-size:.6rem;color:var(--text3);">sem mexer no caixa · saldo ${fmtR$(t._saldo)}</div>
+                </div>
+            </div>`;
+        }
         if (t.tipo === 'transferencia') {
             return `<div class="fluxo-row transferencia" style="border-left:3px solid var(--blue);">
                 <div style="font-size:.75rem;">${dt} · ${t.desc}</div>
@@ -18055,6 +18544,295 @@ window.toggleFormTransferencia = toggleFormTransferencia;
 window.inverterDirecaoTransferencia = inverterDirecaoTransferencia;
 window.salvarTransferencia = salvarTransferencia;
 window.excluirTransferencia = excluirTransferencia;
+
+// ── v58: A receber avulso / outras receitas ────────────────────────────
+// Ex.: venda de alevinos paga em ração. NÃO é venda de peixe: não entra
+// no DRE, no kg vendido nem no preço médio. Fica na conta aparte de
+// a receber, fora do Capital Total. Baixa em dinheiro entra caixa/banco;
+// baixa em ração entra no estoque pelo valor abatido, sem mexer no caixa
+// e sem virar despesa (o custo aparece quando a ração é consumida).
+function loadReceberAvulso() {
+    const t = loadData('receberAvulso');
+    return Array.isArray(t) ? t : [];
+}
+function saveReceberAvulso(t) { saveData('receberAvulso', t); }
+function _recebidoAvulso(r) { return (r.baixas||[]).reduce((s,b)=>s+(+b.valor||0),0); }
+function _saldoReceberAvulso(r) { return Math.max(0, Math.round(((+r.valorTotal||0) - _recebidoAvulso(r))*100)/100); }
+function _totalReceberAvulso() { return loadReceberAvulso().reduce((s,r)=>s+_saldoReceberAvulso(r),0); }
+function _qtdReceberAvulsoAberto() { return loadReceberAvulso().filter(r=>_saldoReceberAvulso(r)>0.005).length; }
+function _parseValorAvulso(v) {
+    let t = String(v == null ? '' : v).trim().replace(/[R$\s]/g,'');
+    if (!t) return 0;
+    if (t.includes(',')) t = t.replace(/\./g,'').replace(',','.');
+    const n = parseFloat(t);
+    return isNaN(n) ? 0 : n;
+}
+function _fmtValorInputAvulso(n) {
+    return (+n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function _dataAvulsoBR(d) {
+    return d ? new Date(d+'T12:00:00').toLocaleDateString('pt-BR') : '—';
+}
+function toggleFormReceberAvulso() {
+    const el = document.getElementById('formReceberAvulso');
+    if (!el) return;
+    el.classList.toggle('open');
+    if (el.classList.contains('open')) {
+        const d = document.getElementById('raData');
+        if (d && !d.value) d.value = _hojeLocalISO();
+    }
+}
+let _salvandoReceberAvulso = false;
+function salvarReceberAvulso() {
+    if (_salvandoReceberAvulso) return;
+    const devedor = (document.getElementById('raDevedor')?.value || '').trim();
+    const valorTotal = Math.round(_parseValorAvulso(document.getElementById('raValor')?.value)*100)/100;
+    const descricao = (document.getElementById('raDescricao')?.value || '').trim();
+    const formaEsperada = document.getElementById('raFormaEsperada')?.value === 'racao' ? 'racao' : 'dinheiro';
+    const data = document.getElementById('raData')?.value || _hojeLocalISO();
+    if (!devedor) { showMessage('Informe quem deve.', true); return; }
+    if (!(valorTotal > 0)) { showMessage('Informe o valor total a receber.', true); return; }
+    _salvandoReceberAvulso = true;
+    const btn = document.getElementById('btnSalvarReceberAvulso');
+    if (btn) btn.disabled = true;
+    try {
+        const lista = loadReceberAvulso();
+        lista.push({
+            id: 'rav_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
+            devedor, valorTotal, descricao, formaEsperada, data,
+            baixas: [], criadoEm: new Date().toISOString()
+        });
+        saveReceberAvulso(lista);
+        ['raDevedor','raValor','raDescricao'].forEach(id => { const e=document.getElementById(id); if(e) e.value=''; });
+        document.getElementById('formReceberAvulso')?.classList.remove('open');
+        _refreshReceberAvulso();
+        showMessage(`✅ A receber cadastrado: ${devedor} · ${fmtR$(valorTotal)}${formaEsperada==='racao'?' em ração':''}`);
+    } finally {
+        _salvandoReceberAvulso = false;
+        if (btn) btn.disabled = false;
+    }
+}
+function renderReceberAvulso() {
+    const lista = loadReceberAvulso().slice()
+        .sort((a,b) => (_saldoReceberAvulso(b)-_saldoReceberAvulso(a)) || String(b.data||'').localeCompare(String(a.data||'')));
+    const cnt = document.getElementById('cntReceberAvulso');
+    if (cnt) cnt.textContent = _qtdReceberAvulsoAberto();
+    const resumo = document.getElementById('receberAvulsoResumo');
+    if (resumo) {
+        const abertos = lista.filter(r=>_saldoReceberAvulso(r)>0.005);
+        const quitados = lista.length - abertos.length;
+        resumo.innerHTML = `<div class="avulso-resumo">
+            <div class="fin-kpi amber" style="margin:0;"><div class="fin-kpi-val">${fmtR$(_totalReceberAvulso())}</div><div class="fin-kpi-lbl">⏳ Avulso a receber</div><div class="fin-kpi-sub">${abertos.length} aberto(s) · fora do Capital Total</div></div>
+            <div class="fin-kpi verde" style="margin:0;"><div class="fin-kpi-val">${quitados}</div><div class="fin-kpi-lbl">✅ Quitado(s)</div><div class="fin-kpi-sub">${lista.length} cadastro(s) no total</div></div>
+        </div>`;
+    }
+    const div = document.getElementById('receberAvulsoLista');
+    if (!div) return;
+    if (!lista.length) {
+        div.innerHTML = `<div class="card" style="text-align:center;color:var(--text3);">Nenhum a receber avulso cadastrado.<br>Toque em “➕ Novo a receber” para cadastrar, ex.: venda de alevinos.</div>`;
+        return;
+    }
+    div.innerHTML = lista.map(r => {
+        const saldo = _saldoReceberAvulso(r), recebido = _recebidoAvulso(r);
+        const quitado = saldo <= 0.005;
+        const baixas = (r.baixas||[]).map(b => `
+            <div class="avulso-baixa">
+                ${_dataAvulsoBR(b.data)} · ${b.tipo==='racao'
+                    ? `🌾 Ração ${escHtml(b.marca||'')} ${escHtml(b.pellet||'')} · ${fmtBR(b.kg||0,1)} kg (${fmtBR(b.sacos||0,2)} saco(s))`
+                    : `💵 Dinheiro no ${b.origem==='banco'?'🏦 banco':'💵 caixa'}`}
+                · <span class="avulso-valor">${fmtR$(+b.valor||0)}</span>
+                <button class="btn-outline btn-sm" style="min-height:32px;padding:2px 8px;margin-left:6px;" onclick="excluirBaixaReceberAvulso('${escJsAttr(r.id)}','${escJsAttr(b.id)}')" title="Excluir baixa e reverter">🗑️</button>
+            </div>`).join('');
+        return `<div class="card avulso-card">
+            <div class="avulso-linha">
+                <div style="min-width:0;">
+                    <strong>${escHtml(r.devedor||'—')}</strong>
+                    <span class="avulso-badge${quitado?' ok':''}">${quitado?'✅ Quitado':'⏳ Em aberto'}</span>
+                    <div class="avulso-meta">${escHtml(r.descricao||'A receber avulso')} · ${_dataAvulsoBR(r.data)} · paga em ${r.formaEsperada==='racao'?'🌾 ração':'💵 dinheiro/Pix'}</div>
+                </div>
+                <div style="text-align:right;">
+                    <div class="avulso-valor" style="font-size:1.05rem;color:${quitado?'var(--green)':'var(--amber)'};">${fmtR$(saldo)}</div>
+                    <div class="avulso-meta">de ${fmtR$(+r.valorTotal||0)}${recebido>0?` · já entrou ${fmtR$(recebido)}`:''}</div>
+                </div>
+            </div>
+            ${baixas}
+            <div class="avulso-acoes">
+                ${quitado?'':`<button class="btn-success btn-sm" onclick="abrirBaixaReceberAvulso('${escJsAttr(r.id)}')">✅ Baixar</button>`}
+                <button class="btn-outline btn-sm" onclick="excluirReceberAvulso('${escJsAttr(r.id)}')">🗑️ Excluir cadastro</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+function abrirBaixaReceberAvulso(id) {
+    const r = loadReceberAvulso().find(x => x.id === id);
+    if (!r) return;
+    const saldo = _saldoReceberAvulso(r);
+    document.getElementById('baixaAvulsoId').value = id;
+    document.getElementById('baixaAvulsoTitulo').textContent = `✅ Baixar — ${r.devedor} (falta ${fmtR$(saldo)})`;
+    document.getElementById('baixaAvulsoValor').value = _fmtValorInputAvulso(saldo);
+    document.getElementById('baixaAvulsoTipo').value = r.formaEsperada === 'racao' ? 'racao' : 'dinheiro';
+    document.getElementById('baixaAvulsoData').value = _hojeLocalISO();
+    toggleBaixaAvulsoTipo();
+    const form = document.getElementById('formBaixaReceberAvulso');
+    form?.classList.add('open');
+    form?.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function fecharBaixaReceberAvulso() {
+    document.getElementById('formBaixaReceberAvulso')?.classList.remove('open');
+}
+function toggleBaixaAvulsoTipo() {
+    const racao = document.getElementById('baixaAvulsoTipo')?.value === 'racao';
+    const boxR = document.getElementById('baixaAvulsoRacaoBox');
+    const boxO = document.getElementById('baixaAvulsoOrigemBox');
+    if (boxR) boxR.style.display = racao ? 'block' : 'none';
+    if (boxO) boxO.style.display = racao ? 'none' : 'block';
+    atualizarPreviewBaixaAvulso();
+}
+function atualizarPreviewBaixaAvulso() {
+    const el = document.getElementById('baixaAvulsoPreview');
+    if (!el) return;
+    const valor = _parseValorAvulso(document.getElementById('baixaAvulsoValor')?.value);
+    const sacos = _parseValorAvulso(document.getElementById('baixaAvulsoSacos')?.value);
+    const peso = _parseValorAvulso(document.getElementById('baixaAvulsoPesoSaco')?.value) || 25;
+    const kg = sacos * peso;
+    el.textContent = (valor > 0 && kg > 0)
+        ? `Entra no estoque: ${fmtBR(kg,1)} kg a ${fmtR$(valor/kg)}/kg.`
+        : 'Informe o valor que abate e os sacos para ver kg e R$/kg.';
+}
+let _salvandoBaixaAvulso = false;
+function salvarBaixaReceberAvulso() {
+    if (_salvandoBaixaAvulso) return;
+    const id = document.getElementById('baixaAvulsoId')?.value;
+    const lista = loadReceberAvulso();
+    const r = lista.find(x => x.id === id);
+    if (!r) { showMessage('Cadastro não encontrado.', true); return; }
+    const saldo = _saldoReceberAvulso(r);
+    const tipo = document.getElementById('baixaAvulsoTipo')?.value === 'racao' ? 'racao' : 'dinheiro';
+    const valor = Math.round(_parseValorAvulso(document.getElementById('baixaAvulsoValor')?.value)*100)/100;
+    const data = document.getElementById('baixaAvulsoData')?.value || _hojeLocalISO();
+    if (!(valor > 0)) { showMessage('Informe o valor que abate.', true); return; }
+    if (valor > saldo + 0.005) { showMessage(`Valor maior que o saldo: faltam ${fmtR$(saldo)}.`, true); return; }
+    const baixa = { id: 'bx_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
+                    tipo, valor, data, criadoEm: new Date().toISOString() };
+    let estoqueNovo = null;
+    if (tipo === 'racao') {
+        const sacos = _parseValorAvulso(document.getElementById('baixaAvulsoSacos')?.value);
+        const pesoSaco = _parseValorAvulso(document.getElementById('baixaAvulsoPesoSaco')?.value) || 25;
+        const pellet = document.getElementById('baixaAvulsoPellet')?.value || '';
+        const marca = (document.getElementById('baixaAvulsoMarca')?.value || '').trim() || 'Ração (a receber)';
+        const pb = _parseValorAvulso(document.getElementById('baixaAvulsoPb')?.value) || 0;
+        if (!(sacos > 0)) { showMessage('Informe os sacos de ração recebidos.', true); return; }
+        if (!(pesoSaco > 0)) { showMessage('Peso do saco inválido.', true); return; }
+        if (!pellet) { showMessage('Informe o pellet da ração.', true); return; }
+        const kg = Math.round(sacos * pesoSaco * 1000) / 1000;
+        Object.assign(baixa, { marca, pellet, pb, sacos, pesoSaco, kg,
+                               valorKg: Math.round((valor/kg)*10000)/10000 });
+        estoqueNovo = (loadData('estoqueRacao') || []).slice();
+        estoqueNovo.push({ id: _novoId(), marca, pb, pellet, kgTotal: kg,
+            valorKg: baixa.valorKg, data: new Date(data+'T12:00:00').toLocaleDateString('pt-BR'),
+            quantidadeSacos: sacos, pesoPorSaco: pesoSaco,
+            origemReceberAvulsoId: r.id, baixaAvulsoId: baixa.id });
+    } else {
+        baixa.origem = document.getElementById('baixaAvulsoOrigem')?.value === 'banco' ? 'banco' : 'caixa';
+    }
+    _salvandoBaixaAvulso = true;
+    const btn = document.getElementById('btnSalvarBaixaAvulso');
+    if (btn) btn.disabled = true;
+    try {
+        if (!Array.isArray(r.baixas)) r.baixas = [];
+        r.baixas.push(baixa);
+        saveReceberAvulso(lista);
+        if (estoqueNovo) {
+            saveData('estoqueRacao', estoqueNovo);
+            if (typeof calcularCMPMEstoque === 'function') calcularCMPMEstoque();
+            if (typeof renderEstoqueRacao === 'function') renderEstoqueRacao();
+        } else {
+            ajustarCapitalAutomatico('entrada', valor, baixa.origem,
+                `A receber avulso — ${r.devedor}${r.descricao?' · '+r.descricao:''}`);
+        }
+        fecharBaixaReceberAvulso();
+        _refreshReceberAvulso();
+        const falta = _saldoReceberAvulso(r);
+        showMessage(tipo === 'racao'
+            ? `✅ Baixa em ração: ${fmtBR(baixa.kg,1)} kg no estoque · abatido ${fmtR$(valor)}${falta>0.005?` · ainda faltam ${fmtR$(falta)}`:' · quitado 🎉'}`
+            : `✅ Baixa de ${fmtR$(valor)} no ${baixa.origem}${falta>0.005?` · ainda faltam ${fmtR$(falta)}`:' · quitado 🎉'}`);
+    } finally {
+        _salvandoBaixaAvulso = false;
+        if (btn) btn.disabled = false;
+    }
+}
+function excluirBaixaReceberAvulso(id, baixaId) {
+    const lista = loadReceberAvulso();
+    const r = lista.find(x => x.id === id);
+    const b = r && (r.baixas||[]).find(x => x.id === baixaId);
+    if (!r || !b) return;
+    const fazer = () => {
+        if (b.tipo === 'racao') {
+            const estoque = (loadData('estoqueRacao') || []).slice();
+            const idx = estoque.findIndex(i => i.baixaAvulsoId === b.id);
+            if (idx < 0) { showMessage('Ração dessa baixa não está mais no estoque — não dá para reverter.', true); return; }
+            if ((+estoque[idx].kgTotal||0) < (+b.kg||0) - 0.001) {
+                showMessage('Parte dessa ração já foi consumida — não dá para reverter a baixa inteira.', true); return;
+            }
+            estoque.splice(idx, 1);
+            saveData('estoqueRacao', estoque);
+            if (typeof calcularCMPMEstoque === 'function') calcularCMPMEstoque();
+            if (typeof renderEstoqueRacao === 'function') renderEstoqueRacao();
+        }
+        r.baixas = (r.baixas||[]).filter(x => x.id !== baixaId);
+        saveReceberAvulso(lista);
+        if (b.tipo !== 'racao') {
+            ajustarCapitalAutomatico('saida', +b.valor||0, b.origem || 'caixa',
+                `Exclusão de baixa avulsa — ${r.devedor}`);
+        }
+        _refreshReceberAvulso();
+        showMessage('🗑️ Baixa excluída e revertida.');
+    };
+    if (typeof showConfirm === 'function') {
+        showConfirm({ title:'🗑️ Excluir baixa',
+            msg:`Excluir a baixa de ${fmtR$(+b.valor||0)} de ${r.devedor}? ${b.tipo==='racao'?'A ração sai do estoque e a dívida volta.':'O dinheiro sai do '+(b.origem||'caixa')+' e a dívida volta.'}`,
+            icon:'🗑️', type:'danger', okLabel:'🗑️ Excluir', onConfirm:fazer });
+    } else if (confirm('Excluir esta baixa e reverter?')) fazer();
+}
+function excluirReceberAvulso(id) {
+    const lista = loadReceberAvulso();
+    const r = lista.find(x => x.id === id);
+    if (!r) return;
+    if ((r.baixas||[]).length) {
+        showMessage('Este cadastro já tem baixa(s). Exclua as baixas primeiro para reverter caixa/estoque.', true);
+        return;
+    }
+    const fazer = () => {
+        saveReceberAvulso(lista.filter(x => x.id !== id));
+        _refreshReceberAvulso();
+        showMessage('🗑️ Cadastro excluído.');
+    };
+    if (typeof showConfirm === 'function') {
+        showConfirm({ title:'🗑️ Excluir a receber',
+            msg:`Excluir o a receber de ${r.devedor} (${fmtR$(+r.valorTotal||0)})?`,
+            icon:'🗑️', type:'danger', okLabel:'🗑️ Excluir', onConfirm:fazer });
+    } else if (confirm('Excluir este cadastro?')) fazer();
+}
+function _refreshReceberAvulso() {
+    renderReceberAvulso();
+    if (typeof renderDashboardFinanceiro === 'function') renderDashboardFinanceiro();
+    if (typeof renderFluxoCaixa === 'function') renderFluxoCaixa();
+    if (typeof calcularCapitalTotal === 'function') calcularCapitalTotal();
+    if (typeof calcularCapitalTotal2 === 'function') calcularCapitalTotal2();
+}
+window.loadReceberAvulso = loadReceberAvulso;
+window._totalReceberAvulso = _totalReceberAvulso;
+window._saldoReceberAvulso = _saldoReceberAvulso;
+window.renderReceberAvulso = renderReceberAvulso;
+window.toggleFormReceberAvulso = toggleFormReceberAvulso;
+window.salvarReceberAvulso = salvarReceberAvulso;
+window.abrirBaixaReceberAvulso = abrirBaixaReceberAvulso;
+window.fecharBaixaReceberAvulso = fecharBaixaReceberAvulso;
+window.toggleBaixaAvulsoTipo = toggleBaixaAvulsoTipo;
+window.atualizarPreviewBaixaAvulso = atualizarPreviewBaixaAvulso;
+window.salvarBaixaReceberAvulso = salvarBaixaReceberAvulso;
+window.excluirBaixaReceberAvulso = excluirBaixaReceberAvulso;
+window.excluirReceberAvulso = excluirReceberAvulso;
 
 // ── Pró-labore Seguro ─────────────────────────────────────────────────
 function calcularProLabore() {
@@ -18268,7 +19046,9 @@ function renderRentabTanques() {
         l.tanques?.forEach(t => {
             if (!porTanque[t.num]) return;
             let c = typeof calcularCustoPorKGLote === 'function' ? calcularCustoPorKGLote(l, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {}) : {custoPorKg:0};
-            porTanque[t.num].custoPorKg = c.custoPorKg || 0;
+            // v57: exibição honesta (parcial/estimado rotulado), não o diluído
+            porTanque[t.num].custoPorKg = (c.custoInicial ? c.custoInicial.exibicaoValor : c.custoPorKg) || 0;
+            porTanque[t.num].custoRotuloCurto = c.custoInicial ? c.custoInicial.rotuloCurto : '';
             porTanque[t.num].biomassa   = t.ultimaBiomassa || 0;
             porTanque[t.num].qtdPeixes  = t.qtdPeixes || 0;
         });
@@ -18303,7 +19083,7 @@ function renderRentabTanques() {
             </div>
             <div style="font-size:.75rem;color:var(--text3);margin:4px 0;">
                 Receita: ${fmtR$(d.receita)} · ${d.kg.toFixed(1)} kg · ${d.qtdVendas} venda(s)
-                ${d.custoPorKg ? ` · Custo prod: ${fmtR$(d.custoPorKg)}/kg` : ''}
+                ${d.custoPorKg ? ` · Custo prod: ${fmtR$(d.custoPorKg)}/kg${d.custoRotuloCurto ? ' (' + d.custoRotuloCurto + ')' : ''}` : ''}
             </div>
             <div class="progresso-wrap">
                 <div style="font-size:.65rem;color:var(--text3);">Margem: ${fmtPct(margem)}</div>
@@ -18604,7 +19384,7 @@ function renderDRE() {
       <div class="fin-kpi ${pcmv<60?'verde':pcmv<80?'amber':'vermelho'}"><div class="fin-kpi-val">${receitaBruta>0?pcmv.toFixed(1)+'%':'—'}</div><div class="fin-kpi-lbl">📦 CMV / Receita</div></div>
     </div>
     ${_cmvInfo.ajustadas>0?`<div style="font-size:.7rem;color:var(--text3);margin-top:6px;">⚠️ CMV de ${_cmvInfo.ajustadas} venda(s) antiga(s) recalculado pelo custo/kg atual do lote: o custo gravado na época estava implausível (outro ciclo do tanque). Os registros originais não foram alterados.</div>`:''}
-    ${_cmvInfo.elevadas>0?`<div style="font-size:.7rem;color:var(--text3);margin-top:6px;">⚠️ CMV estimado: ${_cmvInfo.elevadas} venda(s) tinham custo gravado abaixo do custo médio de produção atual (${fmtR$(_cmvInfo.piso)}/kg = ração + alevinos ÷ biomassa produzida) e foram elevadas a esse piso só na leitura. Sem o piso, o CMV do período seria ${fmtR$(_cmvInfo.totalSemPiso)}. Mão de obra e despesas operacionais continuam em linhas próprias, sem dupla contagem, e os registros originais não foram alterados.</div>`:''}
+    ${_cmvInfo.elevadas>0?`<div style="font-size:.7rem;color:var(--text3);margin-top:6px;overflow-wrap:anywhere;">⚠️ CMV estimado: ${_cmvInfo.elevadas} venda(s) tinham custo gravado abaixo do piso de produção (${fmtR$(_cmvInfo.piso)}/kg = ração + alevinos dos lotes com custo inicial completo${_cmvInfo.pisoEstimado?' — sem lote completo, piso estimado CA 1,6':''}${_cmvInfo.coberturaPct?`, cobertura de ${_cmvInfo.coberturaPct.toFixed(0)}% dos kg`:''}) e foram elevadas a esse piso só na leitura. Sem o piso, o CMV do período seria ${fmtR$(_cmvInfo.totalSemPiso)}. Mão de obra e despesas operacionais continuam em linhas próprias, sem dupla contagem, e os registros originais não foram alterados.</div>`:''}
     ${receitaBruta===0&&cmv===0?'<div class="card" style="text-align:center;color:var(--text3);padding:20px;">📭 Nenhum dado no período selecionado.</div>':''}`;
 }
 
@@ -19742,10 +20522,13 @@ function calcularCapitalTotal2() {
     sv2('capitalTotalVal2',    fmtR$(capitalTotal));
     sv2('capitalTotalSub2',    `Liquidez ${fmtR$(liquidez)} + Biomassa ${fmtR$(valBiomassa)} + Estoque ${fmtR$(valEstoque)}`);
     // v24: a receber em conta aparte, fora do Capital Total (expectativa/inadimplência)
-    let aReceber2 = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
+    let aReceberVendas2 = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
+    let aReceberAvulso2 = _totalReceberAvulso(); // v58
+    let aReceber2 = aReceberVendas2 + aReceberAvulso2;
     let qtdAReceber2 = vendas.filter(v=>_valorAReceberVenda(v)>0).length;
+    let qtdAvulso2 = _qtdReceberAvulsoAberto();
     sv2('capitalAReceber2', fmtR$(aReceber2));
-    sv2('capitalAReceber2Sub', `Expectativa — pode haver inadimplência · ${qtdAReceber2} venda(s) pendente(s) · se tudo entrar: ${fmtR$(capitalTotal+aReceber2)}`);
+    sv2('capitalAReceber2Sub', `Expectativa — pode haver inadimplência · ${qtdAReceber2} venda(s)${qtdAvulso2?` + ${qtdAvulso2} avulso(s)`:''} · se tudo entrar: ${fmtR$(capitalTotal+aReceber2)}`);
     let elCL2 = document.getElementById('capitalLivre2');
     if (elCL2) { elCL2.textContent = fmtR$(capitalLivre); elCL2.style.color = capitalLivre < 0 ? 'var(--red)' : 'var(--green)'; }
     sv2('capitalComprometido2',fmtR$(dividaTotal));
@@ -20140,10 +20923,13 @@ function calcularCapitalTotal() {
     s('capitalTotalVal', fmtR$(capitalTotal));
     s('capitalTotalSub', `Liquidez ${fmtR$(liquidez)} + Biomassa ${fmtR$(valBiomassa)} + Estoque ${fmtR$(valEstoque)}`);
     // v24: a receber em conta aparte, fora do Capital Total (expectativa/inadimplência)
-    let aReceber = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
+    let aReceberVendas = vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0);
+    let aReceberAvulso = _totalReceberAvulso(); // v58
+    let aReceber = aReceberVendas + aReceberAvulso;
     let qtdAReceber = vendas.filter(v=>_valorAReceberVenda(v)>0).length;
+    let qtdAvulso = _qtdReceberAvulsoAberto();
     s('capitalAReceber', fmtR$(aReceber));
-    s('capitalAReceberSub', `Expectativa — pode haver inadimplência · ${qtdAReceber} venda(s) pendente(s) · se tudo entrar: ${fmtR$(capitalTotal+aReceber)}`);
+    s('capitalAReceberSub', `Expectativa — pode haver inadimplência · ${qtdAReceber} venda(s)${qtdAvulso?` + ${qtdAvulso} avulso(s)`:''} · se tudo entrar: ${fmtR$(capitalTotal+aReceber)}`);
     // Capital livre — mostrar negativo em vermelho quando endividado
     let elCL = document.getElementById('capitalLivre');
     if (elCL) { elCL.textContent = fmtR$(capitalLivre); elCL.style.color = capitalLivre < 0 ? 'var(--red)' : 'var(--green)'; }
@@ -20660,7 +21446,7 @@ window.addEventListener('popstate', function(e) {
                 <div class="capital-item"><div class="capital-item-val" id="capitalEstoque">R$ 0,00</div><div class="capital-item-lbl">🌾 Estoque Ração</div></div>
             </div>
             <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.35);opacity:.85;">
-                <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.8px;">⏳ A receber de clientes (fora do total)</div>
+                <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.8px;">⏳ A receber — clientes e avulso (fora do total)</div>
                 <div style="font-size:1.05rem;font-weight:700;" id="capitalAReceber">R$ 0,00</div>
                 <div style="font-size:.72rem;opacity:.85;" id="capitalAReceberSub">Expectativa — pode haver inadimplência</div>
             </div>
@@ -20896,7 +21682,7 @@ window.addEventListener('popstate', function(e) {
         <div class="capital-item"><div class="capital-item-val" id="capitalEstoque2">R$ 0,00</div><div class="capital-item-lbl">🌾 Estoque Ração</div></div>
       </div>
       <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.35);opacity:.85;">
-        <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.8px;">⏳ A receber de clientes (fora do total)</div>
+        <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.8px;">⏳ A receber — clientes e avulso (fora do total)</div>
         <div style="font-size:1.05rem;font-weight:700;" id="capitalAReceber2">R$ 0,00</div>
         <div style="font-size:.72rem;opacity:.85;" id="capitalAReceber2Sub">Expectativa — pode haver inadimplência</div>
       </div>

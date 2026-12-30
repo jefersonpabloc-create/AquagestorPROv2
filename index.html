@@ -4806,7 +4806,11 @@ function _verificarStorageUso() {
         let total = 0;
         for (const k of Object.keys(localStorage)) total += (localStorage.getItem(k)||'').length * 2;
         const pct = (total / (5*1024*1024)) * 100;
-        if (pct > 70 && !window._storageAlertaMostrado) {
+        // v53: dispensa do alerta fica gravada por 7 dias; antes a trava era
+        // só em memória e o aviso de backup/limpeza voltava a cada abertura.
+        let _alertaDispensado = false;
+        try { _alertaDispensado = Date.now() < (+localStorage.getItem('__aq_alertaStorageAte__') || 0); } catch(_) {}
+        if (pct > 70 && !window._storageAlertaMostrado && !_alertaDispensado) {
             window._storageAlertaMostrado = true; // mostrar apenas 1x por sessão
             if (typeof _limparStoragePesado === 'function') {
                 setTimeout(() => {
@@ -20970,15 +20974,24 @@ function _mostrarAlertaStorage(pct) {
     if (ex) ex.remove();
     const div = document.createElement('div');
     div.id = '_storageAlerta';
-    div.style.cssText = 'position:fixed;bottom:60px;left:10px;right:10px;z-index:9990;background:linear-gradient(135deg,#92400e,#b45309);color:#fff;border-radius:14px;padding:12px 14px;font-size:.82rem;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,.5);display:flex;align-items:center;gap:10px;';
+    div.style.cssText = 'position:fixed;bottom:60px;left:10px;right:10px;z-index:9990;background:linear-gradient(135deg,#92400e,#b45309);color:#fff;border-radius:14px;padding:12px 14px;font-size:.82rem;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,.5);display:flex;flex-wrap:wrap;align-items:center;gap:8px;box-sizing:border-box;max-width:calc(100vw - 20px);';
     div.innerHTML = `
-        <span style="flex:1;">⚠️ Storage ${pct.toFixed(0)}% cheio — clique em <strong>Limpar</strong> para liberar espaço</span>
-        <button onclick="exportarBackupJSON();_limparEFecharAlerta()" style="padding:6px 12px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,.25);color:#fff;font-weight:700;font-size:.75rem;white-space:nowrap;">💾 Backup</button>
-        <button onclick="_limparEFecharAlerta()" style="padding:6px 12px;border-radius:8px;border:none;cursor:pointer;background:#fff;color:#92400e;font-weight:800;font-size:.78rem;white-space:nowrap;">🧹 Limpar</button>
-        <button onclick="document.getElementById('_storageAlerta').remove()" style="padding:6px 10px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,.2);color:#fff;font-size:.9rem;">✕</button>
+        <span style="flex:1 1 170px;min-width:0;">⚠️ Storage ${pct.toFixed(0)}% cheio — toque em <strong>Limpar</strong> para liberar espaço</span>
+        <button onclick="exportarBackupJSON()" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,.25);color:#fff;font-weight:700;font-size:.75rem;white-space:nowrap;">💾 Backup</button>
+        <button onclick="_limparEFecharAlerta()" style="flex:0 0 auto;padding:6px 12px;border-radius:8px;border:none;cursor:pointer;background:#fff;color:#92400e;font-weight:800;font-size:.78rem;white-space:nowrap;">🧹 Limpar</button>
+        <button aria-label="Dispensar por 7 dias" onclick="_dispensarAlertaStorage()" style="flex:0 0 auto;padding:6px 10px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,.2);color:#fff;font-size:.9rem;white-space:nowrap;">✕</button>
     `;
     document.body.appendChild(div);
 }
+
+function _dispensarAlertaStorage() {
+    // v53: grava a dispensa por 7 dias (o X antes só escondia até reabrir).
+    try { localStorage.setItem('__aq_alertaStorageAte__', String(Date.now() + 7*86400000)); } catch(_) {}
+    window._storageAlertaMostrado = true;
+    const el = document.getElementById('_storageAlerta');
+    if (el) el.remove();
+}
+window._dispensarAlertaStorage = _dispensarAlertaStorage;
 
 async function _limparEFecharAlerta() {
     const btn = document.querySelector('#_storageAlerta button');
@@ -20988,7 +21001,10 @@ async function _limparEFecharAlerta() {
     const { pct } = _verificarStorageUso();
     let el = document.getElementById('_storageAlerta');
     if (el) el.remove();
-    window._storageAlertaMostrado = false; // resetar para nova verificação
+    // v53: depois de limpar, não mostrar de novo por 7 dias, mesmo se o
+    // uso continuar alto (dado legítimo grande não some na limpeza).
+    try { localStorage.setItem('__aq_alertaStorageAte__', String(Date.now() + 7*86400000)); } catch(_) {}
+    window._storageAlertaMostrado = true;
     showMessage(`🧹 ${kb}KB liberados — storage agora em ${pct.toFixed(0)}%`);
 }
 window._limparEFecharAlerta   = _limparEFecharAlerta;
@@ -22017,18 +22033,31 @@ async function exportarBackupJSON() {
         const blob = new Blob([json], { type: 'application/json' });
         const ts = new Date().toISOString().slice(0,10);
         const nomeArq = `AquaGestor_backup_completo_${ts}.json`;
-        if (navigator.share && navigator.canShare &&
-            navigator.canShare({ files: [new File([blob], nomeArq, { type: 'application/json' })] })) {
-            await navigator.share({ files: [new File([blob], nomeArq, { type: 'application/json' })], title: 'AquaGestor PRO — Backup completo' });
-            if (typeof _showSyncStatus === 'function') _showSyncStatus('✅ Backup completo compartilhado!');
-        } else {
+        const _baixarBackup = () => {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url; a.download = nomeArq;
+            a.style.display = 'none';
             document.body.appendChild(a); a.click();
-            setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
+            setTimeout(() => { try { document.body.removeChild(a); } catch(_) {} URL.revokeObjectURL(url); }, 1000);
             if (typeof _showSyncStatus === 'function') _showSyncStatus('✅ Backup completo salvo: ' + nomeArq);
+        };
+        let _compartilhou = false;
+        try {
+            const arq = new File([blob], nomeArq, { type: 'application/json' });
+            if (navigator.share && navigator.canShare && navigator.canShare({ files: [arq] })) {
+                await navigator.share({ files: [arq], title: 'AquaGestor PRO — Backup completo' });
+                _compartilhou = true;
+                if (typeof _showSyncStatus === 'function') _showSyncStatus('✅ Backup completo compartilhado!');
+            }
+        } catch(eShare) {
+            if (eShare && eShare.name === 'AbortError') return; // cancelou na tela de compartilhar
+            // v53: Android pode negar permissão de compartilhar arquivo
+            // (NotAllowedError). Antes isso virava só "Erro no backup";
+            // agora cai para o download direto, sem pedir permissão.
+            console.warn('[AquaGestor] Compartilhar backup falhou, baixando direto:', eShare && eShare.message);
         }
+        if (!_compartilhou) _baixarBackup();
     } catch(e) {
         if (e && e.name === 'AbortError') return; // usuário cancelou o compartilhamento
         showMessage('Erro no backup: ' + e.message, true);

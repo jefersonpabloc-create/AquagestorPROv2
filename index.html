@@ -3679,8 +3679,8 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
                         <select id="caSelectRacao" onchange="saveConfigAlimentacao();renderTratosTanques()">
                             <option value="1.0">CA 1.0 (alta eficiência)</option>
                             <option value="1.2">CA 1.2</option>
-                            <option value="1.4" selected>CA 1.4 (recomendado)</option>
-                            <option value="1.6">CA 1.6</option>
+                            <option value="1.4">CA 1.4</option>
+                            <option value="1.6" selected>CA 1.6 (recomendado)</option>
                             <option value="1.8">CA 1.8</option>
                             <option value="2.0">CA 2.0</option>
                         </select>
@@ -9251,13 +9251,14 @@ function calcularMediaAmostras() {
     let tanqueCadastro = tanques.find(t => t.num === tanqueNum);
     if (tanqueCadastro && tanqueCadastro.vol > 0) {
         densidadeKgM3 = biomassa / tanqueCadastro.vol;
-        // Limite de suporte ajustado para 150 kg/m³ (tanques intensivos)
-        if (densidadeKgM3 > 150) {
-            alertaDensidade = { nivel: "critico", msg: `Densidade crítica (${densidadeKgM3.toFixed(1)} kg/m³ > 150 kg/m³)` };
-        } else if (densidadeKgM3 > 100) {
-            alertaDensidade = { nivel: "alerta", msg: `Densidade elevada (${densidadeKgM3.toFixed(1)} kg/m³ > 100 kg/m³)` };
+        // v56: critério único tanque-rede (75 confortável / 100 crítica),
+        // igual ao da Eficiência e dos Tanques (v54).
+        if (densidadeKgM3 > 100) {
+            alertaDensidade = { nivel: "critico", msg: `Densidade crítica (${densidadeKgM3.toFixed(1)} kg/m³, acima de 100 kg/m³)` };
+        } else if (densidadeKgM3 > 75) {
+            alertaDensidade = { nivel: "alerta", msg: `Densidade em atenção (${densidadeKgM3.toFixed(1)} kg/m³, entre 75 e 100 kg/m³)` };
         } else {
-            alertaDensidade = { nivel: "ok", msg: `Densidade adequada (${densidadeKgM3.toFixed(1)} kg/m³)` };
+            alertaDensidade = { nivel: "ok", msg: `Densidade confortável (${densidadeKgM3.toFixed(1)} kg/m³, até 75 kg/m³)` };
         }
     }
 
@@ -14607,31 +14608,46 @@ function toggleFormAlim(tipo) {
 // toggleFormLote is now defined above with the intelligent distribution logic
 
 // ==================== RELATÓRIO: EFICIÊNCIA E CENÁRIOS DE DENSIDADE ====================
+// v56: critério único de densidade em tanque-rede (confortável até 75,
+// atenção 75–100, crítico acima de 100 kg/m³ — mesmo da v54), densidade
+// por tanque (a média do lote escondia tanque crítico), CA padrão 1,6,
+// projeção até o padrão de venda 1,4–1,5 kg e legenda do gráfico fiel
+// ao que é desenhado (só curvas de peso).
+function _eficDensStatus(d) {
+    if (d === null || d === undefined || !isFinite(d)) return { rotulo: 'sem volume', cor: '#64748b', icone: '⚪' };
+    if (d > 100) return { rotulo: 'CRÍTICA', cor: '#c2410c', icone: '🔴' };
+    if (d > 75)  return { rotulo: 'ATENÇÃO', cor: '#b45309', icone: '🟡' };
+    return { rotulo: 'CONFORTÁVEL', cor: '#15803d', icone: '🟢' };
+}
+function _eficFmt(n, dec) {
+    return (n === null || n === undefined || !isFinite(n)) ? '—'
+        : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 });
+}
+
 function relEficienciaDesempenho() {
     let lotes = loadData("lotes");
-    let tanques = loadData("tanques");
     let div = document.getElementById("resultadoRel");
     if (!div) return;
-
     if (!lotes.length) {
         div.innerHTML = "<div class='card'>Nenhum lote cadastrado.</div>";
         return;
     }
-
-    // Seletor de lote
-    let loteOptions = lotes.map(l => `<option value="${l.id}">Lote #${l.id} — ${escHtml(l.cidadeOrigem || 'sem origem')} (${_qtdAtivaLote(l)} peixes)</option>`).join('');
+    // Lotes com peixe vivo primeiro; inativos continuam acessíveis no fim.
+    let ordenados = [...lotes].sort((a, b) => (_qtdAtivaLote(b) > 0) - (_qtdAtivaLote(a) > 0));
+    let loteOptions = ordenados.map(l => {
+        let q = _qtdAtivaLote(l);
+        return `<option value="${l.id}">Lote #${l.id} — ${escHtml(l.cidadeOrigem || 'sem origem')} (${q > 0 ? _eficFmt(q) + ' peixes' : 'sem peixe ativo'})</option>`;
+    }).join('');
 
     div.innerHTML = `
     <div class="card" style="padding:16px;">
-        <div class="card-header" style="margin-bottom:12px;">🎯 Eficiência Produtiva e Cenários de Densidade</div>
-
+        <div class="card-header" style="margin-bottom:12px;">🎯 Eficiência Produtiva e Densidade</div>
         <div class="field" style="margin-bottom:10px;">
             <label>Selecione o Lote</label>
             <select id="eficLoteSelect" onchange="renderEficienciaLote()">${loteOptions}</select>
         </div>
         <div id="eficConteudo"></div>
     </div>`;
-
     renderEficienciaLote();
 }
 
@@ -14645,273 +14661,201 @@ function renderEficienciaLote() {
     let lote = lotes.find(l => l.id === loteId);
     if (!lote) return;
 
-    let bios = (lote.biometrias || []).filter(b => b.pesoMedio && b.biomassa);
-    let tanquesAtivos = lote.tanques.filter(t => !t.despescado);
+    const CA_PADRAO = 1.6; // padrão dele (27/12/2026); menor é melhor
+    let bios = (lote.biometrias || []).filter(b => b.pesoMedio && b.biomassa && b.origem !== 'venda');
+    let ativos = (lote.tanques || []).filter(t => _tanqueAtivo(t));
+    let qtdAtual = _qtdAtivaLote(lote);
 
-    // ── Volume total dos tanques ───────────────────────────────────────────
-    let volTotal = 0;
-    for (let t of (lote.tanques||[]).filter(t=>!t.despescado && (t.qtdPeixes||0)>0)) {
-        let tc = tanques.find(x => x.num === t.num);
-        if (tc) volTotal += tc.vol || 0;
+    // ── Por tanque: biomassa derivada qtd × peso, densidade própria ────────
+    let pesoBase = lote.pesoMedioAlevino || 0;
+    let porTanque = ativos.map(t => {
+        let tc = tanques.find(x => String(x.num) === String(t.num));
+        let vol = tc ? (parseFloat(tc.vol) || 0) : 0;
+        let peso = t.ultimoPesoMedio || pesoBase;
+        let biomassa = (peso / 1000) * (t.qtdPeixes || 0);
+        return {
+            num: t.num, qtd: t.qtdPeixes || 0, peso: peso,
+            pesoEstimado: !t.ultimoPesoMedio, biomassa: biomassa,
+            vol: vol, dens: vol > 0 ? biomassa / vol : null
+        };
+    }).sort((a, b) => (b.dens ?? -1) - (a.dens ?? -1));
+
+    let comVol = porTanque.filter(t => t.vol > 0);
+    let semVol = porTanque.filter(t => !(t.vol > 0));
+    let volTotal = comVol.reduce((s, t) => s + t.vol, 0);
+    let biomassaComVol = comVol.reduce((s, t) => s + t.biomassa, 0);
+    let biomassaTotal = porTanque.reduce((s, t) => s + t.biomassa, 0);
+    let densMedia = volTotal > 0 ? biomassaComVol / volTotal : null;
+    let pior = comVol.length ? comVol[0] : null; // já ordenado pela maior densidade
+    let stMedia = _eficDensStatus(densMedia);
+    let stPior = pior ? _eficDensStatus(pior.dens) : null;
+
+    // Peso médio ponderado só dos tanques com peso registrado
+    let comPeso = ativos.filter(t => (t.ultimoPesoMedio || 0) > 0);
+    let qtdComPeso = comPeso.reduce((s, t) => s + (t.qtdPeixes || 0), 0);
+    let ultimaBio = bios.length ? [...bios].sort(_compararBiometriasDesc)[0] : null;
+    let pesoAtual = qtdComPeso > 0
+        ? comPeso.reduce((s, t) => s + (t.qtdPeixes || 0) * t.ultimoPesoMedio, 0) / qtdComPeso
+        : (ultimaBio ? ultimaBio.pesoMedio : pesoBase);
+
+    // ── Simulação (sem mortalidade/venda/classificação — rotulado) ─────────
+    function simular(qtd, diasMax) {
+        let peso = pesoAtual, pesos = [peso], dia140 = peso >= 1400 ? 0 : null, dia150 = peso >= 1500 ? 0 : null;
+        for (let d = 1; d <= diasMax; d++) {
+            let dens = volTotal > 0 ? (peso / 1000) * qtd / volTotal : 0;
+            let fator = dens > 150 ? 0.55 : dens > 125 ? 0.70 : dens > 100 ? 0.85 : dens > 75 ? 0.95 : 1.0;
+            peso += obterGPD(peso) * fator;
+            if (d <= 60) pesos.push(parseFloat(peso.toFixed(1)));
+            if (dia140 === null && peso >= 1400) dia140 = d;
+            if (dia150 === null && peso >= 1500) { dia150 = d; if (d > 60) break; }
+        }
+        let peso60 = pesos[Math.min(60, pesos.length - 1)];
+        return {
+            pesos: pesos, peso60: peso60,
+            racao60: Math.max(0, (peso60 - pesoAtual) / 1000 * qtd * CA_PADRAO),
+            dens60: volTotal > 0 ? (peso60 / 1000) * qtd / volTotal : null,
+            dia140: dia140, dia150: dia150
+        };
     }
+    let temProjecao = qtdAtual > 0 && pesoAtual > 0;
+    let cenarios = temProjecao ? [
+        { label: `${_eficFmt(Math.round(qtdAtual * 0.5))} peixes (50%)`, qtd: Math.round(qtdAtual * 0.5), cor: '#15803d', dash: [] },
+        { label: `${_eficFmt(qtdAtual)} peixes (atual)`, qtd: qtdAtual, cor: '#0a7ea4', dash: [] },
+        { label: `${_eficFmt(Math.round(qtdAtual * 1.5))} peixes (150%)`, qtd: Math.round(qtdAtual * 1.5), cor: '#c2410c', dash: [6, 3] }
+    ].map(c => ({ ...c, sim: simular(c.qtd, 730) })) : [];
+    let simAtual = cenarios.length ? cenarios[1].sim : null;
 
-    // ── Histórico de biometrias com GPD Real e CA Real por tanque ─────────
-    // Agrupar por data e calcular médias
-    let historicoRows = '';
+    // ── Histórico de biometrias ────────────────────────────────────────────
+    let historicoHTML = '';
     if (bios.length > 0) {
-        // Ordenar por data ISO
-        let biosSorted = [...bios].sort((a, b) => {
-            let da = new Date(a.dataISO || a.data);
-            let db = new Date(b.dataISO || b.data);
-            return da - db;
+        let ordenadas = [...bios].sort(_compararBiometriasAsc);
+        let prevPorTanque = {};
+        let linhas = ordenadas.map(b => {
+            let prev = prevPorTanque[String(b.tanque)];
+            let corr = (prev && b.gpdReal != null && prev.gpdReal != null &&
+                b.densidadeKgM3 != null && prev.densidadeKgM3 != null &&
+                b.densidadeKgM3 > prev.densidadeKgM3 && b.gpdReal < prev.gpdReal)
+                ? ' <span title="Neste tanque, o GPD caiu enquanto a densidade subiu" style="font-size:.62rem;background:rgba(244,63,94,.15);color:var(--red);padding:1px 5px;border-radius:8px;white-space:nowrap;">⚠️ dens↑ gpd↓</span>' : '';
+            prevPorTanque[String(b.tanque)] = b;
+            return { b: b, corr: corr };
         });
-        historicoRows = biosSorted.map((b, i) => {
-            let gpdR = b.gpdReal !== null && b.gpdReal !== undefined ? b.gpdReal.toFixed(2) : '—';
-            let caR  = b.caReal  !== null && b.caReal  !== undefined ? b.caReal.toFixed(2)  : '—';
-            let gpdT = b.gpdTeorico ? b.gpdTeorico.toFixed(2) : '—';
-            let caT  = b.caTeorico  ? b.caTeorico.toFixed(2)  : '—';
-            let dens = b.densidadeKgM3 ? b.densidadeKgM3.toFixed(1) : '—';
-            let alerta = b.alertaDensidade;
-            let densColor = alerta ? (alerta.nivel === 'critico' ? '#c2410c' : alerta.nivel === 'alerta' ? '#b45309' : '#15803d') : '#475569';
-            let gpdRColor = b.gpdReal !== null && b.gpdTeorico ? (b.gpdReal >= b.gpdTeorico ? '#15803d' : '#c2410c') : '#475569';
-            let caRColor  = b.caReal  !== null && b.caTeorico  ? (b.caReal  <= b.caTeorico  ? '#15803d' : '#c2410c') : '#475569';
-            let temp = b.temperatura !== null && b.temperatura !== undefined ? `${b.temperatura}°C` : '—';
-            let oxi  = b.oxigenio   !== null && b.oxigenio   !== undefined ? `${b.oxigenio} mg/L`  : '—';
-            let corrDensGpd = '';
-            if (i > 0 && b.gpdReal !== null && biosSorted[i-1].densidadeKgM3 !== null &&
-                b.densidadeKgM3 > (biosSorted[i-1].densidadeKgM3 || 0) && b.gpdReal < (biosSorted[i-1].gpdReal || 0)) {
-                corrDensGpd = '<span title="GPD caiu com aumento de densidade" style="font-size:.65rem;background:rgba(244,63,94,.15);color:var(--red);padding:1px 5px;border-radius:8px;margin-left:3px;">⚠️ dens↑ gpd↓</span>';
-            }
-            return `<tr style="border-bottom:1px solid var(--border);font-size:.72rem;">
-                <td style="padding:6px 4px;color:var(--text2);">${b.data ? b.data.split(',')[0] : '?'}</td>
-                <td style="padding:6px 4px;">${escHtml(b.tanque || '?')}</td>
-                <td style="padding:6px 4px;font-weight:700;">${b.estimada ? '~' : ''}${(b.pesoMedio||0).toFixed(0)}g${b.estimada ? ' est.' : ''}</td>
-                <td style="padding:6px 4px;">${(b.biomassa||0).toFixed(1)} kg</td>
-                <td style="padding:6px 4px;color:${densColor};font-weight:700;">${dens} kg/m³</td>
-                <td style="padding:6px 4px;color:${gpdRColor};font-weight:800;">${gpdR}${corrDensGpd}</td>
-                <td style="padding:6px 4px;color:var(--text3);">${gpdT}</td>
-                <td style="padding:6px 4px;color:${caRColor};font-weight:800;">${caR}</td>
-                <td style="padding:6px 4px;color:var(--text3);">${caT}</td>
-                <td style="padding:6px 4px;color:var(--text2);">${temp}</td>
-                <td style="padding:6px 4px;color:var(--text2);">${oxi}</td>
+        let temAmbiente = ordenadas.some(b => b.temperatura != null || b.oxigenio != null);
+        let mostrar = linhas.slice(-40);
+        let rows = mostrar.map(({ b, corr }) => {
+            let ms = _bioDiaMs(b);
+            let data = ms ? new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '?';
+            let st = _eficDensStatus(b.densidadeKgM3);
+            let gpdCor = (b.gpdReal != null && b.gpdTeorico) ? (b.gpdReal >= b.gpdTeorico ? '#15803d' : '#c2410c') : '#475569';
+            // CA real contra o padrão dele (1,6); abaixo de 1,0 é sinal de
+            // ração não lançada, não de eficiência — não fica verde.
+            let caCor = b.caReal == null ? '#475569' : b.caReal < 1.0 ? '#b45309' : b.caReal <= CA_PADRAO ? '#15803d' : '#c2410c';
+            let caAviso = (b.caReal != null && b.caReal < 1.0) ? ' <span title="CA abaixo de 1,0: conferir ração lançada no período" style="white-space:nowrap;">⚠️</span>' : '';
+            return `<tr style="border-bottom:1px solid var(--border);font-size:.72rem;white-space:nowrap;">
+                <td style="padding:6px 4px;color:var(--text2);">${data}</td>
+                <td style="padding:6px 4px;">${escHtml(String(b.tanque ?? '?'))}</td>
+                <td style="padding:6px 4px;font-weight:700;">${b.estimada ? '~' : ''}${_eficFmt(b.pesoMedio)}g${b.estimada ? ' est.' : ''}</td>
+                <td style="padding:6px 4px;">${_eficFmt(b.biomassa, 1)} kg</td>
+                <td style="padding:6px 4px;color:${st.cor};font-weight:700;">${b.densidadeKgM3 != null ? _eficFmt(b.densidadeKgM3, 1) + ' kg/m³' : '—'}</td>
+                <td style="padding:6px 4px;color:${gpdCor};font-weight:800;">${b.gpdReal != null ? _eficFmt(b.gpdReal, 2) : '—'}${corr}</td>
+                <td style="padding:6px 4px;color:var(--text3);">${b.gpdTeorico ? _eficFmt(b.gpdTeorico, 2) : '—'}</td>
+                <td style="padding:6px 4px;color:${caCor};font-weight:800;">${b.caReal != null ? _eficFmt(b.caReal, 2) : '—'}${caAviso}</td>
+                ${temAmbiente ? `<td style="padding:6px 4px;color:var(--text2);">${b.temperatura != null ? b.temperatura + '°C' : '—'}</td><td style="padding:6px 4px;color:var(--text2);">${b.oxigenio != null ? b.oxigenio + ' mg/L' : '—'}</td>` : ''}
             </tr>`;
         }).join('');
-    }
-
-    // ── Dados para gráfico de cenários ─────────────────────────────────────
-    // Peso médio atual
-    let ultimaBio = bios.length ? [...bios].sort((a,b) => new Date(b.dataISO||b.data) - new Date(a.dataISO||a.data))[0] : null;
-    let _qtdPond = (lote.tanques||[]).filter(t=>!t.despescado&&(t.qtdPeixes||0)>0)
-        .reduce((s,t)=>s+(t.qtdPeixes||0),0);
-    let pesoAtual = _qtdPond>0
-        ? (lote.tanques||[]).filter(t=>!t.despescado&&(t.qtdPeixes||0)>0)
-            .reduce((s,t)=>s+(t.qtdPeixes||0)*(t.ultimoPesoMedio||0),0)/_qtdPond
-        : (ultimaBio ? ultimaBio.pesoMedio : (lote.pesoMedioAlevino || 50));
-    let qtdAtual  = _qtdAtivaLote(lote); // v32: cenário sobre peixe vivo
-    let caEl = document.getElementById("caSelectRacao");
-    let caSel = caEl ? (parseFloat(caEl.value) || 1.4) : 1.4;
-
-    // Simular crescimento 60 dias para 3 cenários de quantidade de peixes
-    let cenarios = [
-        { label: `${Math.round(qtdAtual*0.5)} peixes (50%)`, qtd: Math.round(qtdAtual*0.5), cor: '#15803d', dash: [] },
-        { label: `${qtdAtual} peixes (Atual)`,               qtd: qtdAtual,                  cor: '#0a7ea4', dash: [] },
-        { label: `${Math.round(qtdAtual*1.5)} peixes (150%)`,cor: '#c2410c',                 qtd: Math.round(qtdAtual*1.5), dash: [6,3] },
-    ];
-    let dias = Array.from({length: 61}, (_, i) => i);
-    let labelsDias = dias.map(d => `Dia ${d}`);
-
-    // Para cada cenário, simular GPD ajustado por densidade
-    let datasets = [];
-    let densidadePorDia = []; // para o cenário atual
-
-    for (let cen of cenarios) {
-        let pesos = [pesoAtual];
-        let densidades = [];
-        let pesoSim = pesoAtual;
-
-        for (let d = 1; d <= 60; d++) {
-            let gpdBase = obterGPD(pesoSim);
-            // Densidade atual
-            let biomassSim = (pesoSim / 1000) * cen.qtd;
-            let densSim = volTotal > 0 ? biomassSim / volTotal : 0;
-
-            // Fator de correção por superdensidade (penalidade progressiva acima de 20 kg/m³)
-            let fatorDens = 1.0;
-            if (densSim > 150) fatorDens = 0.55;
-            else if (densSim > 125) fatorDens = 0.70;
-            else if (densSim > 100) fatorDens = 0.85;
-            else if (densSim > 75) fatorDens = 0.95;
-
-            let gpdSim = gpdBase * fatorDens;
-            pesoSim += gpdSim;
-            pesos.push(parseFloat(pesoSim.toFixed(1)));
-            if (cen.qtd === qtdAtual) densidades.push(densSim);
-        }
-
-        if (cen.qtd === qtdAtual) densidadePorDia = densidades;
-
-        datasets.push({
-            label: cen.label,
-            data: pesos,
-            borderColor: cen.cor,
-            backgroundColor: cen.cor + '18',
-            borderWidth: cen.qtd === qtdAtual ? 3 : 2,
-            borderDash: cen.dash,
-            pointRadius: cen.qtd === qtdAtual ? 3 : 1,
-            tension: 0.3,
-            fill: cen.qtd === qtdAtual,
-            yAxisID: 'y'
-        });
-    }
-
-    // Dataset de densidade (eixo secundário — cenário atual)
-    datasets.push({
-        label: 'Densidade Atual (kg/m³)',
-        data: [null, ...densidadePorDia],
-        borderColor: '#7c3aed',
-        backgroundColor: 'transparent',
-        borderWidth: 2,
-        borderDash: [4, 4],
-        pointRadius: 0,
-        tension: 0.3,
-        fill: false,
-        yAxisID: 'y1'
-    });
-
-    // ── Linha de capacidade de suporte ─────────────────────────────────────
-    let limiteCapacidade = Array(61).fill(150); // 150 kg/m³
-    datasets.push({
-        label: '⚠️ Limite Suporte (150 kg/m³)',
-        data: [null, ...limiteCapacidade],
-        borderColor: '#f59e0b',
-        backgroundColor: 'transparent',
-        borderWidth: 2,
-        borderDash: [8, 4],
-        pointRadius: 0,
-        tension: 0,
-        fill: false,
-        yAxisID: 'y1'
-    });
-
-    // ── Indicador de capacidade de suporte atual ───────────────────────────
-    let densAtual = volTotal > 0 ? (calcularBiomassaTotalLote(lote) / volTotal) : 0; // biomassa calculada ÷ volume ativo
-    let supCapColor = densAtual > 150 ? '#c2410c' : densAtual > 100 ? '#b45309' : '#15803d';
-    let supCapIcon  = densAtual > 150 ? '🔴 CRÍTICA' : densAtual > 100 ? '🟡 ELEVADA' : '🟢 ADEQUADA';
-    let supCapMsg   = densAtual > 150
-        ? `A densidade atual (${densAtual.toFixed(1)} kg/m³) EXCEDE o limite de suporte (150 kg/m³). Reduzir estocagem ou aumentar aeração é urgente.`
-        : densAtual > 100
-        ? `A densidade (${densAtual.toFixed(1)} kg/m³) está elevada. Monitorar o GPD — queda indica pressão de densidade.`
-        : `A densidade (${densAtual.toFixed(1)} kg/m³) está dentro do suportável. Continue monitorando via biometrias.`;
-
-    // ── Análise de Densidade Mínima Inteligente (espaço ocioso) ─────────────
-    let densMinHTML = '';
-    if (bios.length >= 2 && volTotal > 0) {
-        let biosSortedMin = [...bios].sort((a,b) => new Date(a.dataISO||a.data)-new Date(b.dataISO||b.data));
-        // Buscar densidade no pico de melhor GPD real
-        let melhorGPD = null, melhorDens = null, melhorPeso = null;
-        for (let b of biosSortedMin) {
-            if (b.gpdReal !== null && b.gpdReal !== undefined && b.densidadeKgM3 > 0) {
-                if (melhorGPD === null || b.gpdReal > melhorGPD) {
-                    melhorGPD = b.gpdReal;
-                    melhorDens = b.densidadeKgM3;
-                    melhorPeso = b.pesoMedio;
-                }
-            }
-        }
-        // Calcular densidade média real observada
-        let densObs = biosSortedMin.filter(b=>b.densidadeKgM3>0).map(b=>b.densidadeKgM3);
-        let densMed = densObs.length ? densObs.reduce((s,v)=>s+v,0)/densObs.length : 0;
-        // Capacidade ociosa: quanto do volume está sendo subutilizado
-        let biomassaAtual = calcularBiomassaTotalLote(lote);
-        let capacidadeTotal = volTotal * 150; // capacidade máxima 150 kg/m³
-        let ociosidade = Math.max(0, capacidadeTotal - biomassaAtual);
-        let pctOcioso = capacidadeTotal > 0 ? (ociosidade/capacidadeTotal*100) : 0;
-        // Densidade mínima recomendada com base no melhor desempenho observado
-        // Se a densidade mínima com bom GPD foi X, manter pelo menos 0.6*X para não deixar ocioso
-        let densMinRecom = melhorDens ? Math.max(5, melhorDens * 0.6) : densMed * 0.6;
-        let densMinColor = densAtual < densMinRecom ? '#b45309' : '#15803d';
-        let peixesIdeal = volTotal > 0 && pesoAtual ? Math.round((densMinRecom * volTotal) / (pesoAtual/1000)) : 0; // peso de hoje
-        let alertaOcioso = densAtual < densMinRecom && densMinRecom > 0;
-
-        densMinHTML = `
-        <div style="background:${alertaOcioso?'rgba(245,158,11,.1)':'rgba(34,197,94,.08)'};border:1.5px solid ${alertaOcioso?'rgba(245,158,11,.4)':'rgba(34,197,94,.3)'};border-radius:var(--r-md);padding:12px 14px;margin-bottom:12px;">
-            <div style="font-weight:800;color:${alertaOcioso?'#fbbf24':'#4ade80'};font-size:.85rem;">📦 Análise de Capacidade Ociosa dos Tanques</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;font-size:.75rem;">
-                <div><span style="color:var(--text3);">Capacidade máx. (150 kg/m³)</span><br><strong>${capacidadeTotal.toFixed(0)} kg</strong></div>
-                <div><span style="color:var(--text3);">Biomassa atual</span><br><strong>${biomassaAtual.toFixed(1)} kg</strong></div>
-                <div><span style="color:var(--text3);">Espaço ocioso</span><br><strong style="color:${pctOcioso>40?'#b45309':'#15803d'}">${ociosidade.toFixed(0)} kg (${pctOcioso.toFixed(0)}%)</strong></div>
-                <div><span style="color:var(--text3);">Dens. mín. recomendada*</span><br><strong style="color:${densMinColor}">${densMinRecom.toFixed(1)} kg/m³</strong></div>
-                ${melhorGPD !== null ? `<div><span style="color:var(--text3);">Melhor GPD real observado</span><br><strong style="color:var(--blue)">${melhorGPD.toFixed(2)} g/dia @ ${melhorDens?.toFixed(1)} kg/m³</strong></div>` : ''}
-                ${peixesIdeal > 0 ? `<div><span style="color:var(--text3);">Peixes p/ dens. mín. ideal</span><br><strong>≥ ${peixesIdeal.toLocaleString('pt-BR')} peixes</strong></div>` : ''}
+        historicoHTML = `
+        <div style="background:var(--surf);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:12px;">
+            <div style="font-size:.72rem;font-weight:800;color:var(--blue);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">📋 BIOMETRIAS — DESEMPENHO REAL</div>
+            <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:.7rem;min-width:${temAmbiente ? 560 : 470}px;">
+                <thead><tr style="background:var(--surf3);font-size:.63rem;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);white-space:nowrap;">
+                    <th style="padding:7px 4px;text-align:left;">Data</th><th style="padding:7px 4px;">Tanque</th>
+                    <th style="padding:7px 4px;">Peso</th><th style="padding:7px 4px;">Biomassa</th><th style="padding:7px 4px;">Dens.</th>
+                    <th style="padding:7px 4px;color:var(--blue);">GPD real</th><th style="padding:7px 4px;">GPD teór.</th>
+                    <th style="padding:7px 4px;color:var(--blue);">CA real</th>
+                    ${temAmbiente ? '<th style="padding:7px 4px;">🌡️ Temp</th><th style="padding:7px 4px;">💧 O₂</th>' : ''}
+                </tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
             </div>
-            ${alertaOcioso ? `<div style="margin-top:8px;font-size:.75rem;color:var(--amber);font-weight:700;">⚠️ Densidade atual (${densAtual.toFixed(1)} kg/m³) abaixo da mínima recomendada pelo desempenho real. Tanque subutilizado — considere aumentar o estoque para ${densMinRecom.toFixed(0)}–${(densMinRecom*1.5).toFixed(0)} kg/m³.</div>` : `<div style="margin-top:6px;font-size:.72rem;color:var(--green);">✅ Densidade dentro do intervalo ideal pelo histórico de desempenho.</div>`}
-            <div style="font-size:.62rem;color:var(--text3);margin-top:4px;">*Estimativa baseada em 60% da densidade com melhor GPD real coletado nas biometrias</div>
+            <div style="font-size:.65rem;color:var(--text3);margin-top:6px;">
+                CA real comparada ao seu padrão de 1,6 (menor é melhor); ⚠️ abaixo de 1,0 = conferir ração lançada.
+                Densidade: até 75 confortável · 75–100 atenção · acima de 100 crítica.
+                ${linhas.length > mostrar.length ? `Mostrando as últimas ${mostrar.length} de ${linhas.length} biometrias.` : ''}
+            </div>
         </div>`;
     }
 
+    // ── Tabela de densidade por tanque ─────────────────────────────────────
+    let tanqueRows = porTanque.map(t => {
+        let st = _eficDensStatus(t.dens);
+        return `<tr style="border-bottom:1px solid var(--border);font-size:.74rem;white-space:nowrap;">
+            <td style="padding:6px 4px;font-weight:700;">T${escHtml(String(t.num))}</td>
+            <td style="padding:6px 4px;">${_eficFmt(t.qtd)}</td>
+            <td style="padding:6px 4px;">${t.pesoEstimado ? '~' : ''}${_eficFmt(t.peso)}g</td>
+            <td style="padding:6px 4px;">${_eficFmt(t.biomassa, 1)} kg</td>
+            <td style="padding:6px 4px;">${t.vol > 0 ? _eficFmt(t.vol) + ' m³' : '—'}</td>
+            <td style="padding:6px 4px;color:${st.cor};font-weight:800;">${t.dens != null ? _eficFmt(t.dens, 1) + ' kg/m³' : 'sem volume'} ${st.icone}</td>
+        </tr>`;
+    }).join('');
+
+    let folga75 = volTotal > 0 ? 75 * volTotal - biomassaComVol : null;
+    let folga100 = volTotal > 0 ? 100 * volTotal - biomassaComVol : null;
+    let diasTxt = (d) => d === null ? 'não atinge em 2 anos na projeção' : d === 0 ? 'já está no padrão' : `~${d} dias`;
+
     div.innerHTML = `
-    <!-- Indicador de capacidade -->
-    <div style="background:${supCapColor}18;border:1.5px solid ${supCapColor};border-radius:var(--r-md);padding:12px 14px;margin-bottom:12px;">
-        <div style="font-weight:800;color:${supCapColor};font-size:.88rem;">🏋️ Capacidade de Suporte: ${supCapIcon}</div>
-        <div style="font-size:.78rem;color:var(--text2);margin-top:4px;">${supCapMsg}</div>
-        ${volTotal > 0 ? `<div style="font-size:.7rem;color:var(--text3);margin-top:3px;">Volume total dos tanques: ${volTotal} m³ · Biomassa atual: ${calcularBiomassaTotalLote(lote).toFixed(1)} kg</div>` : '<div style="font-size:.7rem;color:#f59e0b;margin-top:3px;">⚠️ Volume dos tanques não cadastrado — cadastre os tanques com volume para cálculo de densidade.</div>'}
-    </div>
-    ${densMinHTML}
-
-    <!-- Gráfico de cenários -->
-    <div style="background:var(--surf);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:12px;">
-        <div style="font-size:.72rem;font-weight:800;color:var(--blue);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">📈 CENÁRIOS DE CRESCIMENTO (60 dias) — projeção com impacto de densidade</div>
-        <div id="eficChartBox" style="width:100%;"></div>
-        <div style="font-size:.65rem;color:var(--text3);margin-top:6px;">
-            🟢 Verde: 50% dos peixes atuais · 🔵 Azul: cenário atual · 🔴 Vermelho: 150% dos peixes · 🟣 Roxo tracejado: densidade (kg/m³) · 🟡 Linha limite: 150 kg/m³
+    <div style="background:${stMedia.cor}18;border:1.5px solid ${stMedia.cor};border-radius:var(--r-md);padding:12px 14px;margin-bottom:12px;">
+        <div style="font-weight:800;color:${stMedia.cor};font-size:.88rem;">🏋️ Densidade média do lote: ${stMedia.icone} ${stMedia.rotulo}${densMedia != null ? ' — ' + _eficFmt(densMedia, 1) + ' kg/m³' : ''}</div>
+        <div style="font-size:.78rem;color:var(--text2);margin-top:4px;">
+            ${qtdAtual > 0
+                ? `${_eficFmt(qtdAtual)} peixes · peso médio ${_eficFmt(pesoAtual)}g · biomassa ${_eficFmt(biomassaTotal, 1)} kg em ${porTanque.length} tanque(s)${volTotal > 0 ? ' · volume ' + _eficFmt(volTotal) + ' m³' : ''}.`
+                : 'Sem peixe ativo neste lote — projeção e densidade atuais não se aplicam.'}
+            ${pior && stPior.rotulo !== stMedia.rotulo ? `<br>⚠️ A média esconde o pior tanque: <strong>T${escHtml(String(pior.num))} com ${_eficFmt(pior.dens, 1)} kg/m³ (${stPior.icone} ${stPior.rotulo})</strong>.` : ''}
+            ${folga75 !== null ? `<br>Folga até o confortável (75 kg/m³): <strong>${folga75 >= 0 ? _eficFmt(folga75) + ' kg' : 'passou ' + _eficFmt(-folga75) + ' kg'}</strong> · até o limite (100 kg/m³): <strong>${folga100 >= 0 ? _eficFmt(folga100) + ' kg' : 'passou ' + _eficFmt(-folga100) + ' kg'}</strong>.` : ''}
+            ${semVol.length ? `<br>⚠️ Sem volume cadastrado: ${semVol.map(t => 'T' + escHtml(String(t.num))).join(', ')} — fora da densidade média.` : ''}
         </div>
+        <div style="font-size:.68rem;color:var(--text3);margin-top:3px;">Critério tanque-rede: até 75 kg/m³ confortável · 75–100 atenção · acima de 100 crítica.</div>
     </div>
 
-    <!-- Histórico de biometrias com KPIs reais -->
-    ${bios.length > 0 ? `
+    ${porTanque.length ? `
     <div style="background:var(--surf);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:12px;">
-        <div style="font-size:.72rem;font-weight:800;color:var(--blue);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">📋 HISTÓRICO DE BIOMETRIAS COM DESEMPENHO REAL</div>
+        <div style="font-size:.72rem;font-weight:800;color:var(--blue);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">🐟 DENSIDADE POR TANQUE (maior primeiro)</div>
         <div style="overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;font-size:.7rem;min-width:560px;">
-            <thead>
-            <tr style="background:var(--surf3);font-size:.63rem;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);">
-                <th style="padding:7px 4px;text-align:left;">Data</th>
-                <th style="padding:7px 4px;">Tanque</th>
-                <th style="padding:7px 4px;">Peso</th>
-                <th style="padding:7px 4px;">Biomassa</th>
-                <th style="padding:7px 4px;">Dens.</th>
-                <th style="padding:7px 4px;color:var(--blue);">GPD Real</th>
-                <th style="padding:7px 4px;color:var(--text3);">GPD Teór.</th>
-                <th style="padding:7px 4px;color:var(--blue);">CA Real</th>
-                <th style="padding:7px 4px;color:var(--text3);">CA Teór.</th>
-                <th style="padding:7px 4px;">🌡️ Temp</th>
-                <th style="padding:7px 4px;">💧 O₂</th>
-            </tr>
-            </thead>
-            <tbody>${historicoRows}</tbody>
+        <table style="width:100%;border-collapse:collapse;min-width:430px;">
+            <thead><tr style="background:var(--surf3);font-size:.63rem;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);white-space:nowrap;">
+                <th style="padding:7px 4px;text-align:left;">Tanque</th><th style="padding:7px 4px;">Peixes</th>
+                <th style="padding:7px 4px;">Peso médio</th><th style="padding:7px 4px;">Biomassa</th>
+                <th style="padding:7px 4px;">Volume</th><th style="padding:7px 4px;">Densidade</th>
+            </tr></thead>
+            <tbody>${tanqueRows}</tbody>
         </table>
         </div>
-        <div style="font-size:.65rem;color:var(--text3);margin-top:6px;">⚠️ dens↑ gpd↓ = correlação entre aumento de densidade e queda no GPD real detectada nesse intervalo</div>
-    </div>` : '<div style="color:var(--text3);font-size:.78rem;padding:8px;">Nenhuma biometria registrada para este lote ainda.</div>'}
+    </div>` : ''}
 
-    <!-- Resumo de eficiência -->
-    <div id="eficResumo" style="margin-top:4px;"></div>`;
+    ${temProjecao ? `
+    <div style="background:var(--surf);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:12px;">
+        <div style="font-size:.72rem;font-weight:800;color:var(--blue);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">📈 CENÁRIOS DE CRESCIMENTO (60 dias)</div>
+        <div id="eficChartBox" style="width:100%;"></div>
+        <div style="font-size:.68rem;color:var(--text3);margin-top:6px;">
+            🟢 50% dos peixes · 🔵 atual · 🔴 150% dos peixes — mesmo volume, com penalidade de crescimento acima de 75 kg/m³.
+            Projeção sem mortalidade, venda nem classificação.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:.76rem;">
+            <div style="background:var(--surf3);border-radius:var(--r-md);padding:9px 10px;"><span style="color:var(--text3);">Peso em 60 dias (atual)</span><br><strong style="white-space:nowrap;">${_eficFmt(simAtual.peso60)}g</strong>${simAtual.dens60 != null ? ` · dens. <strong style="white-space:nowrap;color:${_eficDensStatus(simAtual.dens60).cor};">${_eficFmt(simAtual.dens60, 1)} kg/m³</strong>` : ''}</div>
+            <div style="background:var(--surf3);border-radius:var(--r-md);padding:9px 10px;"><span style="color:var(--text3);">Ração estimada em 60 dias</span><br><strong style="white-space:nowrap;">${_eficFmt(simAtual.racao60)} kg</strong> <span style="color:var(--text3);">(CA 1,6)</span></div>
+            <div style="background:var(--surf3);border-radius:var(--r-md);padding:9px 10px;"><span style="color:var(--text3);">Até 1,4 kg (padrão de venda)</span><br><strong style="white-space:nowrap;">${diasTxt(simAtual.dia140)}</strong></div>
+            <div style="background:var(--surf3);border-radius:var(--r-md);padding:9px 10px;"><span style="color:var(--text3);">Até 1,5 kg</span><br><strong style="white-space:nowrap;">${diasTxt(simAtual.dia150)}</strong></div>
+        </div>
+    </div>` : ''}
 
-    // Renderizar gráfico — SVG puro (o canvas não se dimensionava dentro do
-    // painel de relatórios, que tem rolagem própria)
+    ${historicoHTML || '<div style="color:var(--text3);font-size:.78rem;padding:8px;">Nenhuma biometria registrada para este lote ainda.</div>'}`;
+
     const _boxEfic = document.getElementById('eficChartBox');
-    if (_boxEfic) {
-        // Apenas as curvas de peso (eixo principal) — densidade e limite de
-        // suporte já aparecem nos cartões e na tabela abaixo.
-        const _seriesPeso = datasets
-            .filter(ds => ds.yAxisID !== 'y1')
-            .map(ds => ({
-                nome: ds.label,
-                cor: ds.borderColor,
-                pontos: (ds.data || []).map((v, i) => ({ x: labelsDias[i] || '', y: +v || 0 }))
-                                       .filter(p => p.x !== '')
-            }));
-        _boxEfic.innerHTML = relLinhasSVG(_seriesPeso, {
+    if (_boxEfic && cenarios.length) {
+        const _series = cenarios.map(c => ({
+            nome: c.label, cor: c.cor,
+            pontos: c.sim.pesos.map((v, i) => ({ x: 'Dia ' + i, y: v }))
+        }));
+        _boxEfic.innerHTML = relLinhasSVG(_series, {
             altura: 280, iniciarZero: true, sufixo: ' g', tituloY: 'Peso médio (g)'
         });
     }

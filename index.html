@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4967,9 +4967,15 @@ function saveData(key, data) {
 }
 function _verificarStorageUso() {
     try {
+        // v61: contar chave + valor, sem multiplicar por 2. Os dados sao
+        // JSON quase todo ASCII; o *2 dobrava a conta e mostrava "141%
+        // cheio" com o app salvando normalmente. Limite realista do
+        // localStorage: ~5 MB. Percentual travado em 100% — acima disso
+        // e so numero enganoso, o aviso ja diz que esta cheio.
+        const LIMITE_STORAGE = 5 * 1024 * 1024;
         let total = 0;
-        for (const k of Object.keys(localStorage)) total += (localStorage.getItem(k)||'').length * 2;
-        const pct = (total / (5*1024*1024)) * 100;
+        for (const k of Object.keys(localStorage)) total += k.length + (localStorage.getItem(k)||'').length;
+        const pct = Math.min(100, (total / LIMITE_STORAGE) * 100);
         // v53: dispensa do alerta fica gravada por 7 dias; antes a trava era
         // só em memória e o aviso de backup/limpeza voltava a cada abertura.
         let _alertaDispensado = false;
@@ -21996,6 +22002,7 @@ var _sbNoop = { from: function(){ return { upsert: async function(){}, select: a
 // ═══════════════════════════════════════════════════════════════
 
 function _mostrarAlertaStorage(pct) {
+    pct = Math.min(100, Math.max(0, +pct || 0)); // v61: nunca exibir acima de 100%
     let ex = document.getElementById('_storageAlerta');
     if (ex) ex.remove();
     const div = document.createElement('div');

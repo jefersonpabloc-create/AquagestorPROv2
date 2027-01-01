@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4273,6 +4273,24 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         <div style="display:flex;gap:8px;margin-top:8px;">
           <button onclick="salvarBaixaReceberAvulso()" id="btnSalvarBaixaAvulso" class="btn-success" style="flex:1;">✅ Confirmar baixa</button>
           <button onclick="fecharBaixaReceberAvulso()" class="btn-outline btn-sm">✕</button>
+        </div>
+      </div>
+    </div>
+    <div id="formEditarReceberAvulso" class="form-collapse">
+      <div class="card" style="border-left:3px solid var(--amber);margin-top:4px;">
+        <div class="card-title" id="editarAvulsoTitulo">📊 Parcelar / juros</div>
+        <input type="hidden" id="editarAvulsoId">
+        <div class="avulso-grid">
+          <div class="field"><label>Valor total / principal (R$)</label><input id="edValor" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewEditarAvulso()"></div>
+          <div class="field"><label>Quantas parcelas vai pagar</label><input type="number" id="edParcelas" placeholder="ex: 12" min="1" inputmode="numeric" oninput="atualizarPreviewEditarAvulso()"></div>
+          <div class="field"><label>Taxa de juros (% ao mês)</label><input type="number" id="edJuros" placeholder="ex: 1,5" step="0.01" inputmode="decimal" oninput="atualizarPreviewEditarAvulso()">
+            <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.78rem;cursor:pointer;"><input type="checkbox" id="edJurosAtivo" checked onchange="atualizarPreviewEditarAvulso()"> 📊 Juros ativado</label>
+          </div>
+        </div>
+        <div id="edPreview" style="font-size:.82rem;margin:6px 0;"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button onclick="salvarEditarReceberAvulso()" class="btn-success" style="flex:1;">✅ Aplicar parcelamento</button>
+          <button onclick="fecharEditarReceberAvulso()" class="btn-outline btn-sm">✕</button>
         </div>
       </div>
     </div>
@@ -18784,6 +18802,61 @@ function alternarJurosReceberAvulso(id) {
         ? `📊 Juros ativados (${r.juros}% ao mês): parcela de ${fmtR$(_valorParcelaAvulso(r))} · faltam ${fmtR$(saldo)}.`
         : `📊 Juros desativados: parcela de ${fmtR$(_valorParcelaAvulso(r))} (só principal) · faltam ${fmtR$(saldo)}.`);
 }
+function abrirEditarReceberAvulso(id) {
+    const r = loadReceberAvulso().find(x => String(x.id) === String(id));
+    if (!r) return;
+    document.getElementById('editarAvulsoId').value = r.id;
+    document.getElementById('editarAvulsoTitulo').textContent = `📊 Parcelar / juros — ${r.devedor}`;
+    document.getElementById('edValor').value = _fmtValorInputAvulso(+r.valorTotal || 0);
+    document.getElementById('edParcelas').value = _nParcelasAvulso(r) > 1 ? _nParcelasAvulso(r) : '';
+    document.getElementById('edJuros').value = (+r.juros || 0) > 0 ? String(r.juros).replace('.', ',') : '';
+    document.getElementById('edJurosAtivo').checked = r.jurosAtivo !== false;
+    atualizarPreviewEditarAvulso();
+    const form = document.getElementById('formEditarReceberAvulso');
+    form?.classList.add('open');
+    form?.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function fecharEditarReceberAvulso() {
+    document.getElementById('formEditarReceberAvulso')?.classList.remove('open');
+}
+function atualizarPreviewEditarAvulso() {
+    const el = document.getElementById('edPreview');
+    if (!el) return;
+    const valor = _parseValorAvulso(document.getElementById('edValor')?.value);
+    const n = parseInt(document.getElementById('edParcelas')?.value) || 0;
+    const juros = _parseValorAvulso(document.getElementById('edJuros')?.value);
+    const ativo = document.getElementById('edJurosAtivo')?.checked !== false;
+    if (!(valor > 0) || !(n > 0)) { el.innerHTML = 'Informe o valor e quantas parcelas para ver o valor da parcela.'; return; }
+    const parc = _parcelaAvulso(valor, n, ativo ? juros : 0);
+    const totalJuros = Math.max(0, parc * n - valor);
+    el.innerHTML = `💰 Parcela: <strong>${fmtR$(parc)}</strong> x${n}`
+        + (ativo && juros > 0
+            ? ` <span style="color:var(--text3);">(principal ${fmtR$(valor/n)} + juros ${fmtR$(Math.max(0, parc - valor/n))}/mês · juros no total ${fmtR$(totalJuros)} · total a receber ${fmtR$(parc*n)})</span>`
+            : ` <span style="color:var(--text3);">(sem juros · total a receber ${fmtR$(valor)})</span>`);
+}
+function salvarEditarReceberAvulso() {
+    const id = document.getElementById('editarAvulsoId')?.value;
+    const lista = loadReceberAvulso();
+    const r = lista.find(x => String(x.id) === String(id));
+    if (!r) { showMessage('Cadastro não encontrado.', true); return; }
+    const valor = Math.round(_parseValorAvulso(document.getElementById('edValor')?.value) * 100) / 100;
+    const n = Math.max(1, parseInt(document.getElementById('edParcelas')?.value) || 1);
+    const juros = Math.round(_parseValorAvulso(document.getElementById('edJuros')?.value) * 100) / 100;
+    const ativo = document.getElementById('edJurosAtivo')?.checked !== false;
+    if (!(valor > 0)) { showMessage('Informe o valor total.', true); return; }
+    r.valorTotal = valor;
+    r.nparcelas = n;
+    r.juros = juros;
+    r.jurosAtivo = ativo;
+    saveReceberAvulso(lista);
+    fecharEditarReceberAvulso();
+    _refreshReceberAvulso();
+    showMessage(`📊 ${r.devedor}: ${n}x de ${fmtR$(_valorParcelaAvulso(r))}${ativo && juros > 0 ? ` com juros de ${juros}% ao mês` : ' sem juros'} · faltam ${fmtR$(_saldoReceberAvulso(r))}.`);
+}
+window.abrirEditarReceberAvulso = abrirEditarReceberAvulso;
+window.fecharEditarReceberAvulso = fecharEditarReceberAvulso;
+window.atualizarPreviewEditarAvulso = atualizarPreviewEditarAvulso;
+window.salvarEditarReceberAvulso = salvarEditarReceberAvulso;
 window.alternarJurosReceberAvulso = alternarJurosReceberAvulso;
 window.atualizarPreviewReceberAvulso = atualizarPreviewReceberAvulso;
 function _saldoReceberAvulso(r) { return Math.max(0, Math.round((_totalComJurosAvulso(r) - _recebidoAvulso(r))*100)/100); }
@@ -18892,6 +18965,7 @@ function renderReceberAvulso() {
             ${baixas}
             <div class="avulso-acoes">
                 ${quitado?'':`<button class="btn-success btn-sm" onclick="abrirBaixaReceberAvulso('${escJsAttr(r.id)}')">✅ Baixar</button>`}
+                ${!quitado?`<button class="btn-outline btn-sm" onclick="abrirEditarReceberAvulso('${escJsAttr(r.id)}')">📊 Parcelar / juros</button>`:''}
                 ${(!quitado && (+r.juros||0)>0)?`<button class="btn-outline btn-sm" onclick="alternarJurosReceberAvulso('${escJsAttr(r.id)}')">${_jurosAtivoAvulso(r)?'📊 Desativar juros':'📊 Ativar juros'}</button>`:''}
                 <button class="btn-outline btn-sm" onclick="excluirReceberAvulso('${escJsAttr(r.id)}')">🗑️ Excluir cadastro</button>
             </div>

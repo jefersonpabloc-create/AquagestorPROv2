@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15324,6 +15324,18 @@ function renderEficienciaLote() {
         { label: `${_eficFmt(Math.round(qtdAtual * 1.5))} peixes (150%)`, qtd: Math.round(qtdAtual * 1.5), cor: '#c2410c', dash: [6, 3] }
     ].map(c => ({ ...c, sim: simular(c.qtd, 730) })) : [];
     let simAtual = cenarios.length ? cenarios[1].sim : null;
+    // v62: faixas G/M/P a partir da média — cabeça 25% acima, P 30% abaixo
+    function _diasAte1400(pesoIni) {
+        let peso = pesoIni;
+        if (peso >= 1400) return 0;
+        for (let d = 1; d <= 730; d++) { peso += obterGPD(peso); if (peso >= 1400) return d; }
+        return null;
+    }
+    let simFaixas = temProjecao ? {
+        G: _diasAte1400(pesoAtual * 1.25),
+        M: _diasAte1400(pesoAtual),
+        P: _diasAte1400(pesoAtual * 0.7)
+    } : { G: null, M: null, P: null };
 
     // ── Histórico de biometrias ────────────────────────────────────────────
     let historicoHTML = '';
@@ -15437,7 +15449,7 @@ function renderEficienciaLote() {
         <div id="eficChartBox" style="width:100%;"></div>
         <div style="font-size:.68rem;color:var(--text3);margin-top:6px;">
             🟢 50% dos peixes · 🔵 atual · 🔴 150% dos peixes — mesmo volume, com penalidade de crescimento acima de 75 kg/m³.
-            Projeção sem mortalidade, venda nem classificação.
+            Projeção sem mortalidade nem venda. Dias até 1,4 kg por faixa das classificações (G ~35–40% do lote chega primeiro, M ~35–40% depois, P ~25–30% por último): <strong>G ${diasTxt(simFaixas.G)}</strong> · <strong>M ${diasTxt(simFaixas.M)}</strong> · <strong>P ${diasTxt(simFaixas.P)}</strong>.
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:.76rem;">
             <div style="background:var(--surf3);border-radius:var(--r-md);padding:9px 10px;"><span style="color:var(--text3);">Peso em 60 dias (atual)</span><br><strong style="white-space:nowrap;">${_eficFmt(simAtual.peso60)}g</strong>${simAtual.dens60 != null ? ` · dens. <strong style="white-space:nowrap;color:${_eficDensStatus(simAtual.dens60).cor};">${_eficFmt(simAtual.dens60, 1)} kg/m³</strong>` : ''}</div>
@@ -20730,11 +20742,17 @@ function salvarCapital2() {
 //  • Cada tanque cresce pela curva de GPD do próprio app (obterGPD),
 //    em passos mensais de 30 dias, a partir do peso médio exibido
 //    (_pesoMedioExibidoTanque: última biometria ou último peso médio).
-//  • Despesca gradual conforme o peso médio entra na faixa de venda:
-//    800–949 g despesca 25% do restante/mês; 950–1.099 g, 40%;
-//    1.100–1.299 g, 60%; ≥1.300 g, 100%. O restante diminui a cada
-//    mês, então a biomassa NUNCA é contada duas vezes: o total
-//    projetado ≈ biomassa final esperada dos lotes atuais.
+//  • v62 (realidade dele, 01/01/2027): ele faz 3 classificações por
+//    lote (mais uma se precisar). Cada tanque entra como uma faixa e,
+//    ao cruzar ~150 g, ~500 g e ~1.000 g, a faixa se separa como na
+//    classificação real: 60% cabeça (peso ×1,25) e 40% resto
+//    (peso ×0,625), preservando a biomassa — é isso que abre a
+//    defasagem G → M → P (G ~35–40%, M ~35–40%, P ~25–30% do lote).
+//  • Despesca só a partir de 1.000 g, com prioridade ao padrão dele
+//    de 1,4–1,5 kg: 1.000–1.199 g sai 10%/mês (peixe menor que
+//    acontece), 1.200–1.399 g sai 30%/mês, ≥1.400 g sai 70%/mês —
+//    a cauda do tanque nunca sai toda num mês só. O restante diminui
+//    a cada mês, então a biomassa NUNCA é contada duas vezes.
 //  • Mortalidade leve de 0,5%/mês sobre o restante (conservador).
 //  • Meta de referência: 8.000 kg/mês (linha vermelha tracejada).
 const _PROJ_META_KG = 8000;
@@ -20769,26 +20787,42 @@ function _projecaoProducao(vendas, lotes, hoje) {
         const dt = new Date(hoje.getFullYear(), hoje.getMonth() + i, 1);
         futuro.push({ ano: dt.getFullYear(), mes: dt.getMonth(), rotulo: rotulo(dt), kg: 0 });
     }
-    const fracaoDespesca = peso => peso >= 1300 ? 1 : peso >= 1100 ? 0.6 : peso >= 950 ? 0.4 : peso >= 800 ? 0.25 : 0;
+    const fracaoDespesca = peso => peso >= 1400 ? 0.7 : peso >= 1200 ? 0.3 : peso >= 1000 ? 0.1 : 0;
+    const _LIMIARES_CLASSIF = [150, 500, 1000]; // as 3 classificações dele
     (lotes || []).forEach(lote => {
         (lote.tanques || []).forEach(tanque => {
-            let qtd = +tanque.qtdPeixes || 0;
-            if (qtd <= 0 || tanque.despescado) return;
-            let peso = (typeof _pesoMedioExibidoTanque === 'function')
+            let qtd0 = +tanque.qtdPeixes || 0;
+            if (qtd0 <= 0 || tanque.despescado) return;
+            let peso0 = (typeof _pesoMedioExibidoTanque === 'function')
                 ? _pesoMedioExibidoTanque(lote, tanque)
                 : (tanque.ultimoPesoMedio || lote.pesoMedioAlevino || 5);
-            peso = +peso || 5;
-            for (let i = 0; i < futuro.length && qtd > 0.5; i++) {
-                // cresce 30 dias pela curva do app, depois despesca a fração do mês
-                const gpd = (typeof obterGPD === 'function') ? obterGPD(peso) : Math.max(0.1, peso * 0.01);
-                peso += gpd * 30;
-                qtd *= 0.995; // mortalidade leve 0,5%/mês
-                const frac = fracaoDespesca(peso);
-                if (frac > 0) {
-                    const colhidos = qtd * frac;
-                    futuro[i].kg += colhidos * peso / 1000;
-                    qtd -= colhidos;
-                }
+            peso0 = +peso0 || 5;
+            // faixa = {qtd, peso, classif: quantos limiares já cruzou}
+            let faixas = [{ qtd: qtd0, peso: peso0,
+                classif: _LIMIARES_CLASSIF.filter(l => peso0 >= l).length }];
+            for (let i = 0; i < futuro.length; i++) {
+                const novas = [];
+                faixas.forEach(f => {
+                    if (f.qtd <= 0.5) return;
+                    const gpd = (typeof obterGPD === 'function') ? obterGPD(f.peso) : Math.max(0.1, f.peso * 0.01);
+                    f.peso += gpd * 30;
+                    f.qtd *= 0.995; // mortalidade leve 0,5%/mês
+                    // classificação futura: separa cabeça (60%) do resto (40%)
+                    while (f.classif < _LIMIARES_CLASSIF.length && f.peso >= _LIMIARES_CLASSIF[f.classif]) {
+                        f.classif++;
+                        novas.push({ qtd: f.qtd * 0.4, peso: f.peso * 0.625, classif: f.classif });
+                        f.qtd *= 0.6; f.peso *= 1.25;
+                    }
+                    const frac = fracaoDespesca(f.peso);
+                    if (frac > 0) {
+                        const colhidos = f.qtd * frac;
+                        futuro[i].kg += colhidos * f.peso / 1000;
+                        f.qtd -= colhidos;
+                    }
+                    novas.push(f);
+                });
+                faixas = novas;
+                if (!faixas.some(f => f.qtd > 0.5)) break;
             }
         });
     });
@@ -20839,7 +20873,7 @@ function _renderProjecaoProducao(sufixo) {
         tab.innerHTML = `<div class="card"><div class="card-title">📋 MÊS A MÊS</div>`
             + dados.passado.map(m => linha(m, m.atual ? 'vendido (parcial)' : 'vendido', '#22c55e')).join('')
             + dados.futuro.map(m => linha(m, 'peixe ficando pronto', '#f59e0b')).join('')
-            + `<small style="display:block;margin-top:8px;opacity:.75;">⚠️ A projeção usa só os lotes atuais, crescendo pela curva do app, com despesca gradual a partir de 800 g. Povoamentos futuros não entram — sem povoar todo mês, o fim do gráfico cai. É estimativa para planejar, não venda garantida.</small></div>`;
+            + `<small style="display:block;margin-top:8px;opacity:.75;">⚠️ A projeção usa só os lotes atuais, crescendo pela curva do app e se separando nas suas 3 classificações (cabeça ~60% × resto ~40% em cada uma), com despesca a partir de 1.000 g e prioridade ao padrão de 1,4–1,5 kg — a cauda de cada tanque não sai toda num mês só. Povoamentos futuros não entram — sem povoar todo mês, o fim do gráfico cai. É estimativa para planejar, não venda garantida.</small></div>`;
     }
 }
 window._projecaoProducao = _projecaoProducao;

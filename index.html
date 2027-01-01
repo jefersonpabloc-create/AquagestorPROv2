@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v64: divida com parcelamento e juros completos — previa ja calcula parcela com juros (Price), botao ativar/desativar juros no cadastro e em cada divida (recalcula parcelas em aberto pelo principal), modal de pagamento mostra principal + juros = total | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4208,7 +4208,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         <div class="card-title">⏳ Novo a receber avulso</div>
         <div class="avulso-grid">
           <div class="field"><label>Quem deve *</label><input type="text" id="raDevedor" placeholder="ex: Acácio Júnior"></div>
-          <div class="field"><label>Valor total (R$) *</label><input id="raValor" placeholder="ex: 5.387,17" inputmode="decimal" autocomplete="off"></div>
+          <div class="field"><label>Valor total (R$) *</label><input id="raValor" placeholder="ex: 5.387,17" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewReceberAvulso()"></div>
           <div class="field" style="grid-column:1/-1;"><label>Descrição</label><input type="text" id="raDescricao" placeholder="ex: Venda de alevinos"></div>
           <div class="field"><label>Vai pagar em</label>
             <select id="raFormaEsperada" style="height:44px;">
@@ -4217,7 +4217,12 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
             </select>
           </div>
           <div class="field"><label>Data</label><input type="date" id="raData"></div>
+          <div class="field"><label>Parcelamento (nº de parcelas)</label><input type="number" id="raParcelas" placeholder="ex: 12" min="1" inputmode="numeric" oninput="atualizarPreviewReceberAvulso()"></div>
+          <div class="field"><label>Juros (% ao mês)</label><input type="number" id="raJuros" placeholder="ex: 1,5" step="0.01" inputmode="decimal" oninput="atualizarPreviewReceberAvulso()">
+            <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.78rem;cursor:pointer;"><input type="checkbox" id="raJurosAtivo" checked onchange="atualizarPreviewReceberAvulso()"> 📊 Juros ativado</label>
+          </div>
         </div>
+        <div id="raPreview" style="font-size:.78rem;color:var(--text3);margin:6px 0;display:none;"></div>
         <div style="display:flex;gap:8px;margin-top:8px;">
           <button onclick="salvarReceberAvulso()" id="btnSalvarReceberAvulso" class="btn-success" style="flex:1;">⏳ Cadastrar a receber</button>
           <button onclick="toggleFormReceberAvulso()" class="btn-outline btn-sm">✕</button>
@@ -18239,7 +18244,7 @@ function _saldoDivida(d){ const ps=_parcelasArr(d); if(ps.length) return ps.filt
 // v33: valor da parcela se antecipada hoje (desconto dos juros pela taxa da
 // divida, % a.m.). Vencida ou vencendo hoje = valor cheio.
 function _valorAntecipacaoParcela(d,p){
-  const valor=+p?.valor||0; const i=(d && d.jurosAtivo===false)?0:(+d?.juros||0)/100;
+  const valor=+p?.valor||0; const i=(+d?.juros||0)/100;
   if(!(i>0) || !p?.vencimento) return valor;
   const hoje=new Date(); hoje.setHours(0,0,0,0);
   const venc=new Date(p.vencimento+'T12:00:00');
@@ -18725,7 +18730,63 @@ function loadReceberAvulso() {
 }
 function saveReceberAvulso(t) { saveData('receberAvulso', t); }
 function _recebidoAvulso(r) { return (r.baixas||[]).reduce((s,b)=>s+(+b.valor||0),0); }
-function _saldoReceberAvulso(r) { return Math.max(0, Math.round(((+r.valorTotal||0) - _recebidoAvulso(r))*100)/100); }
+// v65: parcelamento + juros mensal no a receber avulso. valorTotal é o
+// principal; com juros ativado, o total a receber é parcela x nº de
+// parcelas (Price). Desativado, volta ao principal. Baixa abate só o
+// valor recebido e o restante fica para o próximo mês.
+function _jurosAtivoAvulso(r) { return r && r.jurosAtivo !== false && (+r.juros || 0) > 0; }
+function _parcelaAvulso(principal, n, jurosPct) {
+    const i = (+jurosPct || 0) / 100;
+    if (!(principal > 0) || !(n > 0)) return 0;
+    return i > 0 ? principal * i / (1 - Math.pow(1 + i, -n)) : principal / n;
+}
+function _nParcelasAvulso(r) { return Math.max(1, parseInt(r && r.nparcelas) || 1); }
+function _totalComJurosAvulso(r) {
+    const principal = +r.valorTotal || 0;
+    if (!_jurosAtivoAvulso(r)) return principal;
+    const n = _nParcelasAvulso(r);
+    return Math.round(_parcelaAvulso(principal, n, r.juros) * n * 100) / 100;
+}
+function _parcelasRestantesAvulso(r) {
+    return Math.max(1, _nParcelasAvulso(r) - (r.baixas || []).length);
+}
+function _valorParcelaAvulso(r) {
+    const saldo = _saldoReceberAvulso(r);
+    if (!(saldo > 0)) return 0;
+    return Math.round((saldo / _parcelasRestantesAvulso(r)) * 100) / 100;
+}
+function atualizarPreviewReceberAvulso() {
+    const el = document.getElementById('raPreview');
+    if (!el) return;
+    const valor = _parseValorAvulso(document.getElementById('raValor')?.value);
+    const n = parseInt(document.getElementById('raParcelas')?.value) || 0;
+    const juros = _parseValorAvulso(document.getElementById('raJuros')?.value);
+    const ativo = document.getElementById('raJurosAtivo')?.checked !== false;
+    if (!(valor > 0) || !(n > 0)) { el.style.display = 'none'; return; }
+    const parc = _parcelaAvulso(valor, n, ativo ? juros : 0);
+    const totalJuros = Math.max(0, parc * n - valor);
+    el.style.display = 'block';
+    el.innerHTML = `💰 Parcela: <strong>${fmtR$(parc)}</strong> x${n}`
+        + (ativo && juros > 0
+            ? ` <span>(principal ${fmtR$(valor/n)} + juros ${fmtR$(Math.max(0, parc - valor/n))}/mês · juros no total ${fmtR$(totalJuros)} · total a receber ${fmtR$(parc*n)})</span>`
+            : ` <span>(sem juros · total a receber ${fmtR$(valor)})</span>`);
+}
+function alternarJurosReceberAvulso(id) {
+    const lista = loadReceberAvulso();
+    const r = lista.find(x => String(x.id) === String(id));
+    if (!r) return;
+    if (!((+r.juros || 0) > 0)) { showMessage('Este a receber não tem taxa de juros cadastrada. Cadastre informando os juros (% ao mês) para ativar.', true); return; }
+    r.jurosAtivo = !_jurosAtivoAvulso(r);
+    saveReceberAvulso(lista);
+    _refreshReceberAvulso();
+    const saldo = _saldoReceberAvulso(r);
+    showMessage(r.jurosAtivo
+        ? `📊 Juros ativados (${r.juros}% ao mês): parcela de ${fmtR$(_valorParcelaAvulso(r))} · faltam ${fmtR$(saldo)}.`
+        : `📊 Juros desativados: parcela de ${fmtR$(_valorParcelaAvulso(r))} (só principal) · faltam ${fmtR$(saldo)}.`);
+}
+window.alternarJurosReceberAvulso = alternarJurosReceberAvulso;
+window.atualizarPreviewReceberAvulso = atualizarPreviewReceberAvulso;
+function _saldoReceberAvulso(r) { return Math.max(0, Math.round((_totalComJurosAvulso(r) - _recebidoAvulso(r))*100)/100); }
 function _totalReceberAvulso() { return loadReceberAvulso().reduce((s,r)=>s+_saldoReceberAvulso(r),0); }
 function _qtdReceberAvulsoAberto() { return loadReceberAvulso().filter(r=>_saldoReceberAvulso(r)>0.005).length; }
 function _parseValorAvulso(v) {
@@ -18757,6 +18818,9 @@ function salvarReceberAvulso() {
     const valorTotal = Math.round(_parseValorAvulso(document.getElementById('raValor')?.value)*100)/100;
     const descricao = (document.getElementById('raDescricao')?.value || '').trim();
     const formaEsperada = document.getElementById('raFormaEsperada')?.value === 'racao' ? 'racao' : 'dinheiro';
+    const nparcelas = Math.max(1, parseInt(document.getElementById('raParcelas')?.value) || 1);
+    const juros = Math.round(_parseValorAvulso(document.getElementById('raJuros')?.value) * 100) / 100;
+    const jurosAtivo = document.getElementById('raJurosAtivo')?.checked !== false;
     const data = document.getElementById('raData')?.value || _hojeLocalISO();
     if (!devedor) { showMessage('Informe quem deve.', true); return; }
     if (!(valorTotal > 0)) { showMessage('Informe o valor total a receber.', true); return; }
@@ -18767,11 +18831,12 @@ function salvarReceberAvulso() {
         const lista = loadReceberAvulso();
         lista.push({
             id: 'rav_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
-            devedor, valorTotal, descricao, formaEsperada, data,
+            devedor, valorTotal, descricao, formaEsperada, data, nparcelas, juros, jurosAtivo,
             baixas: [], criadoEm: new Date().toISOString()
         });
         saveReceberAvulso(lista);
-        ['raDevedor','raValor','raDescricao'].forEach(id => { const e=document.getElementById(id); if(e) e.value=''; });
+        ['raDevedor','raValor','raDescricao','raParcelas','raJuros'].forEach(id => { const e=document.getElementById(id); if(e) e.value=''; });
+        const _pv = document.getElementById('raPreview'); if (_pv) _pv.style.display = 'none';
         document.getElementById('formReceberAvulso')?.classList.remove('open');
         _refreshReceberAvulso();
         showMessage(`✅ A receber cadastrado: ${devedor} · ${fmtR$(valorTotal)}${formaEsperada==='racao'?' em ração':''}`);
@@ -18817,15 +18882,17 @@ function renderReceberAvulso() {
                     <strong>${escHtml(r.devedor||'—')}</strong>
                     <span class="avulso-badge${quitado?' ok':''}">${quitado?'✅ Quitado':'⏳ Em aberto'}</span>
                     <div class="avulso-meta">${escHtml(r.descricao||'A receber avulso')} · ${_dataAvulsoBR(r.data)} · paga em ${r.formaEsperada==='racao'?'🌾 ração':'💵 dinheiro/Pix'}</div>
+                    ${(_nParcelasAvulso(r) > 1 || (+r.juros||0) > 0) ? `<div class="avulso-meta">📊 ${_nParcelasAvulso(r)}x de ${fmtR$(_valorParcelaAvulso(r))}${(+r.juros||0)>0 ? ` · juros ${r.juros}% ao mês ${_jurosAtivoAvulso(r)?'(ativado)':'(desativado)'}` : ' · sem juros'}${quitado?'':` · faltam ${_parcelasRestantesAvulso(r)} parcela(s)`}</div>` : ''}
                 </div>
                 <div style="text-align:right;">
                     <div class="avulso-valor" style="font-size:1.05rem;color:${quitado?'var(--green)':'var(--amber)'};">${fmtR$(saldo)}</div>
-                    <div class="avulso-meta">de ${fmtR$(+r.valorTotal||0)}${recebido>0?` · já entrou ${fmtR$(recebido)}`:''}</div>
+                    <div class="avulso-meta">de ${fmtR$(_totalComJurosAvulso(r))}${_jurosAtivoAvulso(r)?` (principal ${fmtR$(+r.valorTotal||0)} + juros)`:''}${recebido>0?` · já entrou ${fmtR$(recebido)}`:''}</div>
                 </div>
             </div>
             ${baixas}
             <div class="avulso-acoes">
                 ${quitado?'':`<button class="btn-success btn-sm" onclick="abrirBaixaReceberAvulso('${escJsAttr(r.id)}')">✅ Baixar</button>`}
+                ${(!quitado && (+r.juros||0)>0)?`<button class="btn-outline btn-sm" onclick="alternarJurosReceberAvulso('${escJsAttr(r.id)}')">${_jurosAtivoAvulso(r)?'📊 Desativar juros':'📊 Ativar juros'}</button>`:''}
                 <button class="btn-outline btn-sm" onclick="excluirReceberAvulso('${escJsAttr(r.id)}')">🗑️ Excluir cadastro</button>
             </div>
         </div>`;
@@ -18836,8 +18903,9 @@ function abrirBaixaReceberAvulso(id) {
     if (!r) return;
     const saldo = _saldoReceberAvulso(r);
     document.getElementById('baixaAvulsoId').value = id;
-    document.getElementById('baixaAvulsoTitulo').textContent = `✅ Baixar — ${r.devedor} (falta ${fmtR$(saldo)})`;
-    document.getElementById('baixaAvulsoValor').value = _fmtValorInputAvulso(saldo);
+    const _parc = _valorParcelaAvulso(r);
+    document.getElementById('baixaAvulsoTitulo').textContent = `✅ Baixar — ${r.devedor} (falta ${fmtR$(saldo)}${_nParcelasAvulso(r)>1?` · parcela ${_parcelasRestantesAvulso(r)} restante(s) de ${fmtR$(_parc)}`:''}${_jurosAtivoAvulso(r)?` · juros ${r.juros}% ao mês`:''})`;
+    document.getElementById('baixaAvulsoValor').value = _fmtValorInputAvulso(_nParcelasAvulso(r) > 1 ? _parc : saldo);
     document.getElementById('baixaAvulsoTipo').value = r.formaEsperada === 'racao' ? 'racao' : 'dinheiro';
     document.getElementById('baixaAvulsoData').value = _hojeLocalISO();
     toggleBaixaAvulsoTipo();
@@ -19842,49 +19910,6 @@ function init() {
 // =====================================================================
 
 // ── Helpers ──────────────────────────────────────────────────────────
-// v64: juros da dívida pode ser ativado/desativado. Desativado, a
-// parcela em aberto volta ao principal; ativado, recalcula pela taxa
-// (% a.m., tabela Price) sobre o principal que falta.
-function _jurosAtivoDivida(d) { return d && d.jurosAtivo !== false && (+d.juros || 0) > 0; }
-function _parcelaComJuros(principalTotal, n, jurosPct) {
-    const i = (+jurosPct || 0) / 100;
-    if (!(principalTotal > 0) || !(n > 0)) return 0;
-    return i > 0 ? principalTotal * i / (1 - Math.pow(1 + i, -n)) : principalTotal / n;
-}
-function _principalParcela(d, p) {
-    if (p && p.principal !== undefined && p.principal !== null) return +p.principal || 0;
-    const n = Math.max(1, _parcelasArr(d).length || d.nparcelas || 1);
-    return Math.max(0, ((+d.valorTotal || 0) - (+d.entrada || 0)) / n);
-}
-function alternarJurosDivida(id) {
-    const dividas = loadDividas();
-    const d = dividas.find(x => String(x.id) === String(id));
-    if (!d) return;
-    if (!((+d.juros || 0) > 0)) { showMessage('Esta dívida não tem taxa de juros cadastrada. Edite o cadastro informando os juros (% a.m.) para ativar.', true); return; }
-    d.jurosAtivo = !_jurosAtivoDivida(d);
-    const abertas = _parcelasArr(d).filter(p => !p.paga);
-    const principalTotal = abertas.reduce((s, p) => s + _principalParcela(d, p), 0);
-    const vParcela = _jurosAtivoDivida(d)
-        ? _parcelaComJuros(principalTotal, abertas.length, d.juros)
-        : (abertas.length ? principalTotal / abertas.length : 0);
-    abertas.forEach(p => {
-        const princ = _principalParcela(d, p);
-        p.principal = parseFloat(princ.toFixed(2));
-        p.valor = parseFloat(vParcela.toFixed(2));
-        p.juros = parseFloat(Math.max(0, vParcela - princ).toFixed(2));
-    });
-    d.valorParcela = parseFloat(vParcela.toFixed(2));
-    d.saldo = parseFloat(abertas.reduce((s, p) => s + (+p.valor || 0), 0).toFixed(2));
-    saveDividas(dividas);
-    renderModuloDividas();
-    if (typeof renderModuloDividas2 === 'function') renderModuloDividas2();
-    if (typeof renderDashboardFinanceiro === 'function') renderDashboardFinanceiro();
-    showMessage(d.jurosAtivo
-        ? `📊 Juros ativados (${d.juros}% a.m.): parcela de ${fmtR$(vParcela)} nas ${abertas.length} em aberto.`
-        : `📊 Juros desativados: parcela de ${fmtR$(vParcela)} (só principal) nas ${abertas.length} em aberto.`);
-}
-window.alternarJurosDivida = alternarJurosDivida;
-window._jurosAtivoDivida = _jurosAtivoDivida;
 function loadDividas()  { return loadData('dividas')  || []; }
 function saveDividas(d) { saveData('dividas', d); }
 function loadCapital()  { const c = loadData('capitalAtual'); return (c && !Array.isArray(c) && typeof c === 'object') ? c : {}; } // v22
@@ -19974,21 +19999,15 @@ function calcularParcelasDivida() {
     let vTotal = parseFloat(document.getElementById('dvValorTotal')?.value) || 0;
     let entrada = parseFloat(document.getElementById('dvEntrada')?.value) || 0;
     let nparcelas = parseInt(document.getElementById('dvParcelas')?.value) || 0;
-    let juros = parseFloat(document.getElementById('dvJuros')?.value) || 0;
-    let jurosAtivo = document.getElementById('dvJurosAtivo')?.checked !== false;
     let saldo = vTotal - entrada;
     let prev = document.getElementById('previewDivida');
     if (!prev) return;
-    if (vTotal > 0 && nparcelas > 0 && saldo > 0) {
-        let vparcela = _parcelaComJuros(saldo, nparcelas, jurosAtivo ? juros : 0);
-        let totalJuros = Math.max(0, vparcela * nparcelas - saldo);
+    if (vTotal > 0 && nparcelas > 0) {
+        let vparcela = saldo / nparcelas;
         let el = document.getElementById('dvValorParcela');
         if (el && !el.value) el.placeholder = fmtR$(vparcela);
         prev.style.display = 'block';
-        prev.innerHTML = `💰 Saldo: <strong>${fmtR$(saldo)}</strong> | Parcela: <strong>${fmtR$(vparcela)}</strong> x${nparcelas}`
-            + (jurosAtivo && juros > 0
-                ? ` <span style="color:var(--text3);">(principal ${fmtR$(saldo/nparcelas)} + juros ${fmtR$(Math.max(0, vparcela - saldo/nparcelas))}/mês · juros no total ${fmtR$(totalJuros)})</span>`
-                : ` <span style="color:var(--text3);">(sem juros)</span>`);
+        prev.innerHTML = `💰 Saldo: <strong>${fmtR$(saldo)}</strong> | Parcela estimada: <strong>${fmtR$(vparcela)}</strong> x${nparcelas}`;
     } else {
         prev.style.display = 'none';
     }
@@ -20000,7 +20019,6 @@ function registrarDivida() {
     let vTotal     = parseFloat(document.getElementById('dvValorTotal')?.value) || 0;
     let entrada    = parseFloat(document.getElementById('dvEntrada')?.value) || 0;
     let juros      = parseFloat(document.getElementById('dvJuros')?.value) || 0;
-    let jurosAtivo = document.getElementById('dvJurosAtivo')?.checked !== false;
     let vencimento = document.getElementById('dvVencimento')?.value;
     let nparcelas  = parseInt(document.getElementById('dvParcelas')?.value) || 1;
     let vParcela   = parseFloat(document.getElementById('dvValorParcela')?.value) || 0;
@@ -20013,7 +20031,7 @@ function registrarDivida() {
     if (saldo < 0) { showMessage('❌ Entrada maior que o valor total', true); return; }
     if (nparcelas < 1) nparcelas = 1;
     let _parcelaManual = vParcela > 0;
-    if (!_parcelaManual) { const _i = jurosAtivo ? juros/100 : 0;
+    if (!_parcelaManual) { const _i = juros/100;
         vParcela = _i>0 ? saldo*_i/(1-Math.pow(1+_i,-nparcelas)) : saldo/nparcelas; }
 
     // Gerar parcelas
@@ -20036,7 +20054,7 @@ function registrarDivida() {
     let destino = document.getElementById('dvDestino')?.value || 'banco';
     dividas.push({
         id: _novoId(), fornecedor, categoria, valorTotal: vTotal,
-        entrada, saldo: parseFloat(parcelas.reduce((a,x)=>a+x.valor,0).toFixed(2)), juros, jurosAtivo, nparcelas, valorParcela: vParcela,
+        entrada, saldo: parseFloat(parcelas.reduce((a,x)=>a+x.valor,0).toFixed(2)), juros, nparcelas, valorParcela: vParcela,
         parcelas, obs, dataCadastro: new Date().toISOString(), quitada: false,
         destino
     });
@@ -20069,7 +20087,6 @@ function pagarParcela(dividaId, parcelaNum) {
     modal.innerHTML = `
         <div style="background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:360px;">
             <div style="font-size:.95rem;font-weight:800;margin-bottom:4px;">💸 Pagar Parcela ${parcelaNum}</div>
-            ${_p ? `<div style="font-size:.8rem;color:var(--text3);margin-bottom:10px;">Principal: <strong>${fmtR$(_principalParcela(_d,_p))}</strong> + Juros: <strong>${fmtR$(Math.max(0,(+_p.valor||0)-_principalParcela(_d,_p)))}</strong>${_jurosAtivoDivida(_d)?` (${_d.juros}% a.m.)`:' (juros desativado)'} = <strong style="color:var(--text);">${fmtR$(_p.valor)}</strong></div>` : ''}
             ${_temDesconto ? `<div style="font-size:.78rem;color:var(--text3);margin-bottom:10px;">Valor cheio no vencimento: <strong>${fmtR$(_p.valor)}</strong><br>Antecipando hoje: <strong style="color:var(--green);">${fmtR$(_vp)}</strong> (economia de ${fmtR$(_p.valor - _vp)})</div>
             <div style="display:flex;gap:8px;margin-bottom:12px;">
                 <button id="_pagValorCheio" class="btn-outline" style="flex:1;padding:10px;font-size:.78rem;" onclick="_selValorParcela(false)">Valor cheio<br>${fmtR$(_p.valor)}</button>
@@ -20392,13 +20409,13 @@ function renderModuloDividas() {
                     <div>💰 Total: <strong>${fmtR$(d.valorTotal)}</strong></div>
                     <div>🏦 Entrada: <strong>${fmtR$(d.entrada||0)}</strong></div>
                     <div>💸 Saldo: <strong style="color:var(--red);">${fmtR$(d.saldo)}</strong></div>
-                    <div>📊 Juros: <strong>${d.juros||0}% a.m. ${_jurosAtivoDivida(d)?'(ativado)':'(desativado)'}</strong></div>
-                    ${(!d.quitada && _jurosAtivoDivida(d)) ? `<div style="grid-column:1/-1;">🎯 Quitar tudo hoje: <strong style="color:var(--green);">${fmtR$(_saldoQuitacaoDivida(d))}</strong></div>` : ''}
+                    <div>📊 Juros: <strong>${d.juros||0}% a.m.</strong></div>
+                    ${(!d.quitada && (d.juros||0) > 0) ? `<div style="grid-column:1/-1;">🎯 Quitar tudo hoje: <strong style="color:var(--green);">${fmtR$(_saldoQuitacaoDivida(d))}</strong></div>` : ''}
                     ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${escHtml(d.obs)}</div>` : ''}
                 </div>
                 <div style="font-size:.65rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin-bottom:6px;">PARCELAS (última primeiro)</div>
                 <div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);">${parcelasHTML}</div>
-                ${!d.quitada ? `<button onclick="alternarJurosDivida(${escId(d.id)})" class="btn-outline btn-xs" style="margin-top:8px;margin-right:6px;">${_jurosAtivoDivida(d)?'📊 Desativar juros':'📊 Ativar juros'}</button>` : ''}<button onclick=\"excluirDivida(${escId(d.id)})\" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir dívida</button>
+                <button onclick=\"excluirDivida(${escId(d.id)})\" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir dívida</button>
             </div>
         </div>`;
     }).join('');
@@ -20505,21 +20522,15 @@ function calcularParcelasDivida2() {
     let vTotal = parseFloat(document.getElementById('dvValorTotal2')?.value) || 0;
     let entrada = parseFloat(document.getElementById('dvEntrada2')?.value) || 0;
     let nparcelas = parseInt(document.getElementById('dvParcelas2')?.value) || 0;
-    let juros = parseFloat(document.getElementById('dvJuros2')?.value) || 0;
-    let jurosAtivo = document.getElementById('dvJurosAtivo2')?.checked !== false;
     let saldo = vTotal - entrada;
     let prev = document.getElementById('previewDivida2');
     if (!prev) return;
-    if (vTotal > 0 && nparcelas > 0 && saldo > 0) {
-        let vparcela = _parcelaComJuros(saldo, nparcelas, jurosAtivo ? juros : 0);
-        let totalJuros = Math.max(0, vparcela * nparcelas - saldo);
+    if (vTotal > 0 && nparcelas > 0) {
+        let vparcela = saldo / nparcelas;
         let el = document.getElementById('dvValorParcela2');
         if (el && !el.value) el.placeholder = fmtR$(vparcela);
         prev.style.display = 'block';
-        prev.innerHTML = `💰 Saldo: <strong>${fmtR$(saldo)}</strong> | Parcela: <strong>${fmtR$(vparcela)}</strong> x${nparcelas}`
-            + (jurosAtivo && juros > 0
-                ? ` <span style="color:var(--text3);">(principal ${fmtR$(saldo/nparcelas)} + juros ${fmtR$(Math.max(0, vparcela - saldo/nparcelas))}/mês · juros no total ${fmtR$(totalJuros)})</span>`
-                : ` <span style="color:var(--text3);">(sem juros)</span>`);
+        prev.innerHTML = `💰 Saldo: <strong>${fmtR$(saldo)}</strong> | Parcela estimada: <strong>${fmtR$(vparcela)}</strong> x${nparcelas}`;
     } else {
         prev.style.display = 'none';
     }
@@ -20532,7 +20543,6 @@ function registrarDivida2() {
     let vTotal     = parseFloat(document.getElementById('dvValorTotal2')?.value) || 0;
     let entrada    = parseFloat(document.getElementById('dvEntrada2')?.value) || 0;
     let juros      = parseFloat(document.getElementById('dvJuros2')?.value) || 0;
-    let jurosAtivo = document.getElementById('dvJurosAtivo2')?.checked !== false;
     let vencimento = document.getElementById('dvVencimento2')?.value;
     let nparcelas  = parseInt(document.getElementById('dvParcelas2')?.value) || 1;
     let vParcela   = parseFloat(document.getElementById('dvValorParcela2')?.value) || 0;
@@ -20545,7 +20555,7 @@ function registrarDivida2() {
     if (saldo < 0) { showMessage('❌ Entrada maior que o valor total', true); return; }
     if (nparcelas < 1) nparcelas = 1;
     let _parcelaManual = vParcela > 0;
-    if (!_parcelaManual) { const _i = jurosAtivo ? juros/100 : 0;
+    if (!_parcelaManual) { const _i = juros/100;
         vParcela = _i>0 ? saldo*_i/(1-Math.pow(1+_i,-nparcelas)) : saldo/nparcelas; }
 
     let parcelas = [];
@@ -20567,7 +20577,7 @@ function registrarDivida2() {
     let destino2 = document.getElementById('dvDestino2')?.value || 'banco';
     dividas.push({
         id: _novoId(), fornecedor, categoria, valorTotal: vTotal,
-        entrada, saldo: parseFloat(parcelas.reduce((a,x)=>a+x.valor,0).toFixed(2)), juros, jurosAtivo, nparcelas, valorParcela: vParcela,
+        entrada, saldo: parseFloat(parcelas.reduce((a,x)=>a+x.valor,0).toFixed(2)), juros, nparcelas, valorParcela: vParcela,
         parcelas, obs, dataCadastro: new Date().toISOString(), quitada: false,
         destino: destino2
     });
@@ -20701,12 +20711,12 @@ function renderModuloDividas2() {
                     <div>💰 Total: <strong>${fmtR$(d.valorTotal)}</strong></div>
                     <div>🏦 Entrada: <strong>${fmtR$(d.entrada||0)}</strong></div>
                     <div>💸 Saldo: <strong style="color:var(--red);">${fmtR$(d.saldo)}</strong></div>
-                    <div>📊 Juros: <strong>${d.juros||0}% a.m. ${_jurosAtivoDivida(d)?'(ativado)':'(desativado)'}</strong></div>
-                    ${(!d.quitada && _jurosAtivoDivida(d)) ? `<div style="grid-column:1/-1;">🎯 Quitar tudo hoje: <strong style="color:var(--green);">${fmtR$(_saldoQuitacaoDivida(d))}</strong></div>` : ''}
+                    <div>📊 Juros: <strong>${d.juros||0}% a.m.</strong></div>
+                    ${(!d.quitada && (d.juros||0) > 0) ? `<div style="grid-column:1/-1;">🎯 Quitar tudo hoje: <strong style="color:var(--green);">${fmtR$(_saldoQuitacaoDivida(d))}</strong></div>` : ''}
                     ${d.obs ? `<div style="grid-column:1/-1;color:var(--text3);">📝 ${escHtml(d.obs)}</div>` : ''}
                 </div>
                 <div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);">${parcelasHTML}</div>
-                ${!d.quitada ? `<button onclick="alternarJurosDivida(${escId(d.id)})" class="btn-outline btn-xs" style="margin-top:8px;margin-right:6px;">${_jurosAtivoDivida(d)?'📊 Desativar juros':'📊 Ativar juros'}</button>` : ''}<button onclick=\"excluirDivida(${escId(d.id)})\"renderModuloDividas2();" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir</button>
+                <button onclick=\"excluirDivida(${escId(d.id)})\"renderModuloDividas2();" class="btn-danger btn-xs" style="margin-top:8px;">🗑️ Excluir</button>
             </div>
         </div>`;
     }).join('');
@@ -21650,7 +21660,7 @@ window.addEventListener('popstate', function(e) {
                 </div>
                 <div class="field"><label>Valor Total (R$)</label><input type="number" id="dvValorTotal" placeholder="ex: 50000" step="0.01" oninput="calcularParcelasDivida()"></div>
                 <div class="field"><label>Entrada Paga (R$)</label><input type="number" id="dvEntrada" placeholder="ex: 5000" step="0.01" oninput="calcularParcelasDivida()"></div>
-                <div class="field"><label>Juros (% a.m.)</label><input type="number" id="dvJuros" placeholder="ex: 1.5" step="0.01" oninput="calcularParcelasDivida()"><label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.78rem;cursor:pointer;"><input type="checkbox" id="dvJurosAtivo" checked onchange="calcularParcelasDivida()"> 📊 Juros ativado</label></div>
+                <div class="field"><label>Juros (% a.m.)</label><input type="number" id="dvJuros" placeholder="ex: 1.5" step="0.01"></div>
                 <div class="field"><label>Vencimento 1ª parcela</label><input type="date" id="dvVencimento"></div>
                 <div class="field"><label>Número de parcelas</label><input type="number" id="dvParcelas" placeholder="ex: 12" min="1" oninput="calcularParcelasDivida()"></div>
                 <div class="field"><label>Valor por parcela (R$)</label><input type="number" id="dvValorParcela" placeholder="calculado auto" step="0.01"></div>
@@ -21890,7 +21900,7 @@ window.addEventListener('popstate', function(e) {
           </div>
           <div class="field"><label>Valor Total (R$)</label><input type="number" id="dvValorTotal2" placeholder="ex: 50000" step="0.01" oninput="calcularParcelasDivida2()"></div>
           <div class="field"><label>Entrada Paga (R$)</label><input type="number" id="dvEntrada2" placeholder="ex: 5000" step="0.01" oninput="calcularParcelasDivida2()"></div>
-          <div class="field"><label>Juros (% a.m.)</label><input type="number" id="dvJuros2" placeholder="ex: 1.5" step="0.01" oninput="calcularParcelasDivida2()"><label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.78rem;cursor:pointer;"><input type="checkbox" id="dvJurosAtivo2" checked onchange="calcularParcelasDivida2()"> 📊 Juros ativado</label></div>
+          <div class="field"><label>Juros (% a.m.)</label><input type="number" id="dvJuros2" placeholder="ex: 1.5" step="0.01"></div>
           <div class="field"><label>Vencimento 1ª parcela</label><input type="date" id="dvVencimento2"></div>
           <div class="field"><label>Número de parcelas</label><input type="number" id="dvParcelas2" placeholder="ex: 12" min="1" oninput="calcularParcelasDivida2()"></div>
           <div class="field"><label>Valor por parcela (R$)</label><input type="number" id="dvValorParcela2" placeholder="calculado auto" step="0.01"></div>

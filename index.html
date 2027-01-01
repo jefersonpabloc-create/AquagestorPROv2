@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v70: faxina — removidas funcoes mortas sem nenhuma referencia no app (clima simulado, mortalidade simulada, login local antigo e helpers orfaos); nenhuma funcao usada foi tocada | v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4730,23 +4730,6 @@ function setConfig(key, value) {
 window.getConfig = getConfig;
 window.setConfig = setConfig;
 
-function getUsuarios() {
-    try { return JSON.parse(localStorage.getItem(LOGIN_DB_KEY)) || []; } catch(e) { return []; }
-}
-function setUsuarios(u) { localStorage.setItem(LOGIN_DB_KEY, JSON.stringify(u)); }
-
-function hashSimples(str) {
-    // Hash simples para senha (não criptográfico, mas ofusca no localStorage)
-    let h = 0;
-    for (let i = 0; i < str.length; i++) { h = ((h << 5) - h) + str.charCodeAt(i); h |= 0; }
-    return 'aq_' + Math.abs(h).toString(36);
-}
-
-function initLoginDB() {
-    // Autenticação migrada para Supabase Auth — sem usuários locais
-    // Mantida para compatibilidade com chamadas internas
-}
-
 // fazerLogin: removido — autenticação gerenciada pelo Supabase (sbLogin)
 function fazerLogin() { /* no-op — substituído pelo Supabase */ }
 
@@ -4948,8 +4931,6 @@ function renderGerenciadorPisciculturas() {
 // ==================== AUXILIARES ====================
 // ── Cache em memória para evitar JSON.parse repetido ──────────────
 const _dataCache = {};
-function _invalidateCache(fullKey) { delete _dataCache[fullKey]; }
-
 function saveData(key, data) {
     const fk = pKey(key);
     _ordenarTanquesDados(key, data);
@@ -11424,90 +11405,12 @@ function relMortalidade() {
 }
 window.relMortalidade = relMortalidade;
 
-function agruparDadosMortalidade(dados, agrupamento) {
-    let agrupados = new Map();
-    
-    for (let d of dados) {
-        let data = new Date(d.data);
-        let chave;
-        
-        if (agrupamento === 'dia') {
-            chave = data.toLocaleDateString('pt-BR');
-        } else if (agrupamento === 'semana') {
-            let semana = obterNumeroSemana(data);
-            chave = `Semana ${semana} - ${data.getFullYear()}`;
-        } else {
-            chave = `${data.toLocaleString('pt-BR', { month: 'long' })}/${data.getFullYear()}`;
-        }
-        
-        if (!agrupados.has(chave)) {
-            agrupados.set(chave, { periodo: chave, total: 0, data: data });
-        }
-        agrupados.get(chave).total += d.quantidade;
-    }
-    
-    let resultado = Array.from(agrupados.values());
-    resultado.sort((a, b) => new Date(a.data) - new Date(b.data));
-    
-    return resultado;
-}
-
 function obterNumeroSemana(date) {
     let d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
     let dayNum = d.getUTCDay() || 7;
     d.setUTCDate(d.getUTCDate() + 4 - dayNum);
     let yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
     return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-}
-
-function obterEstacaoAno(dataStr) {
-    let data = new Date(dataStr);
-    let mes = data.getMonth() + 1;
-    let dia = data.getDate();
-    
-    if ((mes === 12 && dia >= 22) || (mes === 1) || (mes === 2) || (mes === 3 && dia <= 20)) {
-        return { nome: 'Verão', icone: '☀️', cor: '#f59e0b' };
-    } else if ((mes === 3 && dia >= 21) || (mes === 4) || (mes === 5) || (mes === 6 && dia <= 20)) {
-        return { nome: 'Outono', icone: '🍂', cor: '#d97706' };
-    } else if ((mes === 6 && dia >= 21) || (mes === 7) || (mes === 8) || (mes === 9 && dia <= 22)) {
-        return { nome: 'Inverno', icone: '❄️', cor: '#3b82f6' };
-    } else {
-        return { nome: 'Primavera', icone: '🌸', cor: '#10b981' };
-    }
-}
-
-function obterDadosClimaParaDatas(periodos, dadosAgrupados) {
-    // dadosAgrupados já tem o campo .data como objeto Date
-    let temperaturas = [];
-    let chuvas = [];
-    
-    for (let i = 0; i < periodos.length; i++) {
-        // Usar a data real do objeto agrupado se disponível
-        let data = (dadosAgrupados && dadosAgrupados[i] && dadosAgrupados[i].data instanceof Date)
-            ? dadosAgrupados[i].data
-            : new Date();
-        let estacao = obterEstacaoAnoDate(data);
-        
-        // Temperatura simulada por estação
-        let tempBase;
-        switch (estacao.nome) {
-            case 'Verão': tempBase = 28 + (Math.random() * 4 - 2); break;
-            case 'Outono': tempBase = 22 + (Math.random() * 3 - 1.5); break;
-            case 'Inverno': tempBase = 18 + (Math.random() * 3 - 1.5); break;
-            default: tempBase = 24 + (Math.random() * 3 - 1.5); break;
-        }
-        temperaturas.push(parseFloat(tempBase.toFixed(1)));
-        
-        // Chuva simulada (mm) - mais chuva no verão e primavera
-        let chuvaBase;
-        if (estacao.nome === 'Verão') chuvaBase = 150 + Math.random() * 100;
-        else if (estacao.nome === 'Primavera') chuvaBase = 100 + Math.random() * 80;
-        else if (estacao.nome === 'Outono') chuvaBase = 80 + Math.random() * 60;
-        else chuvaBase = 40 + Math.random() * 50;
-        chuvas.push(parseFloat(chuvaBase.toFixed(1)));
-    }
-    
-    return { temperaturas, chuvas };
 }
 
 // Versão que aceita um objeto Date diretamente (evita parse de string localizada)
@@ -11519,60 +11422,6 @@ function obterEstacaoAnoDate(data) {
     if ((mes === 3 && dia >= 21) || mes === 4 || mes === 5 || (mes === 6 && dia <= 20)) return { nome: 'Outono', icone: '🍂', cor: '#d97706' };
     if ((mes === 6 && dia >= 21) || mes === 7 || mes === 8 || (mes === 9 && dia <= 22)) return { nome: 'Inverno', icone: '❄️', cor: '#3b82f6' };
     return { nome: 'Primavera', icone: '🌸', cor: '#10b981' };
-}
-
-function gerarHistoricoMortalidadeSimulado(lotes) {
-    let historico = [];
-    let dataAtual = new Date();
-    
-    // Gerar registros simulados para os últimos 90 dias
-    for (let i = 0; i < 90; i++) {
-        let data = new Date();
-        data.setDate(dataAtual.getDate() - i);
-        
-        for (let lote of lotes) {
-            for (let tanque of lote.tanques) {
-                if (tanque.mortalidade && tanque.mortalidade > 0) {
-                    // Distribuir as mortalidades ao longo do tempo
-                    let mortesPorDia = Math.floor(tanque.mortalidade / 30);
-                    if (mortesPorDia > 0 && i % 7 === 0) {
-                        historico.push({
-                            data: data.toISOString(),
-                            tanque: tanque.num,
-                            loteId: lote.id,
-                            quantidade: Math.max(1, Math.floor(mortesPorDia * (Math.random() * 2)))
-                        });
-                    }
-                }
-            }
-        }
-    }
-    
-    // Adicionar alguns picos simulados
-    let picos = [
-        { diasAtras: 15, quantidade: 25, motivo: "Onda de calor" },
-        { diasAtras: 45, quantidade: 18, motivo: "Chuva intensa" },
-        { diasAtras: 75, quantidade: 12, motivo: "Frente fria" }
-    ];
-    
-    for (let pico of picos) {
-        let dataPico = new Date();
-        dataPico.setDate(dataAtual.getDate() - pico.diasAtras);
-        for (let lote of lotes) {
-            for (let tanque of lote.tanques) {
-                historico.push({
-                    data: dataPico.toISOString(),
-                    tanque: tanque.num,
-                    loteId: lote.id,
-                    quantidade: pico.quantidade,
-                    motivo: pico.motivo
-                });
-            }
-        }
-    }
-    
-    // Dados simulados não são persistidos — apenas retornados em memória
-    return historico;
 }
 
 // Alias mantido por compatibilidade — a lógica completa está em registrarMortalidade()
@@ -13658,24 +13507,6 @@ function _kgVendaDoLote(v,loteId){
         return String(loteEfetivo)===String(loteId) ? (+v.kgVendidos||0) : 0;
     }
     return String(v.loteId)===String(loteId) ? (+v.kgVendidos||0) : 0; }
-function _qtdVendaDoLote(v,loteId){
-    if (Array.isArray(v.origens)&&v.origens.length&&v.origens.some(o=>o.loteId!=null&&o.loteId!==''))
-        return v.origens.filter(o=>String(o.loteId)===String(loteId)).reduce((a,o)=>a+(+o.qtdPeixes||0),0);
-    if (Array.isArray(v.origens)&&v.origens.length) {
-        const somaOrigens = v.origens.reduce((a,o)=>a+(+o.qtdPeixes||0),0);
-        const escala = (somaOrigens > 0 && (+v.qtdPeixes||0) > 0) ? (+v.qtdPeixes) / somaOrigens : 1;
-        return v.origens.reduce((a,o)=>{
-            const dono = _loteOrigemVendaAntiga(o.tanque, v.data);
-            const loteEfetivo = dono != null ? dono : v.loteId;
-            return a + (String(loteEfetivo)===String(loteId) ? (+o.qtdPeixes||0) * escala : 0);
-        },0);
-    }
-    if (v.tanqueOrigem) {
-        const dono = _loteOrigemVendaAntiga(v.tanqueOrigem, v.data);
-        const loteEfetivo = dono != null ? dono : v.loteId;
-        return String(loteEfetivo)===String(loteId) ? (+v.qtdPeixes||0) : 0;
-    }
-    return String(v.loteId)===String(loteId) ? (+v.qtdPeixes||0) : 0; }
 // Diagnóstico somente-leitura da reatribuição (console): quantas origens
 // mudam de lote, quantas ficam ambíguas/sem candidata mantendo o gravado.
 function _diagnosticoReatribuicaoVendas() {
@@ -14088,13 +13919,6 @@ function calcularBiomassaVendidaLote(loteId) {
     return biomassaVendida;
 }
 
-// ── Biomassa total produzida = estoque + vendida ────────────────────────
-function calcularBiomassaTotalProduzidaLote(lote) {
-    let biomassaEstoque = calcularBiomassaTotalLote(lote);
-    let biomassaVendida = calcularBiomassaVendidaLote(lote.id);
-    return biomassaEstoque + biomassaVendida;
-}
-
 function calcularBiomassaTotalLote(lote) {
     let biomassaTotal = 0;
     let pesoBase = lote.pesoMedioAlevino || 0;
@@ -14220,47 +14044,6 @@ function reconstruirFasesConsumo(tanque, lote) {
             let kg = kgTotal * proporcao;
             return { tipoIdeal, kg, custo: kg * vFallback, legado: true };
         });
-}
-
-// Dado um intervalo de pesos p0→p1, distribuir kgTotal pelos tipos de ração cruzados
-function _distribuirPorFaixas(p0, p1, kgTotal, vFallback, data) {
-    const FAIXAS = [
-        { max:  1, tipo: '🍼 Pó (55% PB)' },
-        { max:  2, tipo: '⚫ 0.8–1mm (45% PB)' },
-        { max:  6, tipo: '🟤 1.3–1.5mm (45% PB)' },
-        { max: 15, tipo: '🟠 1.8–2.3mm (40% PB)' },
-        { max: 50, tipo: '🟡 2–3mm (36% PB)' },
-        { max:250, tipo: '🟢 4–6mm (32% PB)' },
-        { max:9999,tipo: '🔵 6–8mm (32% PB)' }
-    ];
-    let resultado = [];
-    let p_min = Math.min(p0, p1);
-    let p_max = Math.max(p0, p1);
-    if (p_min === p_max) {
-        // Peso pontual — tudo num único tipo
-        let tipo = FAIXAS.find(f => p_min <= f.max) || FAIXAS[FAIXAS.length-1];
-        return [{ tipoIdeal: tipo.tipo, kg: kgTotal, custo: kgTotal * vFallback, legado: true }];
-    }
-    // Calcular sobreposição de cada faixa com [p_min, p_max]
-    let totalSpan = p_max - p_min;
-    let prev = 0;
-    for (let f of FAIXAS) {
-        let fMin = prev;
-        let fMax = f.max;
-        let overlap = Math.max(0, Math.min(fMax, p_max) - Math.max(fMin, p_min));
-        if (overlap > 0) {
-            let proporcao = overlap / totalSpan;
-            let kg = kgTotal * proporcao;
-            resultado.push({ tipoIdeal: f.tipo, kg, custo: kg * vFallback, legado: true });
-        }
-        prev = f.max;
-        if (prev >= p_max) break;
-    }
-    if (resultado.length === 0) {
-        let tipo = FAIXAS.find(f => p_max <= f.max) || FAIXAS[FAIXAS.length-1];
-        resultado.push({ tipoIdeal: tipo.tipo, kg: kgTotal, custo: kgTotal * vFallback, legado: true });
-    }
-    return resultado;
 }
 
 // Um registro de consumo marcado como "Transferido via classificação" é uma
@@ -14640,12 +14423,6 @@ function calcularCustoRacaoLoteReal(lote) {
     return { custoTotal: custoTotalRacao, porTipo: consumoPorTipo, temDadosLegados };
 }
 
-// Substituir a função antiga
-function calcularCustoRacaoLote(lote) {
-    let custoReal = calcularCustoRacaoLoteReal(lote);
-    return custoReal.custoTotal;
-}
-
 // Calcular Custo por Kg do Lote
 function calcularCustoPorKGLote(lote, opcoes) {
     // opcoes = { periodoInicio: Date|null, periodoFim: Date|null }
@@ -14877,18 +14654,6 @@ function calcularCustoTanque(lote, tanqueNum, opcoes) {
     };
 }
 
-// Registrar consumo de ração no lote (chamar quando alimentação é registrada)
-function registrarConsumoNoLote(tanqueNum, kgRacao) {
-    let lotes = loadData("lotes");
-    for (let lote of lotes) {
-        let tanque = _acharTanqueNoLote(lote, tanqueNum);
-        if (tanque) {
-            tanque.consumoRacao = (tanque.consumoRacao || 0) + kgRacao;
-            saveData("lotes", lotes);
-            break;
-        }
-    }
-}
 // ==================== FUNÇÃO PARA CONCLUIR O DIA ====================
 function concluirDiaAlimentacao() {
     showConfirm({
@@ -14979,27 +14744,6 @@ function concluirDiaAlimentacao() {
     showMessage(`✅ DIA CONCLUÍDO! Total: ${totalConsumoDia.toFixed(2)}kg em ${tanquesProcessados} tanques. Tratos resetados.`);
         }
     });
-}
-
-// ==================== FUNÇÃO PARA VERIFICAR SE É O ÚLTIMO TRATO ====================
-function verificarUltimoTrato(tanqueNum, tratoIndex, kgRecomendado) {
-    let tratos = tLoad(tanqueNum);
-    let proximoTratoIndex = tratoIndex + 1;
-    let isUltimo = (proximoTratoIndex >= tratos.length) ||
-        (tratos[proximoTratoIndex] && tratos[proximoTratoIndex].tratado);
-    
-    if (isUltimo) {
-        showConfirm({
-            title: '🍽️ Último Trato do Dia',
-            msg: `Este é o ÚLTIMO TRATO do dia para o tanque ${tanqueNum}.\n\nFornecer ${kgRecomendado.toFixed(2)}kg e finalizar o dia deste tanque?`,
-            icon: '🍽️', type: 'success', okLabel: '✔ Fornecer e Finalizar',
-            onConfirm: () => { registrarTrato(tanqueNum, tratoIndex, kgRecomendado); verificarTodosTanquesConcluidos(); }
-        });
-        return true;
-    }
-    
-    registrarTrato(tanqueNum, tratoIndex, kgRecomendado);
-    return true;
 }
 
 // ==================== VERIFICAR SE TODOS OS TANQUES JÁ CONCLUÍRAM ====================
@@ -19353,78 +19097,6 @@ function calcularProLabore() {
 }
 
 
-// ── Rentabilidade por Tanque ──────────────────────────────────────────
-function renderRentabTanques() {
-    destroyChart('rentab');
-    let vendas = loadVendas();
-    let lotes  = loadData('lotes') || [];
-    let div    = document.getElementById('rentabTanquesLista');
-    let cvs    = document.getElementById('graficoRentabTanques');
-    if (!div)  return;
-
-    // Agrupar vendas por tanque
-    let porTanque = {};
-    vendas.forEach(v => {
-        let t = v.tanqueOrigem || 'Sem tanque';
-        if (!porTanque[t]) porTanque[t] = { receita:0, lucro:0, kg:0, qtdVendas:0 };
-        porTanque[t].receita  += v.valorTotal||0;
-        porTanque[t].lucro    += v.lucroEstimado||0;
-        porTanque[t].kg       += v.kgVendidos||0;
-        porTanque[t].qtdVendas++;
-    });
-
-    // Adicionar info de custo por tanque
-    lotes.forEach(l => {
-        l.tanques?.forEach(t => {
-            if (!porTanque[t.num]) return;
-            let c = typeof calcularCustoPorKGLote === 'function' ? calcularCustoPorKGLote(l, typeof _resolverPeriodoOpcoes === "function" ? _resolverPeriodoOpcoes() : {}) : {custoPorKg:0};
-            // v57: exibição honesta (parcial/estimado rotulado), não o diluído
-            porTanque[t.num].custoPorKg = (c.custoInicial ? c.custoInicial.exibicaoValor : c.custoPorKg) || 0;
-            porTanque[t.num].custoRotuloCurto = c.custoInicial ? c.custoInicial.rotuloCurto : '';
-            porTanque[t.num].biomassa   = t.ultimaBiomassa || 0;
-            porTanque[t.num].qtdPeixes  = t.qtdPeixes || 0;
-        });
-    });
-
-    let entries = Object.entries(porTanque).sort((a,b) => b[1].lucro - a[1].lucro);
-
-    // Gráfico
-    if (cvs && entries.length) {
-        let labels = entries.map(([t]) => t);
-        let lucros = entries.map(([,d]) => parseFloat(d.lucro.toFixed(2)));
-        let receit = entries.map(([,d]) => parseFloat(d.receita.toFixed(2)));
-        destroyChart('rentab');
-        _charts['rentab'] = _chartSVG(cvs, {
-            type:'bar',
-            data:{ labels, datasets:[
-                { label:'Receita', data:receit, backgroundColor:'#15803d55', borderColor:'#15803d', borderWidth:2, borderRadius:4 },
-                { label:'Lucro', data:lucros, backgroundColor: lucros.map(v=>v>=0?'#0a7ea455':'#c2410c55'), borderColor:lucros.map(v=>v>=0?'#0a7ea4':'#c2410c'), borderWidth:2, borderRadius:4 }
-            ]},
-            options:{ responsive:true, plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:12}}},
-                scales:{ y:{ ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')}, beginAtZero:true } } }
-        });
-    }
-
-    div.innerHTML = entries.length ? entries.map(([tanq, d]) => {
-        let margem = d.receita > 0 ? d.lucro/d.receita*100 : 0;
-        let cor    = d.lucro >= 0 ? 'var(--green)' : 'var(--red)';
-        return `<div class="tanque-rentab">
-            <div class="tanque-rentab-header">
-                <span>🏞️ ${tanq}</span>
-                <span style="color:${cor};">${fmtR$(d.lucro)}</span>
-            </div>
-            <div style="font-size:.75rem;color:var(--text3);margin:4px 0;">
-                Receita: ${fmtR$(d.receita)} · ${d.kg.toFixed(1)} kg · ${d.qtdVendas} venda(s)
-                ${d.custoPorKg ? ` · Custo prod: ${fmtR$(d.custoPorKg)}/kg${d.custoRotuloCurto ? ' (' + d.custoRotuloCurto + ')' : ''}` : ''}
-            </div>
-            <div class="progresso-wrap">
-                <div style="font-size:.65rem;color:var(--text3);">Margem: ${fmtPct(margem)}</div>
-                <div class="progresso-bar"><div class="progresso-fill" style="width:${Math.min(100,Math.abs(margem))}%;background:${d.lucro>=0?'var(--green)':'var(--red)'};"></div></div>
-            </div>
-        </div>`;
-    }).join('') : `<div style="text-align:center;color:var(--text3);padding:16px;">Nenhuma venda registrada por tanque ainda.</div>`;
-}
-
 // ── Relatórios adicionais ─────────────────────────────────────────────
 function relVendas() {
     const vendas = _relFiltrar(loadVendas());
@@ -20046,25 +19718,6 @@ function ajustarCapitalAutomatico(tipo, valor, origem, desc) {
     if (typeof calcularCapitalTotal2 === 'function') calcularCapitalTotal2();
 }
 window.ajustarCapitalAutomatico = ajustarCapitalAutomatico;
-
-// Modal para perguntar origem ao pagar parcela
-function pedirOrigemPagamento(callback) {
-    let ant = document.getElementById('_modalOrigem');
-    if (ant) ant.remove();
-    let modal = document.createElement('div');
-    modal.id = '_modalOrigem';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    modal.innerHTML = `
-        <div style="background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:360px;">
-            <div style="font-size:.95rem;font-weight:800;margin-bottom:12px;">💸 De onde sai o dinheiro?</div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-                <button class="btn-primary" style="width:100%;padding:12px;" onclick="document.getElementById('_modalOrigem').remove();(${callback})('banco')">🏦 Conta Bancária</button>
-                <button class="btn-outline" style="width:100%;padding:12px;" onclick="document.getElementById('_modalOrigem').remove();(${callback})('caixa')">💵 Dinheiro em Caixa</button>
-                <button class="btn-outline" style="width:100%;padding:12px;color:var(--text3);" onclick="document.getElementById('_modalOrigem').remove();(${callback})('outro')">📋 Não afeta saldo</button>
-            </div>
-        </div>`;
-    document.body.appendChild(modal);
-}
 
 const ICONES_DIVIDA = {
     racao:'🌾', custeio_rural:'🌿', emprestimo:'💳', energia:'💡',

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v77: card do a receber avulso em atraso destaca embaixo a divida ativa real sem juros de atraso, o juros adicionado, o total com juros, o ja pago e a parcela recalculada ja com o acrescimo | v76: a receber avulso parcelado com juros: parcela nao paga no vencimento (mesmo dia do cadastro, todo mes) soma o juros do mes sobre o SALDO DEVEDOR TOTAL ao saldo, mes a mes enquanto atrasar (composto, calculado na leitura, sem gravar) | v75: ao selecionar um cliente nas Vendas, aparecem todas as vendas e pendentes dele independente do filtro de ano/mes (periodo so vale sem cliente) | v74: venda de racao ja abre com o valor do saco da ultima compra daquele pellet preenchido (referencia editavel; atualiza ao trocar o pellet) | v73: venda de racao na funcao de Vendas (tipo de produto Racao: pellet, sacos, kg/saco e valor/saco; baixa automatica do estoque por pellet, custo pelo valor do estoque, sem distorcer kg de peixe) | v72: selo Dia finalizado sem encavalar no botao Config — barra quebra linha, selo menor e titulo flexivel | v71: selo de verificado (ok) na barra Configurar Tratos da tela de arracoamento quando o dia de hoje ja foi finalizado; sem finalizar, nao mostra nada | v70: faxina — removidas funcoes mortas sem nenhuma referencia no app (clima simulado, mortalidade simulada, login local antigo e helpers orfaos); nenhuma funcao usada foi tocada | v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v78: a receber avulso aceita a parcela que o cliente consegue pagar por mes e calcula quantos meses leva pra quitar a divida com juros (cadastro e Parcelar/juros; avisa se a parcela nao cobre nem o juros do mes) | v77: card do a receber avulso em atraso destaca embaixo a divida ativa real sem juros de atraso, o juros adicionado, o total com juros, o ja pago e a parcela recalculada ja com o acrescimo | v76: a receber avulso parcelado com juros: parcela nao paga no vencimento (mesmo dia do cadastro, todo mes) soma o juros do mes sobre o SALDO DEVEDOR TOTAL ao saldo, mes a mes enquanto atrasar (composto, calculado na leitura, sem gravar) | v75: ao selecionar um cliente nas Vendas, aparecem todas as vendas e pendentes dele independente do filtro de ano/mes (periodo so vale sem cliente) | v74: venda de racao ja abre com o valor do saco da ultima compra daquele pellet preenchido (referencia editavel; atualiza ao trocar o pellet) | v73: venda de racao na funcao de Vendas (tipo de produto Racao: pellet, sacos, kg/saco e valor/saco; baixa automatica do estoque por pellet, custo pelo valor do estoque, sem distorcer kg de peixe) | v72: selo Dia finalizado sem encavalar no botao Config — barra quebra linha, selo menor e titulo flexivel | v71: selo de verificado (ok) na barra Configurar Tratos da tela de arracoamento quando o dia de hoje ja foi finalizado; sem finalizar, nao mostra nada | v70: faxina — removidas funcoes mortas sem nenhuma referencia no app (clima simulado, mortalidade simulada, login local antigo e helpers orfaos); nenhuma funcao usada foi tocada | v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4240,6 +4240,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
           </div>
           <div class="field"><label>Data</label><input type="date" id="raData"></div>
           <div class="field"><label>Parcelamento (nº de parcelas)</label><input type="number" id="raParcelas" placeholder="ex: 12" min="1" inputmode="numeric" oninput="atualizarPreviewReceberAvulso()"></div>
+          <div class="field"><label>Ou: parcela que ele consegue pagar (R$/mês)</label><input id="raParcelaAlvo" placeholder="ex: 500 ou 600" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewReceberAvulso()"></div>
           <div class="field"><label>Juros (% ao mês)</label><input type="number" id="raJuros" placeholder="ex: 1,5" step="0.01" inputmode="decimal" oninput="atualizarPreviewReceberAvulso()">
             <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.78rem;cursor:pointer;"><input type="checkbox" id="raJurosAtivo" checked onchange="atualizarPreviewReceberAvulso()"> 📊 Juros ativado</label>
           </div>
@@ -4305,6 +4306,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
         <div class="avulso-grid">
           <div class="field"><label>Valor total / principal (R$)</label><input id="edValor" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewEditarAvulso()"></div>
           <div class="field"><label>Quantas parcelas vai pagar</label><input type="number" id="edParcelas" placeholder="ex: 12" min="1" inputmode="numeric" oninput="atualizarPreviewEditarAvulso()"></div>
+          <div class="field"><label>Ou: parcela que ele consegue pagar (R$/mês)</label><input id="edParcelaAlvo" placeholder="ex: 500 ou 600" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewEditarAvulso()"></div>
           <div class="field"><label>Taxa de juros (% ao mês)</label><input type="number" id="edJuros" placeholder="ex: 1,5" step="0.01" inputmode="decimal" oninput="atualizarPreviewEditarAvulso()">
             <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.78rem;cursor:pointer;"><input type="checkbox" id="edJurosAtivo" checked onchange="atualizarPreviewEditarAvulso()"> 📊 Juros ativado</label>
           </div>
@@ -18681,8 +18683,34 @@ function _parcelaAvulso(principal, n, jurosPct) {
     return i > 0 ? principal * i / (1 - Math.pow(1 + i, -n)) : principal / n;
 }
 function _nParcelasAvulso(r) { return Math.max(1, parseInt(r && r.nparcelas) || 1); }
+// v78: cálculo reverso — dada a parcela que o cliente consegue pagar
+// por mês, quantos meses leva pra quitar a dívida com juros.
+function _mesesPorParcelaAvulso(principal, parcela, jurosPct) {
+    const i = (+jurosPct || 0) / 100;
+    if (!(principal > 0) || !(parcela > 0)) return null;
+    if (i > 0 && parcela <= principal * i) return { inviavel: true, jurosMes: principal * i };
+    let saldo = principal, meses = 0, total = 0, ultima = 0;
+    while (saldo > 0.005 && meses < 600) {
+        saldo = saldo * (1 + i);
+        const pag = Math.min(parcela, saldo);
+        saldo -= pag; total += pag; ultima = pag; meses++;
+    }
+    return { n: meses, total: Math.round(total*100)/100,
+             jurosTotal: Math.round((total-principal)*100)/100,
+             ultima: Math.round(ultima*100)/100 };
+}
+function _textoMesesPorParcela(principal, parcela, jurosPct) {
+    const r = _mesesPorParcelaAvulso(principal, parcela, jurosPct);
+    if (!r) return '';
+    if (r.inviavel) return `⚠️ Pagando ${fmtR$(parcela)}/mês a dívida <strong>nunca quita</strong>: o juros do mês sozinho é ${fmtR$(r.jurosMes)} e o saldo só cresce. A parcela precisa ser maior que isso.`;
+    return `💰 Pagando <strong>${fmtR$(parcela)}/mês</strong>, quita em <strong>${r.n} mês(es)</strong> · total pago ${fmtR$(r.total)} (juros ${fmtR$(r.jurosTotal)}) · última parcela ${fmtR$(r.ultima)}.`;
+}
 function _totalComJurosAvulso(r) {
     const principal = +r.valorTotal || 0;
+    if ((+r.parcelaAlvo || 0) > 0) {
+        const calc = _mesesPorParcelaAvulso(principal, +r.parcelaAlvo, _jurosAtivoAvulso(r) ? r.juros : 0);
+        if (calc && !calc.inviavel) return calc.total;
+    }
     if (!_jurosAtivoAvulso(r)) return principal;
     const n = _nParcelasAvulso(r);
     return Math.round(_parcelaAvulso(principal, n, r.juros) * n * 100) / 100;
@@ -18693,6 +18721,8 @@ function _parcelasRestantesAvulso(r) {
 function _valorParcelaAvulso(r) {
     const saldo = _saldoReceberAvulso(r);
     if (!(saldo > 0)) return 0;
+    if ((+r.parcelaAlvo || 0) > 0 && _parcelasRestantesAvulso(r) > 1 && _jurosAtrasoAvulso(r) <= 0)
+        return Math.min(+r.parcelaAlvo, saldo);
     return Math.round((saldo / _parcelasRestantesAvulso(r)) * 100) / 100;
 }
 function atualizarPreviewReceberAvulso() {
@@ -18702,6 +18732,15 @@ function atualizarPreviewReceberAvulso() {
     const n = parseInt(document.getElementById('raParcelas')?.value) || 0;
     const juros = _parseValorAvulso(document.getElementById('raJuros')?.value);
     const ativo = document.getElementById('raJurosAtivo')?.checked !== false;
+    const alvo = _parseValorAvulso(document.getElementById('raParcelaAlvo')?.value);
+    if (valor > 0 && alvo > 0) {
+        const calc = _mesesPorParcelaAvulso(valor, alvo, ativo ? juros : 0);
+        el.style.display = 'block';
+        el.innerHTML = _textoMesesPorParcela(valor, alvo, ativo ? juros : 0);
+        const campoN = document.getElementById('raParcelas');
+        if (campoN && calc && !calc.inviavel) campoN.value = calc.n;
+        return;
+    }
     if (!(valor > 0) || !(n > 0)) { el.style.display = 'none'; return; }
     const parc = _parcelaAvulso(valor, n, ativo ? juros : 0);
     const totalJuros = Math.max(0, parc * n - valor);
@@ -18733,6 +18772,7 @@ function abrirEditarReceberAvulso(id) {
     document.getElementById('edParcelas').value = _nParcelasAvulso(r) > 1 ? _nParcelasAvulso(r) : '';
     document.getElementById('edJuros').value = (+r.juros || 0) > 0 ? String(r.juros).replace('.', ',') : '';
     document.getElementById('edJurosAtivo').checked = r.jurosAtivo !== false;
+    document.getElementById('edParcelaAlvo').value = (+r.parcelaAlvo || 0) > 0 ? _fmtValorInputAvulso(+r.parcelaAlvo) : '';
     atualizarPreviewEditarAvulso();
     const form = document.getElementById('formEditarReceberAvulso');
     form?.classList.add('open');
@@ -18748,7 +18788,15 @@ function atualizarPreviewEditarAvulso() {
     const n = parseInt(document.getElementById('edParcelas')?.value) || 0;
     const juros = _parseValorAvulso(document.getElementById('edJuros')?.value);
     const ativo = document.getElementById('edJurosAtivo')?.checked !== false;
-    if (!(valor > 0) || !(n > 0)) { el.innerHTML = 'Informe o valor e quantas parcelas para ver o valor da parcela.'; return; }
+    const alvo = _parseValorAvulso(document.getElementById('edParcelaAlvo')?.value);
+    if (valor > 0 && alvo > 0) {
+        const calc = _mesesPorParcelaAvulso(valor, alvo, ativo ? juros : 0);
+        el.innerHTML = _textoMesesPorParcela(valor, alvo, ativo ? juros : 0);
+        const campoN = document.getElementById('edParcelas');
+        if (campoN && calc && !calc.inviavel) campoN.value = calc.n;
+        return;
+    }
+    if (!(valor > 0) || !(n > 0)) { el.innerHTML = 'Informe o valor e quantas parcelas — ou a parcela que ele consegue pagar por mês.'; return; }
     const parc = _parcelaAvulso(valor, n, ativo ? juros : 0);
     const totalJuros = Math.max(0, parc * n - valor);
     el.innerHTML = `💰 Parcela: <strong>${fmtR$(parc)}</strong> x${n}`
@@ -18766,14 +18814,22 @@ function salvarEditarReceberAvulso() {
     const juros = Math.round(_parseValorAvulso(document.getElementById('edJuros')?.value) * 100) / 100;
     const ativo = document.getElementById('edJurosAtivo')?.checked !== false;
     if (!(valor > 0)) { showMessage('Informe o valor total.', true); return; }
+    const alvo = _parseValorAvulso(document.getElementById('edParcelaAlvo')?.value);
+    let nFinal = n;
+    if (alvo > 0) {
+        const calc = _mesesPorParcelaAvulso(valor, alvo, ativo ? juros : 0);
+        if (!calc || calc.inviavel) { showMessage(`⚠️ Parcela de ${fmtR$(alvo)} não cobre nem o juros do mês (${fmtR$(calc ? calc.jurosMes : 0)}): a dívida nunca quitaria.`, true); return; }
+        nFinal = calc.n;
+    }
     r.valorTotal = valor;
-    r.nparcelas = n;
+    r.nparcelas = nFinal;
+    r.parcelaAlvo = alvo > 0 ? alvo : null;
     r.juros = juros;
     r.jurosAtivo = ativo;
     saveReceberAvulso(lista);
     fecharEditarReceberAvulso();
     _refreshReceberAvulso();
-    showMessage(`📊 ${r.devedor}: ${n}x de ${fmtR$(_valorParcelaAvulso(r))}${ativo && juros > 0 ? ` com juros de ${juros}% ao mês` : ' sem juros'} · faltam ${fmtR$(_saldoReceberAvulso(r))}.`);
+    showMessage(`📊 ${r.devedor}: ${nFinal}x de ${fmtR$(_valorParcelaAvulso(r))}${ativo && juros > 0 ? ` com juros de ${juros}% ao mês` : ' sem juros'} · faltam ${fmtR$(_saldoReceberAvulso(r))}.`);
 }
 window.abrirEditarReceberAvulso = abrirEditarReceberAvulso;
 window.fecharEditarReceberAvulso = fecharEditarReceberAvulso;
@@ -18842,12 +18898,18 @@ function salvarReceberAvulso() {
     const valorTotal = Math.round(_parseValorAvulso(document.getElementById('raValor')?.value)*100)/100;
     const descricao = (document.getElementById('raDescricao')?.value || '').trim();
     const formaEsperada = document.getElementById('raFormaEsperada')?.value === 'racao' ? 'racao' : 'dinheiro';
-    const nparcelas = Math.max(1, parseInt(document.getElementById('raParcelas')?.value) || 1);
+    let nparcelas = Math.max(1, parseInt(document.getElementById('raParcelas')?.value) || 1);
     const juros = Math.round(_parseValorAvulso(document.getElementById('raJuros')?.value) * 100) / 100;
     const jurosAtivo = document.getElementById('raJurosAtivo')?.checked !== false;
+    const parcelaAlvo = _parseValorAvulso(document.getElementById('raParcelaAlvo')?.value);
     const data = document.getElementById('raData')?.value || _hojeLocalISO();
     if (!devedor) { showMessage('Informe quem deve.', true); return; }
     if (!(valorTotal > 0)) { showMessage('Informe o valor total a receber.', true); return; }
+    if (parcelaAlvo > 0) {
+        const calc = _mesesPorParcelaAvulso(valorTotal, parcelaAlvo, jurosAtivo ? juros : 0);
+        if (!calc || calc.inviavel) { showMessage(`⚠️ Parcela de ${fmtR$(parcelaAlvo)} não cobre nem o juros do mês (${fmtR$(calc ? calc.jurosMes : 0)}): a dívida nunca quitaria.`, true); return; }
+        nparcelas = calc.n;
+    }
     _salvandoReceberAvulso = true;
     const btn = document.getElementById('btnSalvarReceberAvulso');
     if (btn) btn.disabled = true;
@@ -18856,10 +18918,11 @@ function salvarReceberAvulso() {
         lista.push({
             id: 'rav_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
             devedor, valorTotal, descricao, formaEsperada, data, nparcelas, juros, jurosAtivo,
+            parcelaAlvo: parcelaAlvo > 0 ? parcelaAlvo : null,
             baixas: [], criadoEm: new Date().toISOString()
         });
         saveReceberAvulso(lista);
-        ['raDevedor','raValor','raDescricao','raParcelas','raJuros'].forEach(id => { const e=document.getElementById(id); if(e) e.value=''; });
+        ['raDevedor','raValor','raDescricao','raParcelas','raJuros','raParcelaAlvo'].forEach(id => { const e=document.getElementById(id); if(e) e.value=''; });
         const _pv = document.getElementById('raPreview'); if (_pv) _pv.style.display = 'none';
         document.getElementById('formReceberAvulso')?.classList.remove('open');
         _refreshReceberAvulso();

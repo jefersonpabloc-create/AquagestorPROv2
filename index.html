@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v72: selo Dia finalizado sem encavalar no botao Config — barra quebra linha, selo menor e titulo flexivel | v71: selo de verificado (ok) na barra Configurar Tratos da tela de arracoamento quando o dia de hoje ja foi finalizado; sem finalizar, nao mostra nada | v70: faxina — removidas funcoes mortas sem nenhuma referencia no app (clima simulado, mortalidade simulada, login local antigo e helpers orfaos); nenhuma funcao usada foi tocada | v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v73: venda de racao na funcao de Vendas (tipo de produto Racao: pellet, sacos, kg/saco e valor/saco; baixa automatica do estoque por pellet, custo pelo valor do estoque, sem distorcer kg de peixe) | v72: selo Dia finalizado sem encavalar no botao Config — barra quebra linha, selo menor e titulo flexivel | v71: selo de verificado (ok) na barra Configurar Tratos da tela de arracoamento quando o dia de hoje ja foi finalizado; sem finalizar, nao mostra nada | v70: faxina — removidas funcoes mortas sem nenhuma referencia no app (clima simulado, mortalidade simulada, login local antigo e helpers orfaos); nenhuma funcao usada foi tocada | v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4076,6 +4076,7 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
               <option value="postas">🍽️ Peixe em Postas</option>
               <option value="file">🍣 Filé de Tilápia</option>
               <option value="saco">📦 Saco Vazio</option>
+              <option value="racao">🌾 Ração</option>
             </select>
           </div>
         </div>
@@ -4127,6 +4128,26 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
           <div class="field"><label>Quantidade de sacos *</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="numeric" id="vQtdSacos" placeholder="ex: 50" oninput="_agendarCalcVenda('venda')"></div>
           <div class="field"><label>Valor por saco (R$) *</label><input autocomplete="off" autocorrect="off" spellcheck="false" id="vPrecoSaco" placeholder="ex: 2,50" inputmode="decimal" oninput="_agendarCalcVenda('venda')"></div>
           </div>
+        </div>
+        <!-- Grupo Ração (v73): venda de saco de ração, baixa do estoque -->
+        <div id="grupoRacao" style="display:none;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="field"><label>Pellet da ração *</label>
+            <select id="vPelletRacao" style="height:44px;" onchange="_agendarCalcVenda('venda')">
+              <option value="6-8mm">🔵 6–8 mm</option>
+              <option value="4-6mm">🟢 4–6 mm</option>
+              <option value="2-3mm">🟡 2–3 mm</option>
+              <option value="1.8-2.3mm">🟠 1,8–2,3 mm</option>
+              <option value="1.3-1.5mm">🟣 1,3–1,5 mm</option>
+              <option value="0.8-1mm">⚪ 0,8–1 mm</option>
+              <option value="pó">🌫️ Pó</option>
+            </select>
+          </div>
+          <div class="field"><label>Quantidade de sacos *</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="decimal" id="vQtdSacosRacao" placeholder="ex: 1" value="1" oninput="_agendarCalcVenda('venda')"></div>
+          <div class="field"><label>Peso do saco (kg)</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="decimal" id="vPesoSacoRacao" placeholder="25" value="25" oninput="_agendarCalcVenda('venda')"></div>
+          <div class="field"><label>Valor por saco (R$) *</label><input autocomplete="off" autocorrect="off" spellcheck="false" inputmode="decimal" id="vPrecoSacoRacao" placeholder="ex: 90,00" oninput="_agendarCalcVenda('venda')"></div>
+          </div>
+          <div id="infoEstoqueRacaoVenda" style="font-size:.72rem;color:var(--text3);margin-top:4px;"></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div class="field"><label>Forma de pagamento</label>
@@ -15544,11 +15565,14 @@ function toggleCamposVenda() {
     const gv = document.getElementById('grupoVivo');
     const gf = document.getElementById('grupoFile');
     const gs = document.getElementById('grupoSaco');
+    const gr = document.getElementById('grupoRacao');
     const ge = document.getElementById('grupoEviscerado');
     const gp = document.getElementById('grupoPostas');
     if (gv) gv.style.display = (tipo === 'vivo' || tipo === 'eviscerado' || tipo === 'postas') ? 'block' : 'none';
     if (gf) gf.style.display = tipo === 'file' ? 'block' : 'none';
     if (gs) gs.style.display = tipo === 'saco' ? 'block' : 'none';
+    if (gr) gr.style.display = tipo === 'racao' ? 'block' : 'none';
+    if (tipo === 'racao') _infoEstoqueRacaoVenda();
     if (ge) ge.style.display = tipo === 'eviscerado' ? 'block' : 'none';
     if (gp) gp.style.display = tipo === 'postas' ? 'block' : 'none';
     const lblKg = document.getElementById('lblVKg');
@@ -15561,6 +15585,19 @@ function toggleCamposVenda() {
     const preview = document.getElementById('vendaPreview');
     if (preview) preview.style.display = 'none';
 }
+
+function _estoquePelletVenda(pellet) {
+    const est = loadData('estoqueRacao') || [];
+    return est.filter(i => i.pellet === pellet).reduce((s, i) => s + (i.kgTotal || 0), 0);
+}
+function _infoEstoqueRacaoVenda() {
+    const el = document.getElementById('infoEstoqueRacaoVenda');
+    if (!el) return;
+    const pellet = document.getElementById('vPelletRacao')?.value || '6-8mm';
+    const kg = _estoquePelletVenda(pellet);
+    el.textContent = `Estoque de ${pellet}: ${kg.toFixed(1).replace('.', ',')} kg (≈ ${(kg / 25).toFixed(1).replace('.', ',')} sacos de 25 kg). A venda baixa do estoque automaticamente.`;
+}
+window._infoEstoqueRacaoVenda = _infoEstoqueRacaoVenda;
 
 function calcularSaldoPendente() {
     const tipo = document.getElementById('vTipoProduto')?.value || 'vivo';
@@ -15576,6 +15613,10 @@ function calcularSaldoPendente() {
     } else if (tipo === 'saco') {
         let qtd   = parseInt(document.getElementById('vQtdSacos')?.value) || 0;
         let preco = formatarNumeroReal(document.getElementById('vPrecoSaco')?.value);
+        total = qtd * preco;
+    } else if (tipo === 'racao') {
+        let qtd   = formatarNumeroReal(document.getElementById('vQtdSacosRacao')?.value);
+        let preco = formatarNumeroReal(document.getElementById('vPrecoSacoRacao')?.value);
         total = qtd * preco;
     }
     let valorPago = formatarNumeroReal(document.getElementById('vValorPago')?.value);
@@ -15852,6 +15893,23 @@ function _calcularVendaAutoImpl() {
                 <span style="font-size:1.1rem;font-weight:800;color:var(--green);">${fmtR$(total)}</span>
             </div>
             <div style="font-size:.75rem;margin-top:8px;color:var(--text3);">${qtdSacos} sacos × ${fmtR$(precoSaco)} cada</div>`;
+    } else if (tipo === 'racao') {
+        let pellet = document.getElementById('vPelletRacao')?.value || '6-8mm';
+        let qtdSacos = formatarNumeroReal(document.getElementById('vQtdSacosRacao')?.value);
+        let pesoSaco = formatarNumeroReal(document.getElementById('vPesoSacoRacao')?.value) || 25;
+        let precoSaco = formatarNumeroReal(document.getElementById('vPrecoSacoRacao')?.value);
+        _infoEstoqueRacaoVenda();
+        if (qtdSacos <= 0 || precoSaco <= 0) { prev.style.display = 'none'; return; }
+        let total = qtdSacos * precoSaco;
+        let kgBaixa = qtdSacos * pesoSaco;
+        let estoqueKg = _estoquePelletVenda(pellet);
+        prev.style.display = 'block';
+        prev.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                <span style="background:rgba(217,119,6,.15);color:#f59e0b;border-radius:6px;padding:3px 8px;font-size:.75rem;font-weight:700;">🌾 Ração ${pellet}</span>
+                <span style="font-size:1.1rem;font-weight:800;color:var(--green);">${fmtR$(total)}</span>
+            </div>
+            <div style="font-size:.75rem;margin-top:8px;color:var(--text3);">${qtdSacos} saco(s) × ${fmtR$(precoSaco)} · baixa de <strong>${kgBaixa.toFixed(1).replace('.', ',')} kg</strong> do estoque de ${pellet} (${estoqueKg.toFixed(1).replace('.', ',')} kg disponíveis)</div>`;
     } else {
         prev.style.display = 'none';
     }
@@ -16244,6 +16302,12 @@ function editarVenda(id) {
     } else if (tipo === 'saco') {
         set('vQtdSacos', venda.kgProdutoBruto || '');
         set('vPrecoSaco', venda.valorKg || '');
+    } else if (tipo === 'racao') {
+        const elPellet = document.getElementById('vPelletRacao');
+        if (elPellet && venda.pelletRacao) elPellet.value = venda.pelletRacao;
+        set('vQtdSacosRacao', venda.qtdSacosRacao || '');
+        set('vPesoSacoRacao', venda.pesoSacoRacao || 25);
+        set('vPrecoSacoRacao', venda.valorKg || '');
     }
     const elPgto = document.getElementById('vPagamento');
     if (elPgto && venda.formaPagamento) elPgto.value = venda.formaPagamento;
@@ -16296,11 +16360,11 @@ function registrarVenda() {
         return;
     }
     let _origens = _multiTanqueAtivo ? _consolidarOrigensVenda(_lerOrigensMultiTanque()) : [];
-    if (!tanque && !_origens.length && tipoProduto !== 'saco') {
+    if (!tanque && !_origens.length && tipoProduto !== 'saco' && tipoProduto !== 'racao') {
         showMessage('⚠️ Selecione o tanque de onde saíram os peixes', true);
         return;
     }
-    if (_multiTanqueAtivo && !_origens.length && tipoProduto !== 'saco') {
+    if (_multiTanqueAtivo && !_origens.length && tipoProduto !== 'saco' && tipoProduto !== 'racao') {
         showMessage('⚠️ Informe os kg de pelo menos um tanque', true);
         return;
     }
@@ -16317,6 +16381,7 @@ function registrarVenda() {
     let kgEviscerado = null, valorKgEviscerado = null; // v26/v27
     let kgPostas = null, valorKgPostas = null, kgProdutoCliente = null, valorKgProdutoCliente = null;
     let _resumoObsProduto = null; // v27: base do calculo nas observacoes
+    let _pelletRacao = null, _qtdSacosRacao = 0, _pesoSacoRacao = 25, _kgRacao = 0, _custoRacao = 0; // v73
 
     if (tipoProduto === 'vivo' || tipoProduto === 'eviscerado' || tipoProduto === 'postas') {
         // v27: em eviscerado/postas, vKg/vValorKg sao do PRODUTO PRONTO
@@ -16397,6 +16462,30 @@ function registrarVenda() {
         valorKgUnit = precoSaco;
         kgVivo = 0; qtdPeixes = 0;
         categoria = 'Saco';
+    } else if (tipoProduto === 'racao') {
+        // v73: venda de ração — baixa do estoque por pellet, custo pelo
+        // valor do estoque, sem entrar em kg de peixe.
+        _pelletRacao = document.getElementById('vPelletRacao')?.value || '6-8mm';
+        _qtdSacosRacao = formatarNumeroReal(document.getElementById('vQtdSacosRacao')?.value);
+        _pesoSacoRacao = formatarNumeroReal(document.getElementById('vPesoSacoRacao')?.value) || 25;
+        let precoSaco = formatarNumeroReal(document.getElementById('vPrecoSacoRacao')?.value);
+        if (_qtdSacosRacao <= 0) { showMessage('Informe a quantidade de sacos de ração', true); return; }
+        if (precoSaco <= 0) { showMessage('Informe o valor por saco de ração', true); return; }
+        _kgRacao = _qtdSacosRacao * _pesoSacoRacao;
+        // Edição: devolve primeiro o que a venda antiga baixou, para a
+        // conferência de estoque não barrar a própria venda.
+        let _disp = _estoquePelletVenda(_pelletRacao)
+            + ((_vendaAntiga && _vendaAntiga.tipoProduto === 'racao' && _vendaAntiga.pelletRacao === _pelletRacao)
+                ? (_vendaAntiga.kgRacao || 0) : 0);
+        if (_kgRacao > _disp + 0.001) {
+            showMessage(`⛔ Estoque de ${_pelletRacao} insuficiente: ${_disp.toFixed(1).replace('.', ',')} kg disponíveis e a venda é de ${_kgRacao.toFixed(1).replace('.', ',')} kg.`, true);
+            return;
+        }
+        valorTotal = _qtdSacosRacao * precoSaco;
+        kgProdutoBruto = _kgRacao;
+        valorKgUnit = precoSaco;
+        kgVivo = 0; qtdPeixes = 0;
+        categoria = 'Ração';
     }
 
     if (tipoProduto === 'vivo' || tipoProduto === 'eviscerado' || tipoProduto === 'postas' || tipoProduto === 'file') {
@@ -16409,7 +16498,9 @@ function registrarVenda() {
         loteId = _origens.length === 1 ? _origens[0].loteId : null;
         custoPorKgProd = kgVivo > 0 ? _origens.reduce((s,o) => s + (o.custoTotal || 0), 0) / kgVivo : 0;
     }
-    let custoTotal = (tipoProduto === 'saco') ? 0 : _origens.reduce((s,o) => s + (o.custoTotal || 0), 0);
+    let custoTotal = (tipoProduto === 'saco') ? 0
+        : (tipoProduto === 'racao') ? _custoRacao
+        : _origens.reduce((s,o) => s + (o.custoTotal || 0), 0);
     let lucroEstimado = valorTotal - custoTotal;
     let valorPagoInput = formatarNumeroReal(document.getElementById('vValorPago')?.value);
     if (pago === 'parcial' && (valorPagoInput <= 0 || valorPagoInput > valorTotal)) {
@@ -16481,6 +16572,34 @@ function registrarVenda() {
         saveData('lotes', lotes);
     }
 
+    // v73: baixa/devolução do estoque na venda de ração
+    if (tipoProduto === 'racao' || (_vendaAntiga && _vendaAntiga.tipoProduto === 'racao')) {
+        let _est = loadData('estoqueRacao') || [];
+        if (_vendaAntiga && _vendaAntiga.tipoProduto === 'racao' && (_vendaAntiga.kgRacao || 0) > 0) {
+            let _itemDev = _est.find(i => i.pellet === _vendaAntiga.pelletRacao);
+            if (_itemDev) _itemDev.kgTotal += _vendaAntiga.kgRacao;
+            else _est.push({ id: _idUnicoNumerico(), pellet: _vendaAntiga.pelletRacao, kgTotal: _vendaAntiga.kgRacao,
+                             marca: 'ADM', pb: 32, pesoPorSaco: _vendaAntiga.pesoSacoRacao || 25,
+                             quantidadeSacos: _vendaAntiga.qtdSacosRacao || 0, valorKg: 0, data: data });
+        }
+        if (tipoProduto === 'racao') {
+            let _restante = _kgRacao;
+            _custoRacao = 0;
+            for (let _item of _est) {
+                if (_restante <= 0.0001) break;
+                if (_item.pellet !== _pelletRacao || !(_item.kgTotal > 0)) continue;
+                let _baixa = Math.min(_item.kgTotal, _restante);
+                _item.kgTotal -= _baixa;
+                _custoRacao += _baixa * (_item.valorKg || 0);
+                _restante -= _baixa;
+            }
+            custoTotal = _custoRacao;
+            lucroEstimado = valorTotal - custoTotal;
+        }
+        saveData('estoqueRacao', _est.filter(i => i.kgTotal > 0.001));
+        if (typeof renderEstoqueRacao === 'function') renderEstoqueRacao();
+    }
+
     obs = _aplicarResumoObs(obs, _resumoObsProduto); // v27
     let vendas = loadVendas();
     let venda = {
@@ -16500,6 +16619,9 @@ function registrarVenda() {
         dataISO: new Date(data + 'T12:00:00').toISOString(),
         rendimento,
         kgEviscerado, valorKgEviscerado, kgPostas, valorKgPostas, kgProdutoCliente, valorKgProdutoCliente,
+        pelletRacao: _pelletRacao, qtdSacosRacao: _qtdSacosRacao || null,
+        pesoSacoRacao: tipoProduto === 'racao' ? _pesoSacoRacao : null,
+        kgRacao: tipoProduto === 'racao' ? _kgRacao : null,
         editadoEm: _editId ? new Date().toISOString() : null
     };
     if (_editId) {
@@ -16536,7 +16658,7 @@ function registrarVenda() {
 
     // Limpar formulário
     ['vCliente','vTelefone','vCidade','vData','vPesoMedio','vQtdPeixes','vKg','vValorKg',
-     'vKgFile','vValorKgFile','vQtdPeixesFile','vPesoMedioFile','vQtdSacos','vPrecoSaco','vObs','vValorPago']
+     'vKgFile','vValorKgFile','vQtdPeixesFile','vPesoMedioFile','vQtdSacos','vPrecoSaco','vQtdSacosRacao','vPrecoSacoRacao','vObs','vValorPago']
         .forEach(id => { let el = document.getElementById(id); if(el) el.value = ''; });
     // Sair do modo multi-tanque e limpar as linhas para a próxima venda
     if (_multiTanqueAtivo) {
@@ -18185,7 +18307,7 @@ function renderGraficoCategorias(vendas) {
         if (v.tipoProduto === 'eviscerado') cats.eviscerado += v.valorTotal||0;
         else if (v.tipoProduto === 'postas') cats.postas += v.valorTotal||0;
         else if (v.tipoProduto === 'file') cats.file += v.valorTotal||0;
-        else if (v.tipoProduto === 'saco') cats.saco += v.valorTotal||0;
+        else if (v.tipoProduto === 'saco' || v.tipoProduto === 'racao') cats.saco += v.valorTotal||0;
         else if (v.categoria && cats[v.categoria] !== undefined) cats[v.categoria] += v.valorTotal||0;
     });
     _charts['categorias'] = _chartSVG(cvs, {
@@ -19121,7 +19243,7 @@ function relVendas() {
         { label:'Receita', valor: fmtR$(total), cor:'var(--green)' },
         { label:'Vendas',  valor: vendas.length, sub: fmtBR(kg,1)+' kg vendidos' },
         { label:'Ticket médio', valor: fmtR$(vendas.length?total/vendas.length:0) },
-        { label:'Preço médio (kg vivo equiv.)', valor: fmtR$((()=>{const vv=vendas.filter(v=>v.tipoProduto!=='saco');const k2=vv.reduce((s,v)=>s+(+v.kgVendidos||0),0);return k2>0?vv.reduce((s,v)=>s+(v.valorTotal||0),0)/k2:0;})())+'/kg' },
+        { label:'Preço médio (kg vivo equiv.)', valor: fmtR$((()=>{const vv=vendas.filter(v=>v.tipoProduto!=='saco'&&v.tipoProduto!=='racao');const k2=vv.reduce((s,v)=>s+(+v.kgVendidos||0),0);return k2>0?vv.reduce((s,v)=>s+(v.valorTotal||0),0)/k2:0;})())+'/kg' },
         { label:'A receber', valor: fmtR$(pend), cor: pend>0?'var(--amber)':'var(--green)' }
     ]);
     if (!vendas.length) { h += relAviso('Nenhuma venda no período selecionado.','alerta');

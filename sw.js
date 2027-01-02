@@ -7,7 +7,7 @@
      e apenas arquivos do shell. Dados ficam no localStorage + fila de sync. */
 'use strict';
 
-const CACHE = 'aquagestor-v78';
+const CACHE = 'aquagestor-v80';
 const SHELL = [
   './',
   './index.html',

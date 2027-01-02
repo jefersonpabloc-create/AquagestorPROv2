@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes, viewport-fit=cover">
 <!-- M12 — Content Security Policy -->
 <title>🐟 AquaGestor PRO | ERP Piscicultura</title>
-<!-- v78: a receber avulso aceita a parcela que o cliente consegue pagar por mes e calcula quantos meses leva pra quitar a divida com juros (cadastro e Parcelar/juros; avisa se a parcela nao cobre nem o juros do mes) | v77: card do a receber avulso em atraso destaca embaixo a divida ativa real sem juros de atraso, o juros adicionado, o total com juros, o ja pago e a parcela recalculada ja com o acrescimo | v76: a receber avulso parcelado com juros: parcela nao paga no vencimento (mesmo dia do cadastro, todo mes) soma o juros do mes sobre o SALDO DEVEDOR TOTAL ao saldo, mes a mes enquanto atrasar (composto, calculado na leitura, sem gravar) | v75: ao selecionar um cliente nas Vendas, aparecem todas as vendas e pendentes dele independente do filtro de ano/mes (periodo so vale sem cliente) | v74: venda de racao ja abre com o valor do saco da ultima compra daquele pellet preenchido (referencia editavel; atualiza ao trocar o pellet) | v73: venda de racao na funcao de Vendas (tipo de produto Racao: pellet, sacos, kg/saco e valor/saco; baixa automatica do estoque por pellet, custo pelo valor do estoque, sem distorcer kg de peixe) | v72: selo Dia finalizado sem encavalar no botao Config — barra quebra linha, selo menor e titulo flexivel | v71: selo de verificado (ok) na barra Configurar Tratos da tela de arracoamento quando o dia de hoje ja foi finalizado; sem finalizar, nao mostra nada | v70: faxina — removidas funcoes mortas sem nenhuma referencia no app (clima simulado, mortalidade simulada, login local antigo e helpers orfaos); nenhuma funcao usada foi tocada | v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
+<!-- v80: juros do parcelamento da divida das vendas entra no caixa/banco identificado como JUROS RECEBIDOS (linha propria no fluxo de caixa, separada do principal que abate a venda) | v79: A receber ganha os clientes devedores das VENDAS em cards vermelhos (avulso continua amarelo), saldo separado sem misturar com o avulso; parcelamento com juros tipo emprestimo e pagamento que abate as vendas da mais antiga pra mais nova (parcial ate quitar, depois a proxima), parte de juros separada do principal | v78: a receber avulso aceita a parcela que o cliente consegue pagar por mes e calcula quantos meses leva pra quitar a divida com juros (cadastro e Parcelar/juros; avisa se a parcela nao cobre nem o juros do mes) | v77: card do a receber avulso em atraso destaca embaixo a divida ativa real sem juros de atraso, o juros adicionado, o total com juros, o ja pago e a parcela recalculada ja com o acrescimo | v76: a receber avulso parcelado com juros: parcela nao paga no vencimento (mesmo dia do cadastro, todo mes) soma o juros do mes sobre o SALDO DEVEDOR TOTAL ao saldo, mes a mes enquanto atrasar (composto, calculado na leitura, sem gravar) | v75: ao selecionar um cliente nas Vendas, aparecem todas as vendas e pendentes dele independente do filtro de ano/mes (periodo so vale sem cliente) | v74: venda de racao ja abre com o valor do saco da ultima compra daquele pellet preenchido (referencia editavel; atualiza ao trocar o pellet) | v73: venda de racao na funcao de Vendas (tipo de produto Racao: pellet, sacos, kg/saco e valor/saco; baixa automatica do estoque por pellet, custo pelo valor do estoque, sem distorcer kg de peixe) | v72: selo Dia finalizado sem encavalar no botao Config — barra quebra linha, selo menor e titulo flexivel | v71: selo de verificado (ok) na barra Configurar Tratos da tela de arracoamento quando o dia de hoje ja foi finalizado; sem finalizar, nao mostra nada | v70: faxina — removidas funcoes mortas sem nenhuma referencia no app (clima simulado, mortalidade simulada, login local antigo e helpers orfaos); nenhuma funcao usada foi tocada | v69: PDF/demonstrativo de cliente aceita o numero da lista numerada (digitar so o numero ja associa ao nome do cliente; nome continua funcionando) | v68: filtro de ano das vendas ganha opcao Global (desde o primeiro registro ate agora, acumulo total de faturamento/kg/a receber); padrao continua o ano em exercicio | v67: vendas por ano em exercicio — filtro de ano ao lado do mes, abre no ano atual (2027 zerado), anos anteriores ficam guardados e selecionaveis; Todos os meses e sempre do ano escolhido; resumo de faturamento/kg/a receber segue o ano | v66: aplicar parcelamento e juros mensal nas dividas do A RECEBER que ja existem — botao Parcelar/juros em cada card abre edicao (valor, nº de parcelas, taxa % a.m., ativar/desativar) com previa da parcela ja com juros; salvar recalcula saldo e parcela, baixas ja feitas ficam | v65: parcelamento e juros mensal no A RECEBER AVULSO (tela do print dele): campos de parcelas e juros % a.m. com botao ativar/desativar no cadastro e em cada card; baixa ja vem com a parcela calculada (principal + juros) e o restante fica para o proximo mes. Modulo de Dividas volta ao que era na v63 (v64 revertida a pedido dele) | v63: meta mensal da projecao editavel (campo na tela de Projecao, salvo e sincronizado; padrao 8.000 kg/mes, linha do grafico e buraco seguem o valor dele) | v62: projecao de despesca pela realidade das classificacoes dele (3 por lote, mais uma se precisar): cada tanque vira faixas que se separam nas classificacoes futuras (60% cabeca / 40% resto, preservando a biomassa), despesca so a partir de 1.000 g com prioridade ao padrao 1,4-1,5 kg e cauda que nao sai toda no mes; Eficiencia mostra dias ate 1,4 kg por faixa G/M/P | v61: percentual de storage honesto (conta chave+valor contra ~5 MB, sem dobrar caractere ASCII; teto de 100%; limpeza automatica acima de 70% e aviso so acima de 85% real depois de limpar — fim do '141% cheio') | v60: todos os graficos sem rotulos encavalados no celular (eixo Y compacto com margem dinamica e titulo separado, valores das barras escalonados/afinados, rotulos X selecionados sem sobrepor e rotacionados quando longos, legenda de linhas em varias fileiras) | v57: custo/kg honesto — lote sem custo inicial completo (cadastrado em andamento) fora da média global, cobertura dos kg, parcial desde o cadastro e estimativa CA 1,6 rotulados à parte, piso do CMV sem diluição, cadastro exige valor dos alevinos ou marcação já em andamento com custo acumulado estimado | v55: cards de relatorios em accordion (um aberto por vez; ao escolher a funcao o card fecha e rola ate o relatorio) + grade 2 colunas no celular | v54: relatórios espelhando a realidade (sem mortalidade simulada, custo/kg produzido, pró-labore fora do custo, DRE tela=exportação, demonstrativo filé/saco, CA padrão 1,6 nos simuladores, densidade um critério só) + visual de celular (gráficos legíveis, período em 4, KPI/tabela sem quebrar) | v39: tilapia real contornada, coluna ondulando em faixas (onda cabeca->cauda): circula, gira 360, salta e cai; agua viva | v31: splash de abertura peixinho saltando + v30 login animado + v29 demonstrativo PNG/PDF + v28 PWA offline -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4319,6 +4319,53 @@ window.mostrarRelatorio = function(htmlRelatorio, nomeCliente) {
       </div>
     </div>
     <div id="receberAvulsoLista"></div>
+
+    <!-- v79: clientes devedores das vendas, separados do avulso -->
+    <div class="section-toggle-bar" style="margin-top:18px;">
+      <div class="section-toggle-title">🐟 Clientes devedores das vendas <span class="count-badge" id="cntReceberVendas">0</span></div>
+    </div>
+    <div style="font-size:.74rem;color:var(--text3);margin:4px 0 8px;">Quem deve das vendas (peixe e ração), puxado automaticamente da tela de Vendas. Cards <strong style="color:var(--red);">vermelhos</strong> = vendas · cards <strong style="color:var(--amber);">amarelos</strong> = a receber avulso que você anotou. Os saldos não se misturam: este total não entra na conta do avulso, nem o avulso entra aqui.</div>
+    <div id="receberVendasResumo"></div>
+    <div id="formParcelarVendas" class="form-collapse">
+      <div class="card" style="border-left:3px solid var(--red);margin-top:4px;">
+        <div class="card-title" id="parcelarVendasTitulo">📊 Parcelar / juros — cliente</div>
+        <input type="hidden" id="parcelarVendasCliente">
+        <div class="avulso-grid">
+          <div class="field"><label>Quantas parcelas vai pagar</label><input type="number" id="pvParcelas" placeholder="ex: 10" min="1" inputmode="numeric" oninput="atualizarPreviewParcelarVendas()"></div>
+          <div class="field"><label>Ou: parcela que ele consegue pagar (R$/mês)</label><input id="pvParcelaAlvo" placeholder="ex: 500 ou 600" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewParcelarVendas()"></div>
+          <div class="field"><label>Taxa de juros (% ao mês)</label><input type="number" id="pvJuros" placeholder="ex: 1,5" step="0.01" inputmode="decimal" oninput="atualizarPreviewParcelarVendas()">
+            <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.78rem;cursor:pointer;"><input type="checkbox" id="pvJurosAtivo" checked onchange="atualizarPreviewParcelarVendas()"> 📊 Juros ativado</label>
+          </div>
+        </div>
+        <div id="pvPreview" style="font-size:.82rem;margin:6px 0;"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button onclick="salvarParcelarVendas()" class="btn-success" style="flex:1;">✅ Aplicar parcelamento</button>
+          <button onclick="fecharParcelarVendas()" class="btn-outline btn-sm">✕</button>
+        </div>
+      </div>
+    </div>
+    <div id="formPagamentoVendas" class="form-collapse">
+      <div class="card" style="border-left:3px solid var(--green);margin-top:4px;">
+        <div class="card-title" id="pagamentoVendasTitulo">✅ Registrar pagamento — cliente</div>
+        <input type="hidden" id="pagamentoVendasCliente">
+        <div class="avulso-grid">
+          <div class="field"><label>Valor recebido (R$) *</label><input id="pgValor" placeholder="ex: 100,00" inputmode="decimal" autocomplete="off" oninput="atualizarPreviewPagamentoVendas()"></div>
+          <div class="field"><label>Entra onde</label>
+            <select id="pgOrigem" style="height:44px;">
+              <option value="banco">🏦 Banco / Pix</option>
+              <option value="caixa">💵 Caixa (dinheiro)</option>
+            </select>
+          </div>
+          <div class="field"><label>Data</label><input type="date" id="pgData"></div>
+        </div>
+        <div id="pgPreview" style="font-size:.8rem;color:var(--text3);margin:6px 0;"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button onclick="salvarPagamentoVendas()" id="btnSalvarPagamentoVendas" class="btn-success" style="flex:1;">✅ Confirmar pagamento</button>
+          <button onclick="fecharPagamentoVendas()" class="btn-outline btn-sm">✕</button>
+        </div>
+      </div>
+    </div>
+    <div id="receberVendasLista"></div>
   </div>
 
   <!-- ABA: FLUXO DE CAIXA -->
@@ -15334,7 +15381,7 @@ function abrirFinTab(aba) {
     if (aba === 'dashboard')  { renderDashboardFinanceiro(); renderDespesas(); }
     if (aba === 'dre')        renderDRE();
     if (aba === 'vendas')     { renderVendas(); atualizarSelectVenda(); atualizarDatalistClientes(); }
-    if (aba === 'receber')    renderReceberAvulso();
+    if (aba === 'receber')    { renderReceberAvulso(); if (typeof renderReceberVendas === 'function') renderReceberVendas(); }
     if (aba === 'fluxo')      renderFluxoCaixa();
     if (aba === 'prolabore')  {
         calcularProLabore();
@@ -18436,12 +18483,25 @@ function renderFluxoCaixa() {
         else avulsoAll.push({ data:b.data, dataISO:b.data, tipo:'entrada', valor:+(b.valor)||0,
             desc:`🧾 A receber avulso — ${escHtml(r.devedor||'')}${r.descricao?' · '+escHtml(r.descricao):''}` });
     }));
+    // v80: juros recebidos do parcelamento da dívida das vendas entram
+    // no fluxo como entrada identificada, separados do principal
+    let jurosRecebidosAll = [];
+    try {
+        const _cfgsJuros = _cfgParcelamentoVendas();
+        Object.keys(_cfgsJuros).forEach(cliente => {
+            (_cfgsJuros[cliente].baixas || []).forEach(b => {
+                if ((+b.jurosParte || 0) > 0) jurosRecebidosAll.push({
+                    data: b.data, dataISO: b.data, tipo: 'entrada', valor: +b.jurosParte,
+                    desc: `📈 Juros recebidos — dívida das vendas: ${escHtml(cliente)}` });
+            });
+        });
+    } catch(e) {}
     let transferenciasAll = loadTransferencias().map(t => ({
         data:t.data, dataISO:t.dataISO||t.data, tipo:'transferencia', valor:0,
         trfId:t.id, trfValor:+(t.valor)||0,
         desc:`⇄ Transferência ${t.origem==='caixa'?'💵 Caixa → 🏦 Banco':'🏦 Banco → 💵 Caixa'}${t.desc?' — '+escHtml(t.desc):''}`
     }));
-    let todos = [...entradasAll, ...saidasAll, ...transferenciasAll, ...avulsoAll]
+    let todos = [...entradasAll, ...saidasAll, ...transferenciasAll, ...avulsoAll, ...jurosRecebidosAll]
         .sort((a,b) => new Date(a.dataISO||a.data+'T12:00:00') - new Date(b.dataISO||b.data+'T12:00:00'));
     let _acumTodos = 0; todos.forEach(t=>{_acumTodos+=t.valor; t._saldo=_acumTodos;});
     let cronologico = todos.filter(x => {
@@ -19145,8 +19205,334 @@ function excluirReceberAvulso(id) {
             icon:'🗑️', type:'danger', okLabel:'🗑️ Excluir', onConfirm:fazer });
     } else if (confirm('Excluir este cadastro?')) fazer();
 }
+
+// ── v79: clientes devedores das VENDAS no A receber ────────────────────
+// Cards vermelhos, saldo separado do avulso (amarelo). Parcelamento com
+// juros tipo empréstimo pessoal: pagamento abate as vendas da mais
+// antiga pra mais nova (parcial até quitar, depois a próxima); com
+// juros ativado, a parte do juros do mês não abate principal.
+function _cfgParcelamentoVendas() {
+    const t = loadData('parcelamentoVendasClientes');
+    return (t && typeof t === 'object' && !Array.isArray(t)) ? t : {};
+}
+function _saveCfgParcelamentoVendas(t) { saveData('parcelamentoVendasClientes', t); }
+function _devedoresVendas() {
+    const porCliente = {};
+    loadVendas().forEach(v => {
+        const falta = _valorAReceberVenda(v);
+        if (falta <= 0.005 || !v.cliente) return;
+        (porCliente[v.cliente] = porCliente[v.cliente] || []).push(v);
+    });
+    return Object.keys(porCliente).map(cliente => {
+        const vendas = porCliente[cliente].slice()
+            .sort((a,b) => String(a.data||'').localeCompare(String(b.data||'')) || (a.id||0)-(b.id||0));
+        return { cliente, vendas,
+                 saldo: Math.round(vendas.reduce((s,v)=>s+_valorAReceberVenda(v),0)*100)/100 };
+    }).sort((a,b) => b.saldo - a.saldo);
+}
+function _cfgClienteVendas(cliente) { return _cfgParcelamentoVendas()[cliente] || null; }
+function _jurosAtivoVendas(cfg) { return cfg && cfg.jurosAtivo !== false && (+cfg.juros || 0) > 0; }
+function _mesesAtrasoVendas(cfg) {
+    if (!_jurosAtivoVendas(cfg) || !cfg.dataInicio) return 0;
+    const pagas = (cfg.baixas || []).length;
+    const prox = pagas + 1;
+    if (cfg.nparcelas && prox > cfg.nparcelas) return 0;
+    const base = new Date(cfg.dataInicio + 'T12:00:00');
+    if (isNaN(base)) return 0;
+    const venc = new Date(base.getFullYear(), base.getMonth() + prox, 1, 12);
+    const ultimoDia = new Date(venc.getFullYear(), venc.getMonth() + 1, 0).getDate();
+    venc.setDate(Math.min(base.getDate(), ultimoDia));
+    const hoje = new Date(); hoje.setHours(12,0,0,0);
+    if (hoje <= venc) return 0;
+    let meses = (hoje.getFullYear() - venc.getFullYear()) * 12 + (hoje.getMonth() - venc.getMonth());
+    if (hoje.getDate() < venc.getDate()) meses--;
+    return Math.max(1, meses + 1);
+}
+function _jurosAtrasoVendas(cliente, saldo) {
+    const cfg = _cfgClienteVendas(cliente);
+    const meses = _mesesAtrasoVendas(cfg);
+    if (!meses || !(saldo > 0)) return 0;
+    const i = (+cfg.juros || 0) / 100;
+    return Math.round(saldo * (Math.pow(1 + i, meses) - 1) * 100) / 100;
+}
+function _parcelaVendasCliente(cliente, saldo) {
+    const cfg = _cfgClienteVendas(cliente);
+    if (!cfg || !(saldo > 0)) return 0;
+    const total = saldo + _jurosAtrasoVendas(cliente, saldo);
+    if ((+cfg.parcelaAlvo || 0) > 0 && _jurosAtrasoVendas(cliente, saldo) <= 0)
+        return Math.min(+cfg.parcelaAlvo, total);
+    const restantes = Math.max(1, (parseInt(cfg.nparcelas) || 1) - (cfg.baixas || []).length);
+    const juros = _jurosAtivoVendas(cfg) ? +cfg.juros : 0;
+    return Math.round(_parcelaAvulso(total, restantes, juros) * 100) / 100;
+}
+function renderReceberVendas() {
+    const devedores = _devedoresVendas();
+    const cnt = document.getElementById('cntReceberVendas');
+    if (cnt) cnt.textContent = devedores.length;
+    const total = devedores.reduce((s,d)=>s+d.saldo,0);
+    const resumo = document.getElementById('receberVendasResumo');
+    if (resumo) resumo.innerHTML = `<div class="avulso-resumo">
+        <div class="fin-kpi" style="margin:0;border-left:3px solid var(--red);"><div class="fin-kpi-val" style="color:var(--red);">${fmtR$(total)}</div><div class="fin-kpi-lbl">🐟 Devedores das vendas</div><div class="fin-kpi-sub">${devedores.length} cliente(s) · separado do avulso</div></div>
+    </div>`;
+    const div = document.getElementById('receberVendasLista');
+    if (!div) return;
+    if (!devedores.length) {
+        div.innerHTML = `<div class="card" style="text-align:center;color:var(--text3);">Nenhum cliente devendo das vendas. 🎉</div>`;
+        return;
+    }
+    div.innerHTML = devedores.map(d => {
+        const cfg = _cfgClienteVendas(d.cliente);
+        const atraso = _jurosAtrasoVendas(d.cliente, d.saldo);
+        const mesesAtraso = cfg ? _mesesAtrasoVendas(cfg) : 0;
+        const parcela = _parcelaVendasCliente(d.cliente, d.saldo);
+        const linhas = d.vendas.map(v => {
+            const falta = _valorAReceberVenda(v);
+            const pago = _valorRecebidoVenda(v);
+            return `<div class="avulso-baixa">🧾 ${_dataAvulsoBR(v.data)} · ${v.tipoProduto==='racao'?'🌾 ração':'🐟 peixe'} · venda ${fmtR$(+v.valorTotal||0)}${pago>0?` · já pago ${fmtR$(pago)}`:''} · <span style="color:var(--red);font-weight:700;">falta ${fmtR$(falta)}</span></div>`;
+        }).join('');
+        const baixas = cfg && (cfg.baixas||[]).length ? cfg.baixas.slice().reverse().map(b => `
+            <div class="avulso-baixa">✅ ${_dataAvulsoBR(b.data)} · pagou ${fmtR$(+b.valor||0)} no ${b.origem==='caixa'?'💵 caixa':'🏦 banco'}${(+b.jurosParte||0)>0?` (juros ${fmtR$(b.jurosParte)} + principal ${fmtR$(b.principalParte||0)})`:''}
+                <button class="btn-outline btn-sm" style="min-height:32px;padding:2px 8px;margin-left:6px;" onclick="excluirPagamentoVendas('${escJsAttr(d.cliente)}','${escJsAttr(b.id)}')" title="Excluir pagamento e reverter">🗑️</button>
+            </div>`).join('') : '';
+        return `<div class="card" style="border-left:3px solid var(--red);background:rgba(244,63,94,.05);">
+            <div class="avulso-linha">
+                <div style="min-width:0;">
+                    <strong>${escHtml(d.cliente)}</strong>
+                    <span class="avulso-badge" style="background:rgba(244,63,94,.14);color:var(--red);">🐟 Vendas</span>
+                    <div class="avulso-meta">${d.vendas.length} venda(s) em aberto · da mais antiga pra mais nova</div>
+                    ${cfg ? `<div class="avulso-meta">📊 Parcelado em ${cfg.nparcelas}x de ${fmtR$(parcela)}${(+cfg.juros||0)>0?` · juros ${cfg.juros}% ao mês ${_jurosAtivoVendas(cfg)?'(ativado)':'(desativado)'}`:' · sem juros'} · ${(cfg.baixas||[]).length} parcela(s) paga(s)</div>` : '<div class="avulso-meta">Sem parcelamento — toque em Parcelar / juros pra montar o acordo.</div>'}
+                </div>
+                <div style="text-align:right;">
+                    <div class="avulso-valor" style="font-size:1.05rem;color:var(--red);">${fmtR$(d.saldo + atraso)}</div>
+                    <div class="avulso-meta">saldo devedor das vendas${atraso>0?` (dívida ${fmtR$(d.saldo)} + juros de atraso ${fmtR$(atraso)})`:''}</div>
+                </div>
+            </div>
+            ${atraso > 0 ? `<div style="margin-top:8px;padding:10px;border-radius:var(--r-sm);background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.25);font-size:.78rem;line-height:1.7;">
+                <div style="display:flex;justify-content:space-between;gap:8px;"><span>🧾 Dívida ativa real (vendas, sem juros de atraso)</span><strong>${fmtR$(d.saldo)}</strong></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;color:var(--red);font-weight:700;"><span>⚠️ Juros de atraso adicionados (${mesesAtraso} mês(es))</span><strong>+ ${fmtR$(atraso)}</strong></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--border);margin-top:4px;padding-top:4px;"><span>💰 Total devedor com juros</span><strong>${fmtR$(d.saldo + atraso)}</strong></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;color:var(--amber);font-weight:700;"><span>📊 Parcela recalculada (já com o acréscimo)</span><strong>${fmtR$(parcela)}</strong></div>
+            </div>` : ''}
+            ${linhas}
+            ${baixas}
+            <div class="avulso-acoes">
+                <button class="btn-success btn-sm" onclick="abrirPagamentoVendas('${escJsAttr(d.cliente)}')">✅ Registrar pagamento</button>
+                <button class="btn-outline btn-sm" onclick="abrirParcelarVendas('${escJsAttr(d.cliente)}')">📊 Parcelar / juros</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+function _saldoClienteVendas(cliente) {
+    const d = _devedoresVendas().find(x => x.cliente === cliente);
+    return d ? d.saldo : 0;
+}
+function abrirParcelarVendas(cliente) {
+    const cfg = _cfgClienteVendas(cliente) || {};
+    document.getElementById('parcelarVendasCliente').value = cliente;
+    document.getElementById('parcelarVendasTitulo').textContent = `📊 Parcelar / juros — ${cliente} (deve ${fmtR$(_saldoClienteVendas(cliente))} das vendas)`;
+    document.getElementById('pvParcelas').value = cfg.nparcelas > 1 ? cfg.nparcelas : '';
+    document.getElementById('pvParcelaAlvo').value = (+cfg.parcelaAlvo||0) > 0 ? _fmtValorInputAvulso(+cfg.parcelaAlvo) : '';
+    document.getElementById('pvJuros').value = (+cfg.juros||0) > 0 ? String(cfg.juros).replace('.', ',') : '';
+    document.getElementById('pvJurosAtivo').checked = cfg.jurosAtivo !== false;
+    atualizarPreviewParcelarVendas();
+    const form = document.getElementById('formParcelarVendas');
+    form?.classList.add('open');
+    form?.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function fecharParcelarVendas() { document.getElementById('formParcelarVendas')?.classList.remove('open'); }
+function atualizarPreviewParcelarVendas() {
+    const el = document.getElementById('pvPreview');
+    if (!el) return;
+    const cliente = document.getElementById('parcelarVendasCliente')?.value || '';
+    const saldo = _saldoClienteVendas(cliente);
+    const n = parseInt(document.getElementById('pvParcelas')?.value) || 0;
+    const juros = _parseValorAvulso(document.getElementById('pvJuros')?.value);
+    const ativo = document.getElementById('pvJurosAtivo')?.checked !== false;
+    const alvo = _parseValorAvulso(document.getElementById('pvParcelaAlvo')?.value);
+    if (!(saldo > 0)) { el.innerHTML = ''; return; }
+    if (alvo > 0) {
+        const calc = _mesesPorParcelaAvulso(saldo, alvo, ativo ? juros : 0);
+        el.innerHTML = _textoMesesPorParcela(saldo, alvo, ativo ? juros : 0);
+        const campoN = document.getElementById('pvParcelas');
+        if (campoN && calc && !calc.inviavel) campoN.value = calc.n;
+        return;
+    }
+    if (!(n > 0)) { el.innerHTML = 'Informe quantas parcelas — ou a parcela que ele consegue pagar por mês.'; return; }
+    const parc = _parcelaAvulso(saldo, n, ativo ? juros : 0);
+    el.innerHTML = `💰 Parcela: <strong>${fmtR$(parc)}</strong> x${n}`
+        + (ativo && juros > 0
+            ? ` <span style="color:var(--text3);">(juros ${juros}% ao mês · total a receber ${fmtR$(parc*n)} · juros no total ${fmtR$(Math.max(0, parc*n - saldo))})</span>`
+            : ` <span style="color:var(--text3);">(sem juros · total ${fmtR$(saldo)})</span>`);
+}
+function salvarParcelarVendas() {
+    const cliente = document.getElementById('parcelarVendasCliente')?.value || '';
+    const saldo = _saldoClienteVendas(cliente);
+    if (!cliente || !(saldo > 0)) { showMessage('Cliente sem saldo devedor nas vendas.', true); return; }
+    let n = Math.max(1, parseInt(document.getElementById('pvParcelas')?.value) || 1);
+    const juros = Math.round(_parseValorAvulso(document.getElementById('pvJuros')?.value) * 100) / 100;
+    const ativo = document.getElementById('pvJurosAtivo')?.checked !== false;
+    const alvo = _parseValorAvulso(document.getElementById('pvParcelaAlvo')?.value);
+    if (alvo > 0) {
+        const calc = _mesesPorParcelaAvulso(saldo, alvo, ativo ? juros : 0);
+        if (!calc || calc.inviavel) { showMessage(`⚠️ Parcela de ${fmtR$(alvo)} não cobre nem o juros do mês (${fmtR$(calc ? calc.jurosMes : 0)}): a dívida nunca quitaria.`, true); return; }
+        n = calc.n;
+    }
+    const cfgs = _cfgParcelamentoVendas();
+    const antiga = cfgs[cliente] || {};
+    cfgs[cliente] = {
+        nparcelas: n, juros, jurosAtivo: ativo,
+        parcelaAlvo: alvo > 0 ? alvo : null,
+        dataInicio: antiga.dataInicio || _hojeLocalISO(),
+        baixas: antiga.baixas || []
+    };
+    _saveCfgParcelamentoVendas(cfgs);
+    fecharParcelarVendas();
+    _refreshReceberAvulso();
+    showMessage(`📊 ${cliente}: dívida das vendas parcelada em ${n}x de ${fmtR$(_parcelaVendasCliente(cliente, saldo))}${ativo && juros > 0 ? ` com juros de ${juros}% ao mês` : ' sem juros'}.`);
+}
+function abrirPagamentoVendas(cliente) {
+    const saldo = _saldoClienteVendas(cliente);
+    const atraso = _jurosAtrasoVendas(cliente, saldo);
+    const parcela = _parcelaVendasCliente(cliente, saldo);
+    document.getElementById('pagamentoVendasCliente').value = cliente;
+    document.getElementById('pagamentoVendasTitulo').textContent = `✅ Registrar pagamento — ${cliente} (deve ${fmtR$(saldo + atraso)}${parcela>0?` · parcela de ${fmtR$(parcela)}`:''})`;
+    document.getElementById('pgValor').value = _fmtValorInputAvulso(parcela > 0 ? parcela : saldo + atraso);
+    document.getElementById('pgData').value = _hojeLocalISO();
+    atualizarPreviewPagamentoVendas();
+    const form = document.getElementById('formPagamentoVendas');
+    form?.classList.add('open');
+    form?.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function fecharPagamentoVendas() { document.getElementById('formPagamentoVendas')?.classList.remove('open'); }
+function _divisaoPagamentoVendas(cliente, valor) {
+    // com juros ativado, a parte do juros do mês não abate principal
+    const cfg = _cfgClienteVendas(cliente);
+    const saldo = _saldoClienteVendas(cliente);
+    let jurosParte = 0;
+    if (_jurosAtivoVendas(cfg)) {
+        jurosParte = Math.min(valor, Math.round(saldo * (+cfg.juros/100) * 100) / 100);
+    }
+    const principalParte = Math.min(saldo, Math.round((valor - jurosParte) * 100) / 100);
+    return { saldo, jurosParte, principalParte };
+}
+function atualizarPreviewPagamentoVendas() {
+    const el = document.getElementById('pgPreview');
+    if (!el) return;
+    const cliente = document.getElementById('pagamentoVendasCliente')?.value || '';
+    const valor = _parseValorAvulso(document.getElementById('pgValor')?.value);
+    if (!(valor > 0)) { el.textContent = 'Informe o valor recebido. Ele abate as vendas da mais antiga pra mais nova.'; return; }
+    const d = _divisaoPagamentoVendas(cliente, valor);
+    el.innerHTML = d.jurosParte > 0
+        ? `Desse pagamento, <strong>${fmtR$(d.jurosParte)}</strong> é juros do mês — entra no caixa/banco como <strong>juros recebidos</strong> — e <strong>${fmtR$(d.principalParte)}</strong> abate a dívida da compra (da venda mais antiga pra mais nova). Saldo das vendas depois: <strong>${fmtR$(Math.max(0, d.saldo - d.principalParte))}</strong>.`
+        : `Abate <strong>${fmtR$(d.principalParte)}</strong> da dívida, da venda mais antiga pra mais nova. Saldo das vendas depois: <strong>${fmtR$(Math.max(0, d.saldo - d.principalParte))}</strong>.`;
+}
+let _salvandoPagamentoVendas = false;
+function salvarPagamentoVendas() {
+    if (_salvandoPagamentoVendas) return;
+    const cliente = document.getElementById('pagamentoVendasCliente')?.value || '';
+    const valor = Math.round(_parseValorAvulso(document.getElementById('pgValor')?.value) * 100) / 100;
+    const origem = document.getElementById('pgOrigem')?.value === 'caixa' ? 'caixa' : 'banco';
+    const data = document.getElementById('pgData')?.value || _hojeLocalISO();
+    if (!cliente) { showMessage('Cliente não identificado.', true); return; }
+    if (!(valor > 0)) { showMessage('Informe o valor recebido.', true); return; }
+    const d = _divisaoPagamentoVendas(cliente, valor);
+    const atraso = _jurosAtrasoVendas(cliente, d.saldo);
+    if (valor > d.saldo + atraso + Math.max(0, d.jurosParte) + 0.005 && d.principalParte >= d.saldo) {
+        // pagamento acima da dívida + juros: não inventa crédito
+        if (valor > d.saldo + d.jurosParte + atraso + 0.005) {
+            showMessage(`⛔ Valor maior que a dívida com juros (${fmtR$(d.saldo + d.jurosParte + atraso)}). Confira o valor.`, true);
+            return;
+        }
+    }
+    _salvandoPagamentoVendas = true;
+    const btn = document.getElementById('btnSalvarPagamentoVendas');
+    if (btn) btn.disabled = true;
+    try {
+        // aloca o principal da venda mais antiga pra mais nova
+        const vendas = loadVendas();
+        const pendentes = vendas.filter(v => v.cliente === cliente && _valorAReceberVenda(v) > 0.005)
+            .sort((a,b) => String(a.data||'').localeCompare(String(b.data||'')) || (a.id||0)-(b.id||0));
+        let restante = d.principalParte;
+        const alocacoes = [];
+        for (const v of pendentes) {
+            if (restante <= 0.005) break;
+            const falta = _valorAReceberVenda(v);
+            const abate = Math.min(falta, restante);
+            v.valorPago = Math.round((_valorRecebidoVenda(v) + abate) * 100) / 100;
+            if (v.valorPago >= (+v.valorTotal || 0) - 0.005) { v.pago = 'pago'; v.valorPago = +v.valorTotal || 0; }
+            else v.pago = 'parcial';
+            alocacoes.push({ vendaId: v.id, valor: Math.round(abate*100)/100 });
+            restante = Math.round((restante - abate) * 100) / 100;
+        }
+        saveVendas(vendas);
+        // v80: o dinheiro inteiro entra no caixa/banco — principal abate
+        // a dívida da compra e a parte do juros entra como juros recebidos
+        if (d.principalParte > 0) ajustarCapitalAutomatico('entrada', d.principalParte, origem, 'Pagamento dívida vendas: ' + cliente);
+        if (d.jurosParte > 0) ajustarCapitalAutomatico('entrada', d.jurosParte, origem, 'Juros recebidos — dívida vendas: ' + cliente);
+        if (!(d.principalParte > 0) && !(d.jurosParte > 0)) ajustarCapitalAutomatico('entrada', valor, origem, 'Pagamento dívida vendas: ' + cliente);
+        const cfgs = _cfgParcelamentoVendas();
+        const cfg = cfgs[cliente] || { nparcelas: 1, juros: 0, jurosAtivo: false, parcelaAlvo: null, dataInicio: data, baixas: [] };
+        cfg.baixas = cfg.baixas || [];
+        cfg.baixas.push({ id: 'pgv_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
+                          data, valor, origem, jurosParte: d.jurosParte, principalParte: d.principalParte, alocacoes });
+        cfgs[cliente] = cfg;
+        _saveCfgParcelamentoVendas(cfgs);
+        fecharPagamentoVendas();
+        _refreshReceberAvulso();
+        if (typeof renderVendas === 'function') renderVendas();
+        const novoSaldo = _saldoClienteVendas(cliente);
+        showMessage(novoSaldo <= 0.005
+            ? `✅ ${cliente} quitou a dívida das vendas! Recebido ${fmtR$(valor)}.`
+            : `✅ Pagamento de ${fmtR$(valor)} registrado pra ${cliente}. Ainda deve ${fmtR$(novoSaldo)} das vendas.`);
+    } finally {
+        _salvandoPagamentoVendas = false;
+        if (btn) btn.disabled = false;
+    }
+}
+function excluirPagamentoVendas(cliente, baixaId) {
+    const cfgs = _cfgParcelamentoVendas();
+    const cfg = cfgs[cliente];
+    const b = cfg && (cfg.baixas || []).find(x => String(x.id) === String(baixaId));
+    if (!b) return;
+    const fazer = () => {
+        const vendas = loadVendas();
+        (b.alocacoes || []).forEach(a => {
+            const v = vendas.find(x => String(x.id) === String(a.vendaId));
+            if (!v) return;
+            v.valorPago = Math.max(0, Math.round((_valorRecebidoVenda(v) - (+a.valor||0)) * 100) / 100);
+            v.pago = v.valorPago <= 0.005 ? 'pendente' : (v.valorPago >= (+v.valorTotal||0) - 0.005 ? 'pago' : 'parcial');
+            if (v.pago === 'pendente') v.valorPago = 0;
+        });
+        saveVendas(vendas);
+        const _origemEst = b.origem === 'caixa' ? 'caixa' : 'banco';
+        if ((+b.principalParte || 0) > 0) ajustarCapitalAutomatico('saida', +b.principalParte, _origemEst, 'Estorno pagamento dívida vendas: ' + cliente);
+        if ((+b.jurosParte || 0) > 0) ajustarCapitalAutomatico('saida', +b.jurosParte, _origemEst, 'Estorno juros recebidos — dívida vendas: ' + cliente);
+        if (!((+b.principalParte || 0) > 0) && !((+b.jurosParte || 0) > 0)) ajustarCapitalAutomatico('saida', +b.valor || 0, _origemEst, 'Estorno pagamento dívida vendas: ' + cliente);
+        cfg.baixas = (cfg.baixas || []).filter(x => String(x.id) !== String(baixaId));
+        cfgs[cliente] = cfg;
+        _saveCfgParcelamentoVendas(cfgs);
+        _refreshReceberAvulso();
+        if (typeof renderVendas === 'function') renderVendas();
+        showMessage('🗑️ Pagamento excluído e dívida revertida.');
+    };
+    if (typeof showConfirm === 'function') {
+        showConfirm({ title:'🗑️ Excluir pagamento', msg:`Excluir o pagamento de ${fmtR$(+b.valor||0)} de ${cliente} e voltar a dívida?`, icon:'🗑️', type:'danger', okLabel:'🗑️ Excluir', onConfirm:fazer });
+    } else if (confirm('Excluir este pagamento?')) fazer();
+}
+window.renderReceberVendas = renderReceberVendas;
+window.abrirParcelarVendas = abrirParcelarVendas;
+window.fecharParcelarVendas = fecharParcelarVendas;
+window.atualizarPreviewParcelarVendas = atualizarPreviewParcelarVendas;
+window.salvarParcelarVendas = salvarParcelarVendas;
+window.abrirPagamentoVendas = abrirPagamentoVendas;
+window.fecharPagamentoVendas = fecharPagamentoVendas;
+window.atualizarPreviewPagamentoVendas = atualizarPreviewPagamentoVendas;
+window.salvarPagamentoVendas = salvarPagamentoVendas;
+window.excluirPagamentoVendas = excluirPagamentoVendas;
+
 function _refreshReceberAvulso() {
     renderReceberAvulso();
+    renderReceberVendas();
     if (typeof renderDashboardFinanceiro === 'function') renderDashboardFinanceiro();
     if (typeof renderFluxoCaixa === 'function') renderFluxoCaixa();
     if (typeof calcularCapitalTotal === 'function') calcularCapitalTotal();
